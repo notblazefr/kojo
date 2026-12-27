@@ -38,6 +38,7 @@ This records agreed project direction. Provisional technology choices remain ope
 | D-030 | After displaying a response, KOJO should automatically listen for a short follow-up command for approximately 3–5 seconds, without requiring the user to say “Hey KOJO” or press the activation button again. If no follow-up is detected, end the interaction and automatically dismiss the Dynamic Island. | Refined by D-031 | Makes short consecutive commands feel conversational while keeping the listening window bounded. Follow-up listening must still obey microphone permission, call-state, lock-screen, and Android background-execution safeguards. |
 | D-031 | Reset the 3–5 second follow-up listening timer after each subsequent command response, allowing a chain of commands without repeated activation. | Accepted | Keeps the conversation open while the user is actively issuing commands, then ends automatically after the user stops. |
 | D-032 | Keep the follow-up listening duration fixed at approximately 3–5 seconds in the initial release; defer user-configurable timing until a later customization update. | Accepted | Avoids adding settings complexity before the core interaction is implemented and tested. |
+| D-033 | Do not show a countdown or remaining-time indicator during follow-up listening in the initial release. Reconsider it later only if testing shows users need it. | Accepted | Keeps the interaction surface clean and avoids visual clutter until a countdown proves useful. |
 
 ## Provisional technical preferences
 
