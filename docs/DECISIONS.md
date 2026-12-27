@@ -50,6 +50,7 @@ This records agreed project direction. Provisional technology choices remain ope
 | D-042 | Basic supported voice commands must work offline; compare Android SpeechRecognizer and an offline engine such as Vosk before selecting the recognition implementation. | Accepted | Keeps core phone-control commands usable without connectivity while allowing AI fallback for complex requests when online. |
 | D-043 | Download the offline speech-recognition model during initial setup instead of bundling a potentially large model in the APK. | Accepted | Keeps the initial APK smaller and lets users download the required language model when setting up offline voice support. Model hosting, integrity checks, download recovery, and storage handling must be evaluated before implementation. |
 | D-044 | Initial speech-recognition language scope is English / Indian English only; consider Hindi and other languages later if needed. | Accepted | Keeps initial model selection and recognition-quality testing focused. |
+| D-045 | The first supported KOJO command is opening an installed app by its recognized/common app name, using Android's supported launch mechanism; no Accessibility Service is required for this initial action. | Accepted | Delivers a useful, bounded end-to-end command to validate recognition, matching, validation, and native Android execution. |
 
 ## Provisional technical preferences
 
