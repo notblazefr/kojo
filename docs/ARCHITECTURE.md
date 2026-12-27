@@ -56,6 +56,10 @@ Compose UI lives in `app`, organized by feature. The main screen stays focused o
 - **LocalRepository:** preferences and approved learned phrase patterns.
 - **Settings/UI:** listening mode, permissions, status, and action results.
 
+## Dynamic Island controls
+
+Tapping the Dynamic Island opens a minimal control menu with only an **End task** action in the initial release. It requests cancellation of the current operation, stops ongoing processing where the operation supports cancellation, and returns KOJO to idle without disabling KOJO. Cancellation must be propagated through the active operation where possible; if an operation cannot be interrupted, KOJO must not falsely claim it was cancelled. Additional controls are deferred until a later update if needed.
+
 ## Interface guidance
 
 The UI should remain a lightweight control and status surface, not the center of the product. Keep setup, permission state, listening mode, and essential preferences easy to find; avoid clutter and unnecessary screens. Use Compose to build a consistent, accessible interface.
