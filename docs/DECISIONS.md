@@ -71,6 +71,8 @@ This records agreed project direction. Provisional technology choices remain ope
 
 | D-063 | The in-app Permissions screen lists the permissions relevant to KOJO and clearly separates or labels which are already enabled and which still need to be enabled. | Accepted | Lets users see their setup progress at a glance and understand exactly what remains before KOJO features are ready. |
 
+| D-064 | Give each permission listed on the in-app Permissions screen its own Enable action, allowing users to grant permissions individually. | Accepted | Makes permission setup clear and gives users control over each permission instead of requesting everything through one opaque action. |
+
 ## Provisional technical preferences
 
 | Area | Current preference | Status |
