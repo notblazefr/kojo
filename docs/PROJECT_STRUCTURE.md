@@ -9,7 +9,12 @@ KOJO/
 ├── app/                         # Android app entry point, UI, and lifecycle
 │   └── src/main/
 │       ├── java/com/kojo/assistant/
-│       │   ├── ui/              # Compose screens, components, and UI state
+│       │   ├── ui/              # Feature-organized Compose UI
+│       │   │   ├── home/        # Main status/control screen
+│       │   │   ├── settings/    # App settings
+│       │   │   ├── permissions/ # Permission explanation/status UI
+│       │   │   ├── components/  # Reusable UI components
+│       │   │   └── theme/       # Colors, typography, shapes, theme
 │       │   ├── service/         # App-owned Android services
 │       │   └── MainActivity.kt
 │       └── res/                 # Android resources
@@ -36,7 +41,7 @@ Gradle module inclusion and exact source-set details will be finalized when the 
 ## What belongs where
 
 ### `app`
-- `MainActivity`, Compose UI, navigation, UI state, and app startup.
+- `MainActivity`, Compose UI, navigation, UI state, and app startup.\n- Organize UI by feature: `ui/home/`, `ui/settings/`, and `ui/permissions/`.\n- Put genuinely reusable Compose elements in `ui/components/`; keep design tokens and theme setup in `ui/theme/`.\n- Keep the main screen focused on essential status and activation controls. Put configuration in a separate Settings screen.
 - Android lifecycle coordination and app-owned foreground-service entry points.
 - Wiring/injection of core and platform implementations.
 - No command interpretation rules or direct business logic embedded in Composables.
@@ -54,6 +59,12 @@ Gradle module inclusion and exact source-set details will be finalized when the 
 
 ### Future modules
 Add `voice` when the voice-engine phase begins. It will own speech input, speech recognition adapters, and wake-word detection behind clear interfaces. Add other modules only when a real boundary or build/test need justifies them; do not split folders into modules prematurely.
+
+## UI navigation and organization
+
+Use a simple main-screen-first navigation model. The main screen contains essential KOJO status and activation controls; a separate Settings destination contains configuration. Do not turn the main screen into a dashboard or expose every setting there. Add further destinations only when a real user workflow needs them.
+
+Feature folders own their screen-specific composables and UI state. Shared components belong in `ui/components/` only when they are reused or represent a consistent app-wide pattern. Theme definitions belong in `ui/theme/`; avoid scattering colors, typography, and shapes across screens.
 
 ## Dependency direction
 
