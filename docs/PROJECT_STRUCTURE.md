@@ -1,0 +1,101 @@
+# KOJO Project Structure Guide
+
+This guide defines where code belongs and how the repository should stay understandable as KOJO grows. The structure below is the agreed starting layout; it is a plan, not a claim that these source files already exist.
+
+## Starting layout
+
+```text
+KOJO/
+├── app/                         # Android app entry point, UI, and lifecycle
+│   └── src/main/
+│       ├── java/com/kojo/assistant/
+│       │   ├── ui/              # Compose screens, components, and UI state
+│       │   ├── service/         # App-owned Android services
+│       │   └── MainActivity.kt
+│       └── res/                 # Android resources
+│
+├── core/                        # Platform-independent models and rules
+│   └── src/main/java/com/kojo/core/
+│       ├── command/             # Command definitions, catalog, dispatch contracts
+│       ├── model/               # Shared data models and result types
+│       └── security/             # Validation and policy rules
+│
+├── platform/                    # Android-specific integrations
+│   └── src/main/java/com/kojo/platform/
+│       ├── permissions/         # Permission checks and request helpers
+│       ├── intents/             # Intent-based app/system actions
+│       └── device/              # Supported device/platform operations
+│
+├── docs/                        # Project plans, decisions, and guides
+├── README.md
+└── settings.gradle.kts
+```
+
+Gradle module inclusion and exact source-set details will be finalized when the Android project is created. Keep package paths consistent with the application ID and module namespaces.
+
+## What belongs where
+
+### `app`
+- `MainActivity`, Compose UI, navigation, UI state, and app startup.
+- Android lifecycle coordination and app-owned foreground-service entry points.
+- Wiring/injection of core and platform implementations.
+- No command interpretation rules or direct business logic embedded in Composables.
+
+### `core`
+- Command and intent models, typed parameters, result/error types.
+- Command catalog, matching/dispatch contracts, and validation rules.
+- Rules that can be unit-tested without Android framework dependencies.
+- No Activity, Service, Android Context, UI toolkit, or direct device operations.
+
+### `platform`
+- Android SDK integrations, permissions, intents, and device capabilities.
+- Adapters that implement interfaces defined by core where appropriate.
+- No Compose screens and no natural-language/AI decision-making.
+
+### Future modules
+Add `voice` when the voice-engine phase begins. It will own speech input, speech recognition adapters, and wake-word detection behind clear interfaces. Add other modules only when a real boundary or build/test need justifies them; do not split folders into modules prematurely.
+
+## Dependency direction
+
+- `app` may depend on `core` and `platform`.
+- `platform` may depend on `core` to implement its contracts.
+- `core` must not depend on `app`, `platform`, Android framework APIs, or Compose.
+- Avoid circular dependencies. If two modules need a shared type, place the neutral type in `core`.
+- Future `voice` should depend on core contracts where needed; core must not depend on voice.
+
+## Placement decision checklist
+
+Before adding a file, ask:
+1. Is it UI, navigation, app startup, or Android lifecycle wiring? Put it in `app`.
+2. Is it a reusable rule, command model, validation rule, or platform-neutral contract? Put it in `core`.
+3. Does it call Android APIs, check Android permissions, or create Android intents? Put it in `platform`.
+4. Is it speech capture, transcription, or wake-word detection? Put it in the future `voice` module once that module is introduced.
+5. Does it fit nowhere cleanly? Discuss the boundary before creating a new module or dumping it into a miscellaneous folder.
+
+## Organization rules
+
+- One clear owner for each feature; avoid duplicate implementations.
+- Prefer descriptive names that explain responsibility. Avoid vague names such as `Utils`, `Misc`, or `Common` unless the contents are genuinely cohesive.
+- Keep files focused. Split a file when it has multiple unrelated responsibilities, not just because it reaches an arbitrary line count.
+- Group by feature/responsibility; avoid deep folder nesting without a clear benefit.
+- Keep UI rendering separate from command execution and platform operations.
+- Use interfaces at meaningful boundaries, not for every class.
+- Do not introduce a dependency or module without a documented reason.
+- Tests should mirror the module and package they cover: unit tests close to the owning module; Android/device tests where platform behavior is required.
+- Update this guide whenever the agreed structure changes.
+
+## Example placements
+
+| Item | Location | Reason |
+|---|---|---|
+| Compose status surface | `app/.../ui/` | UI concern |
+| Floating overlay service | `app/.../service/` | App lifecycle and UI surface |
+| Command intent data class | `core/.../command/` | Platform-neutral command model |
+| Parameter validation rule | `core/.../security/` | Testable safety rule |
+| Permission state checker | `platform/.../permissions/` | Android permission integration |
+| Open-app intent adapter | `platform/.../intents/` | Android intent operation |
+| Wake-word detector | Future `voice/` module | Voice-engine responsibility |
+
+## Change policy
+
+Keep the starting structure small. Propose a new module only when a subsystem has enough independent responsibility, dependencies, or testing needs to justify it. Record significant structural changes in `docs/DECISIONS.md` and update this guide in the same change.
