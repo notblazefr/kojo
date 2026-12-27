@@ -21,6 +21,9 @@ This records agreed project direction. Provisional technology choices remain ope
 | D-013 | Start with English / Indian English command recognition. Prioritize short commands and phrases; defer Hindi and other languages until needed. | Accepted | The initial command vocabulary is compact (for example, open, call, scroll, and type), so multilingual support is not needed for the first release. |
 | D-014 | Keep speech recognition modular, evaluating Vosk for offline recognition and Android SpeechRecognizer as an alternative. | Accepted | Supports offline-first command handling while retaining an Android-provided recognition option. Final engine choice and model packaging remain subject to device testing. |
 | D-015 | Use a lightweight, offline wake-word detector for the “Hey KOJO” activation phrase, separate from the main speech-recognition engine. | Accepted | Keeps wake-word spotting focused and potentially more battery-efficient than continuously running full speech recognition; feasibility, battery impact, and Android background-microphone constraints must be validated on-device. |
+| D-016 | Defer text-to-speech (TTS); initial KOJO responses will be displayed as text only. | Accepted | Keeps the first version simpler; spoken responses can be added in a later phase. |
+| D-017 | Use a compact, animated, Dynamic Island-inspired interaction surface to communicate listening, processing, and response states, including response text. | Accepted | Gives KOJO a distinctive, glanceable interface without turning the app into a cluttered dashboard. |
+| D-018 | Provide a manual activation button on the main screen as a push-to-talk fallback alongside “Hey KOJO”. Both activation methods use the same voice-command pipeline. | Accepted | Users can still activate KOJO if wake-word detection fails, is unavailable, or is inconvenient. |
 
 ## Provisional technical preferences
 
@@ -30,6 +33,9 @@ This records agreed project direction. Provisional technology choices remain ope
 | UI | Jetpack Compose | Accepted |
 | Speech input | Vosk plus Android SpeechRecognizer option | Initial direction; validate in prototype |
 | Wake-word detection | Lightweight offline detector for “Hey KOJO” | Direction accepted; implementation/library not selected |
+| Speech output | Text-only initially; add TTS later | Accepted |
+| Interaction UI | Compact Dynamic Island-inspired animated status/response surface | Direction accepted; visual design to be designed |
+| Manual activation | Main-screen push-to-talk button | Accepted |
 | Local database | Room/SQLite if persistent structured patterns are needed | Proposed |
 | AI provider | Not selected | Open |
 | Minimum Android version | Android 10 (API 29) | Accepted |
