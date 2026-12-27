@@ -1,0 +1,34 @@
+# KOJO Decision Log
+
+This records agreed project direction. Provisional technology choices remain open until explicitly confirmed.
+
+## Agreed decisions
+
+| ID | Decision | Status | Rationale |
+|---|---|---|---|
+| D-001 | Project name is KOJO. | Accepted | Chosen project identity. |
+| D-002 | Start with Advanced scope; defer Full edition capabilities. | Accepted | Build a useful core before richer agent features. |
+| D-003 | Hybrid intelligence: local matching first, AI API fallback for unfamiliar/complex requests. | Accepted | Known commands stay fast and offline-capable; flexible language understanding remains possible. |
+| D-004 | Support push-to-talk and pursue wake-word mode within Android platform limits. | Accepted | Provides explicit and hands-free interaction without assuming unrestricted background microphone access. |
+| D-005 | Start control with native Android APIs/intents; no Accessibility Service initially. | Accepted | Prefer safer, narrower platform integrations first. |
+| D-006 | Introduce Accessibility Service later for cross-app UI interaction. | Accepted | Powerful UI automation requires explicit opt-in and a stable foundation. |
+| D-007 | Defer rich conversations, persistent conversational memory, custom routines, and advanced task planning to a future Full edition. | Accepted | Keeps initial scope focused. |
+| D-008 | Defer configurable sensitive-action confirmations, but retain permission checks, validation, and safe failure handling from day one. | Accepted | Avoids premature settings complexity without removing essential safeguards. |
+| D-009 | Add AI API after local command pipeline and basic voice flow are stable, before Accessibility Service. | Accepted | AI gets a defined transcript-to-intent contract and bounded action vocabulary. |
+
+## Provisional technical preferences
+
+| Area | Current preference | Status |
+|---|---|---|
+| Language | Kotlin | Proposed |
+| UI | Jetpack Compose | Proposed |
+| Speech input | Android SpeechRecognizer and/or Vosk | Evaluation needed |
+| Local database | Room/SQLite if persistent structured patterns are needed | Proposed |
+| AI provider | Not selected | Open |
+| Minimum Android version | Not selected | Open |
+| Application ID | Not selected | Open |
+| AI credential protection / backend | Evaluate before integration | Open |
+
+## Changing a decision
+
+Add a new entry with rationale and mark the old entry superseded. Update the project plan, phases, and architecture as needed. Do not silently rewrite project history.
