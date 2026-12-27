@@ -4,11 +4,13 @@ plugins {
 
 android {
     namespace = "com.kojo.platform"
-    compileSdk = 36
-
-    defaultConfig {
-        minSdk = 29
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
     }
+
+    defaultConfig { minSdk = 29 }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
