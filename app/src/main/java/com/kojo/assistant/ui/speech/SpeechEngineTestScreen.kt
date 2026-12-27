@@ -1,9 +1,9 @@
 package com.kojo.assistant.ui.speech
 
 import android.Manifest
-import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.speech.RecognitionListener
@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -35,33 +36,31 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import org.json.JSONObject
 import org.vosk.Model
 import org.vosk.Recognizer
 import org.vosk.android.SpeechService
-import java.io.BufferedInputStream
 import java.io.File
-import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
-import java.util.zip.ZipInputStream
-import org.json.JSONObject
-
-private const val MODEL_NAME = "vosk-model-small-en-in-0.4"
-private const val MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-en-in-0.4.zip"
 
 @Composable
 fun SpeechEngineTestScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val activity = context as Activity
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
-    var status by remember { mutableStateOf("Choose an engine to begin.") }
+    VoskModelDownloadManager.refresh(context)
+
+    var status by remember { mutableStateOf(VoskModelDownloadManager.status) }
     var transcript by remember { mutableStateOf("") }
     var nativeRecognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
     var voskModel by remember { mutableStateOf<Model?>(null) }
     var voskService by remember { mutableStateOf<SpeechService?>(null) }
-    var downloading by remember { mutableStateOf(false) }
-    var modelReady by remember { mutableStateOf(File(context.filesDir, "speech-models/$MODEL_NAME/am/final.mdl").exists()) }
+    var downloading by remember { mutableStateOf(VoskModelDownloadManager.isDownloading) }
+    var modelReady by remember { mutableStateOf(VoskModelDownloadManager.isInstalled) }
     var listening by remember { mutableStateOf(false) }
+
+    val onDeviceRecognitionAvailable = remember(context) {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -99,11 +98,19 @@ fun SpeechEngineTestScreen(onBack: () -> Unit) {
         stopAll()
         transcript = ""
         try {
-            val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
+            val recognizer = if (onDeviceRecognitionAvailable) {
+                SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+            } else {
+                SpeechRecognizer.createSpeechRecognizer(context)
+            }
             nativeRecognizer = recognizer
             recognizer.setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: android.os.Bundle?) {
-                    status = "Android SpeechRecognizer is listening."
+                    status = if (onDeviceRecognitionAvailable) {
+                        "Android on-device recognizer is listening. This test should work without internet."
+                    } else {
+                        "Android system recognizer is listening. On-device recognition is not available from this phone's speech service."
+                    }
                     listening = true
                 }
                 override fun onBeginningOfSpeech() { }
@@ -117,7 +124,11 @@ fun SpeechEngineTestScreen(onBack: () -> Unit) {
                 override fun onResults(results: android.os.Bundle?) {
                     val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                     transcript = text ?: "No transcript returned."
-                    status = "Android SpeechRecognizer finished."
+                    status = if (onDeviceRecognitionAvailable) {
+                        "Android on-device recognition finished."
+                    } else {
+                        "Android system recognition finished (offline support unavailable)."
+                    }
                     listening = false
                 }
                 override fun onPartialResults(partialResults: android.os.Bundle?) {
@@ -133,7 +144,11 @@ fun SpeechEngineTestScreen(onBack: () -> Unit) {
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
             }
             recognizer.startListening(intent)
-            status = "Starting Android SpeechRecognizer…"
+            status = if (onDeviceRecognitionAvailable) {
+                "Starting Android on-device SpeechRecognizer…"
+            } else {
+                "Starting Android SpeechRecognizer… On-device recognition is not reported as available."
+            }
         } catch (error: Exception) {
             status = "Couldn't start Android recognition: ${error.message ?: "unknown error"}"
             listening = false
@@ -141,66 +156,19 @@ fun SpeechEngineTestScreen(onBack: () -> Unit) {
     }
 
     fun downloadModel() {
-        if (downloading || modelReady) return
-        downloading = true
-        status = "Downloading the 36 MB Indian English model. Keep KOJO open…"
-        Thread {
-            val base = File(context.filesDir, "speech-models")
-            val target = File(base, MODEL_NAME)
-            val temporary = File(base, "$MODEL_NAME.tmp")
-            try {
-                base.mkdirs()
-                temporary.deleteRecursively()
-                temporary.mkdirs()
-                val connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 20000
-                    readTimeout = 60000
-                    instanceFollowRedirects = true
-                }
-                connection.connect()
-                if (connection.responseCode !in 200..299) error("Download failed (HTTP ${connection.responseCode})")
-                ZipInputStream(BufferedInputStream(connection.inputStream)).use { zip ->
-                    var entry = zip.nextEntry
-                    while (entry != null) {
-                        val entryName = entry.name.removePrefix("$MODEL_NAME/")
-                        if (entryName.isNotBlank()) {
-                            val output = File(temporary, entryName)
-                            val canonicalRoot = temporary.canonicalPath + File.separator
-                            if (!output.canonicalPath.startsWith(canonicalRoot)) error("Invalid model archive path")
-                            if (entry.isDirectory) output.mkdirs() else {
-                                output.parentFile?.mkdirs()
-                                FileOutputStream(output).use { out -> zip.copyTo(out) }
-                            }
-                        }
-                        zip.closeEntry()
-                        entry = zip.nextEntry
-                    }
-                }
-                connection.disconnect()
-                if (!File(temporary, "am/final.mdl").isFile) error("Downloaded archive is missing model files")
-                target.deleteRecursively()
-                if (!temporary.renameTo(target)) error("Couldn't install the downloaded model")
-                mainHandler.post {
-                    modelReady = true
-                    downloading = false
-                    status = "Indian English model downloaded and verified."
-                }
-            } catch (error: Exception) {
-                temporary.deleteRecursively()
-                mainHandler.post {
-                    downloading = false
-                    status = "Model download failed: ${error.message ?: "unknown error"}. Check Wi-Fi and retry."
-                }
-            }
-        }.start()
+        VoskModelDownloadManager.start(context)
+        downloading = VoskModelDownloadManager.isDownloading
+        modelReady = VoskModelDownloadManager.isInstalled
+        status = VoskModelDownloadManager.status
     }
 
     fun startVosk() {
         if (!requestMicrophoneIfNeeded()) return
-        val modelDirectory = File(context.filesDir, "speech-models/$MODEL_NAME")
+        val modelDirectory = VoskModelDownloadManager.modelDirectory(context)
         if (!File(modelDirectory, "am/final.mdl").isFile) {
+            VoskModelDownloadManager.refresh(context)
             modelReady = false
-            status = "Download the Indian English model before starting Vosk."
+            status = VoskModelDownloadManager.status
             return
         }
         stopAll()
@@ -257,7 +225,20 @@ fun SpeechEngineTestScreen(onBack: () -> Unit) {
     }
 
     DisposableEffect(Unit) {
+        val refreshDownloadState = object : Runnable {
+            override fun run() {
+                VoskModelDownloadManager.refresh(context)
+                downloading = VoskModelDownloadManager.isDownloading
+                modelReady = VoskModelDownloadManager.isInstalled
+                if (downloading || modelReady || VoskModelDownloadManager.status != status) {
+                    status = VoskModelDownloadManager.status
+                }
+                mainHandler.postDelayed(this, 500)
+            }
+        }
+        mainHandler.post(refreshDownloadState)
         onDispose {
+            mainHandler.removeCallbacks(refreshDownloadState)
             nativeRecognizer?.cancel()
             nativeRecognizer?.destroy()
             voskService?.stop()
@@ -277,19 +258,33 @@ fun SpeechEngineTestScreen(onBack: () -> Unit) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("1. Android SpeechRecognizer", style = MaterialTheme.typography.titleMedium)
-                    Text("Uses the speech service configured on your phone. It may send audio to a remote service; availability and offline behaviour depend on the device/provider.")
+                    Text(
+                        if (onDeviceRecognitionAvailable) {
+                            "On-device recognition is available. KOJO will explicitly use it for this test."
+                        } else {
+                            "On-device recognition is not available from the speech service on this phone. The normal system recognizer may need internet."
+                        }
+                    )
                     Button(onClick = { startAndroidRecognizer() }, enabled = !downloading) { Text("Start Android test") }
                 }
             }
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("2. Vosk — Indian English (offline)", style = MaterialTheme.typography.titleMedium)
-                    Text(if (modelReady) "Model installed on this phone." else "Model download: about 36 MB. Extra storage is needed while extracting.")
+                    Text(VoskModelDownloadManager.status)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { downloadModel() }, enabled = !modelReady && !downloading) {
-                            Text(if (downloading) "Downloading…" else "Download model")
-                        }
+                        Button(
+                            onClick = { downloadModel() },
+                            enabled = !modelReady && !downloading,
+                        ) { Text(if (downloading) "Downloading…" else if (status.contains("interrupted") || status.contains("failed")) "Retry download" else "Download model") }
                         Button(onClick = { startVosk() }, enabled = modelReady && !downloading) { Text("Start Vosk") }
+                    }
+                    if (downloading) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        Text("Download continues if you leave this screen, as long as KOJO remains running.")
+                    }
+                    if (modelReady) {
+                        Text("Verified model files found in KOJO storage. You can reopen this screen later; the model stays installed.")
                     }
                 }
             }
