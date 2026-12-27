@@ -20,6 +20,7 @@ This records agreed project direction. Provisional technology choices remain ope
 | D-012 | Use Jetpack Compose for the Android UI, with a polished, minimalist design focused on essential setup and status controls rather than frequent interaction. | Accepted | KOJO is intended to run mainly in the background after setup, so the interface should stay clean, lightweight, and easy to understand. |
 | D-013 | Start with English / Indian English command recognition. Prioritize short commands and phrases; defer Hindi and other languages until needed. | Accepted | The initial command vocabulary is compact (for example, open, call, scroll, and type), so multilingual support is not needed for the first release. |
 | D-014 | Keep speech recognition modular, evaluating Vosk for offline recognition and Android SpeechRecognizer as an alternative. | Accepted | Supports offline-first command handling while retaining an Android-provided recognition option. Final engine choice and model packaging remain subject to device testing. |
+| D-015 | Use a lightweight, offline wake-word detector for the “Hey KOJO” activation phrase, separate from the main speech-recognition engine. | Accepted | Keeps wake-word spotting focused and potentially more battery-efficient than continuously running full speech recognition; feasibility, battery impact, and Android background-microphone constraints must be validated on-device. |
 
 ## Provisional technical preferences
 
@@ -28,6 +29,7 @@ This records agreed project direction. Provisional technology choices remain ope
 | Language | Kotlin | Accepted |
 | UI | Jetpack Compose | Accepted |
 | Speech input | Vosk plus Android SpeechRecognizer option | Initial direction; validate in prototype |
+| Wake-word detection | Lightweight offline detector for “Hey KOJO” | Direction accepted; implementation/library not selected |
 | Local database | Room/SQLite if persistent structured patterns are needed | Proposed |
 | AI provider | Not selected | Open |
 | Minimum Android version | Android 10 (API 29) | Accepted |
