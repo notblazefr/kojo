@@ -30,8 +30,9 @@ This records agreed project direction. Provisional technology choices remain ope
 | D-022 | When the device is locked, KOJO must stop microphone capture and disable wake-word and floating-button activation; the floating control must not be shown on the lock screen. | Accepted | Keeps voice interaction unavailable while the phone is secured. |
 | D-023 | KOJO must never request, collect, store, read, infer, or use the device PIN, password, pattern, or biometric credentials, and must never bypass or defeat the device lock screen. | Accepted | Device authentication remains exclusively under Android and the user’s control. |
 | D-024 | The persistent floating KOJO control must be draggable so users can position it away from typing areas and game controls to reduce accidental taps. | Accepted | Avoids obstructing common touch targets and lets users choose a convenient screen position. |
-| D-025 | The floating KOJO button stays in its normal appearance while idle and glows while KOJO is actively listening. | Accepted | Gives clear, immediate visual feedback when the microphone is active without adding distracting animation while idle. |
-| D-026 | The floating KOJO button uses a subtle rotating or pulsing animation while a command is processing. | Accepted | Makes it clear that KOJO is still working and helps prevent users from mistaking processing time for a failure. |
+| D-025 | The floating KOJO button stays in its normal appearance while idle and glows while KOJO is actively listening. | Superseded by D-027 | Earlier visual-state treatment for the button itself; the Dynamic Island is the activity indicator. |
+| D-026 | The floating KOJO button uses a subtle rotating or pulsing animation while a command is processing. | Superseded by D-027 | Earlier visual-state treatment for the button itself; processing feedback belongs in the Dynamic Island. |
+| D-027 | Keep the floating KOJO button visually consistent as an indicator/control that KOJO is enabled; do not change its appearance for listening, processing, or responding. Show those activity states in the Dynamic Island interface instead. | Accepted | Separates the button's purpose (KOJO is active and can be activated) from the Dynamic Island's purpose (what KOJO is currently doing), reducing confusion. |
 
 ## Provisional technical preferences
 
@@ -43,7 +44,7 @@ This records agreed project direction. Provisional technology choices remain ope
 | Wake-word detection | Lightweight offline detector for “Hey KOJO” | Direction accepted; implementation/library not selected |
 | Speech output | Text-only initially; add TTS later | Accepted |
 | Interaction UI | Compact Dynamic Island-inspired status/response surface; distinct idle, listening, processing, and responding states | Direction accepted; visual design to be designed |
-| Floating activation | Persistent while KOJO is enabled; draggable; normal while idle, glowing while listening, subtly animated while processing; hidden on lock screen; overlay permission required | Accepted |
+| Floating activation | Persistent while KOJO is enabled; draggable; consistent active appearance; hidden on lock screen; overlay permission required | Accepted |
 | Call/lock safety | Suspend microphone and activation during calls and while device is locked | Accepted; platform behavior and VoIP detection require testing |
 | Credential policy | Never handle or bypass device unlock credentials | Strict project rule |
 | Local database | Room/SQLite if persistent structured patterns are needed | Proposed |
