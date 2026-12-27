@@ -43,7 +43,7 @@ This records agreed project direction. Provisional technology choices remain ope
 | D-035 | After a command error, keep KOJO in follow-up listening mode for the remaining window so the user can immediately retry without reactivating it. | Accepted | Makes recovery quick and natural; the existing follow-up timer rules still apply. |
 | D-036 | Do not add a separate success icon or success animation when a command completes; use the normal response text in the Dynamic Island as confirmation. | Accepted | Keeps successful interactions clean and avoids redundant visual feedback. |
 | D-037 | Develop KOJO incrementally, one phase at a time: discuss and agree scope, record decisions, build, test, improve until acceptance criteria pass, then discuss and begin the next phase. | Accepted | Prevents rushing ahead and ensures each foundation is working before later features depend on it. |
-| D-038 | Set the Android application ID (package name) to `com.kojo.assistant`. | Accepted | Provides a clear, professional package namespace for the KOJO Android application. |\n| D-039 | Start with three Gradle modules: `app`, `core`, and `platform`. Add a dedicated `voice` module when voice-engine implementation begins, and maintain a project structure guide. | Accepted | Keeps the initial project easy to navigate and avoids premature modularization while preserving clear boundaries for UI, shared logic, and Android integrations. |
+| D-038 | Set the Android application ID (package name) to `com.kojo.assistant`. | Accepted | Provides a clear, professional package namespace for the KOJO Android application. |\n| D-039 | Start with three Gradle modules: `app`, `core`, and `platform`. Add a dedicated `voice` module when voice-engine implementation begins, and maintain a project structure guide. | Accepted | Keeps the initial project easy to navigate and avoids premature modularization while preserving clear boundaries for UI, shared logic, and Android integrations. |\n| D-040 | Use Android Gradle Plugin 9.4.0, Gradle 9.6.0, Kotlin 2.5.0, and JDK 17 as the initial stable build-toolchain baseline, subject to a clean scaffold build and compatibility validation. | Accepted | Chooses the newest documented fully compatible AGP/Kotlin overlap rather than combining individually newer but not fully compatible releases. |
 
 ## Provisional technical preferences
 
@@ -60,7 +60,7 @@ This records agreed project direction. Provisional technology choices remain ope
 | Credential policy | Never handle or bypass device unlock credentials | Strict project rule |
 | Local database | Room/SQLite if persistent structured patterns are needed | Proposed |
 | AI provider | Not selected | Open |
-| Minimum Android version | Android 10 (API 29) | Accepted |
+| Build toolchain | AGP 9.4.0; Gradle 9.6.0; Kotlin 2.5.0; JDK 17 | Initial baseline; verify with clean build |\n| Minimum Android version | Android 10 (API 29) | Accepted |
 | Application ID | `com.kojo.assistant` | Accepted |
 | AI credential protection / backend | Evaluate before integration | Open |
 | Speech model | English / Indian English model; verify availability, size, license, and recognition quality before bundling | Open |
