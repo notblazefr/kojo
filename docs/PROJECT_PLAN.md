@@ -56,7 +56,7 @@ The initial speech-recognition language scope is English / Indian English only; 
 
 ## Initial command scope
 
-The first supported command is opening an installed app by its full installed/launcher name through Android's supported launch mechanism, using case-insensitive exact matching only. This is an initial native capability and does not require Accessibility Service. Partial-name matching and custom aliases/nicknames are deferred; aliases can be introduced in a later update. Further commands will be agreed separately.
+The first supported command is opening an installed app by its full installed/launcher name through Android's supported launch mechanism, using case-insensitive exact matching only. This is an initial native capability and does not require Accessibility Service. Partial-name matching and custom aliases/nicknames are deferred; aliases can be introduced in a later update. If the requested app is not installed, KOJO shows a clear message (for example, “YouTube isn't installed on this device.”) and does not guess or substitute another app. Suggestions for alternatives are deferred. Further commands will be agreed separately.
 
 ## Quality goals
 
