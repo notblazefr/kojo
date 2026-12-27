@@ -33,7 +33,9 @@ This records agreed project direction. Provisional technology choices remain ope
 | D-025 | The floating KOJO button stays in its normal appearance while idle and glows while KOJO is actively listening. | Superseded by D-027 | Earlier visual-state treatment for the button itself; the Dynamic Island is the activity indicator. |
 | D-026 | The floating KOJO button uses a subtle rotating or pulsing animation while a command is processing. | Superseded by D-027 | Earlier visual-state treatment for the button itself; processing feedback belongs in the Dynamic Island. |
 | D-027 | Keep the floating KOJO button visually consistent as an indicator/control that KOJO is enabled; do not change its appearance for listening, processing, or responding. Show those activity states in the Dynamic Island interface instead. | Accepted | Separates the button's purpose (KOJO is active and can be activated) from the Dynamic Island's purpose (what KOJO is currently doing), reducing confusion. |
-| D-028 | Automatically dismiss the Dynamic Island interaction surface after KOJO has finished responding, rather than requiring the user to close it manually. | Accepted | Keeps the interaction unobtrusive; the exact dismissal delay remains a UI tuning detail to determine during implementation/testing. |
+| D-028 | Automatically dismiss the Dynamic Island interaction surface after KOJO has finished responding, rather than requiring the user to close it manually. | Refined by D-030 | Keeps the interaction unobtrusive; follow-up listening now occurs before dismissal. |
+| D-029 | Position the Dynamic Island interaction surface near the top of the screen. | Accepted | Gives KOJO a consistent, glanceable location inspired by the familiar Dynamic Island pattern. |
+| D-030 | After displaying a response, KOJO should automatically listen for a short follow-up command for approximately 3–5 seconds, without requiring the user to say “Hey KOJO” or press the activation button again. If no follow-up is detected, end the interaction and automatically dismiss the Dynamic Island. | Accepted | Makes short consecutive commands feel conversational while keeping the listening window bounded. Follow-up listening must still obey microphone permission, call-state, lock-screen, and Android background-execution safeguards. |
 
 ## Provisional technical preferences
 
@@ -44,7 +46,7 @@ This records agreed project direction. Provisional technology choices remain ope
 | Speech input | Vosk plus Android SpeechRecognizer option | Initial direction; validate in prototype |
 | Wake-word detection | Lightweight offline detector for “Hey KOJO” | Direction accepted; implementation/library not selected |
 | Speech output | Text-only initially; add TTS later | Accepted |
-| Interaction UI | Compact Dynamic Island-inspired status/response surface; distinct idle, listening, processing, and responding states | Direction accepted; visual design to be designed |
+| Interaction UI | Compact Dynamic Island-inspired status/response surface near the top of the screen; distinct listening, processing, and responding states; auto-dismiss after the follow-up listening window | Accepted; exact timing and visual design to be tuned |
 | Floating activation | Persistent while KOJO is enabled; draggable; consistent active appearance; hidden on lock screen; overlay permission required | Accepted |
 | Call/lock safety | Suspend microphone and activation during calls and while device is locked | Accepted; platform behavior and VoIP detection require testing |
 | Credential policy | Never handle or bypass device unlock credentials | Strict project rule |
