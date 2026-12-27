@@ -21,7 +21,7 @@ Wake-word operation in the background is constrained by Android microphone/foreg
 
 ## Interface and user experience
 
-Use a polished, minimalist interface. Prioritize a quick setup flow, clear permission and listening status, a small number of essential controls, and understandable feedback. Avoid clutter, unnecessary dashboards, and features that require frequent app interaction; KOJO should be easy to configure and then mostly stay out of the user's way.
+Use a polished, minimalist interface. Prioritize a quick setup flow, clear permission and listening status, a small number of essential controls, and understandable feedback. The initial home screen contains only the Enable/Disable toggle, KOJO status, and overlay-permission indicator; further controls are deferred. Avoid clutter, unnecessary dashboards, and features that require frequent app interaction; KOJO should be easy to configure and then mostly stay out of the user's way.
 
 ## Advanced scope
 
@@ -60,7 +60,9 @@ The initial command experience supports both voice and typed input. Both use the
 
 ## Initial command scope
 
-The first supported command is opening an installed app by its full installed/launcher name through Android's supported launch mechanism, using case-insensitive exact matching only. This is an initial native capability and does not require Accessibility Service. Partial-name matching and custom aliases/nicknames are deferred; aliases can be introduced in a later update. If the requested app is not installed, KOJO shows a clear error (for example, “! YouTube isn't installed on this device.”) and does not guess or substitute another app. If the app is installed but Android cannot launch it (for example, it is disabled or has no launchable activity), KOJO shows a distinct failure (for example, “! Couldn't open YouTube. This app can't be launched right now.”) and never reports success unless launch succeeds. Suggestions for alternatives are deferred. Further commands will be agreed separately. If KOJO cannot understand a command, it shows “! Sorry, I couldn't understand that command.” If it understands the requested action but does not support it yet, it shows “! Sorry, I can't perform that action yet.” If the request is unclear, it asks the user to clarify rather than guessing.
+The initial native command scope includes opening installed apps, placing calls, and other basic phone actions exposed through supported Android APIs or intents, without Accessibility Service. The exact command catalog and each action's permission/safety requirements must be agreed before implementation. App opening uses the full installed/launcher name with case-insensitive exact matching only. This is an initial native capability and does not require Accessibility Service. Partial-name matching and custom aliases/nicknames are deferred; aliases can be introduced in a later update. If the requested app is not installed, KOJO shows a clear error (for example, “! YouTube isn't installed on this device.”) and does not guess or substitute another app. If the app is installed but Android cannot launch it (for example, it is disabled or has no launchable activity), KOJO shows a distinct failure (for example, “! Couldn't open YouTube. This app can't be launched right now.”) and never reports success unless launch succeeds. Suggestions for alternatives are deferred. Further commands will be agreed separately. If KOJO cannot understand a command, it shows “! Sorry, I couldn't understand that command.” If it understands the requested action but does not support it yet, it shows “! Sorry, I can't perform that action yet.” If the request is unclear, it asks the user to clarify rather than guessing.
+
+Notification permission and notification features are deferred from the initial build and can be reconsidered later.
 
 ## Dynamic Island controls
 
@@ -76,4 +78,4 @@ The first Advanced release is ready when the agreed command set works on the sup
 
 ## Current status
 
-Planning baseline created. Android baseline, speech-engine selection, initial command list, and build/test workflow remain to be finalized in Phase 0.
+Planning baseline created. The Android baseline, initial toolchain, UI structure, permission-screen behavior, minimal home screen, native command direction, and Android 12 APK testing approach are agreed. Speech-engine selection, exact native command catalog, and clean scaffold/build verification remain Phase 0 work.
