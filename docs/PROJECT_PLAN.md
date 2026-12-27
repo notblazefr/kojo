@@ -64,7 +64,7 @@ The first supported command is opening an installed app by its full installed/la
 
 ## Dynamic Island controls
 
-Tapping the Dynamic Island opens a minimal menu containing only **End task** initially. This lets the user cancel an operation that is taking too long or appears stuck, returning KOJO to idle without turning KOJO off. Cancellation should stop supported ongoing work and must not claim success if the operation cannot be interrupted. Other controls can be considered in a later update if needed.
+Tapping the Dynamic Island opens a minimal menu containing only **End task** initially. This lets the user cancel an operation that is taking too long or appears stuck, returning KOJO to idle without turning KOJO off. When cancellation succeeds, briefly show “Task cancelled” and then return the Dynamic Island to idle. Cancellation should stop supported ongoing work and must not claim success if the operation cannot be interrupted; show an accurate failure message instead. Other controls can be considered in a later update if needed.
 
 ## Quality goals
 
