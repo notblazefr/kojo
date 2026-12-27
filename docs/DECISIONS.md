@@ -39,6 +39,7 @@ This records agreed project direction. Provisional technology choices remain ope
 | D-031 | Reset the 3–5 second follow-up listening timer after each subsequent command response, allowing a chain of commands without repeated activation. | Accepted | Keeps the conversation open while the user is actively issuing commands, then ends automatically after the user stops. |
 | D-032 | Keep the follow-up listening duration fixed at approximately 3–5 seconds in the initial release; defer user-configurable timing until a later customization update. | Accepted | Avoids adding settings complexity before the core interaction is implemented and tested. |
 | D-033 | Do not show a countdown or remaining-time indicator during follow-up listening in the initial release. Reconsider it later only if testing shows users need it. | Accepted | Keeps the interaction surface clean and avoids visual clutter until a countdown proves useful. |
+| D-034 | When a command cannot be understood or completed, show a brief error state in the Dynamic Island with a small exclamation-mark indicator and concise, context-appropriate text (for example, “Couldn't understand” or “Couldn't fetch”). | Accepted | Gives users clear feedback instead of making KOJO appear to stop responding; the message should describe the actual failure where possible. |
 
 ## Provisional technical preferences
 
@@ -49,7 +50,7 @@ This records agreed project direction. Provisional technology choices remain ope
 | Speech input | Vosk plus Android SpeechRecognizer option | Initial direction; validate in prototype |
 | Wake-word detection | Lightweight offline detector for “Hey KOJO” | Direction accepted; implementation/library not selected |
 | Speech output | Text-only initially; add TTS later | Accepted |
-| Interaction UI | Compact Dynamic Island-inspired status/response surface near the top of the screen; distinct listening, processing, and responding states; auto-dismiss after the fixed 3–5 second follow-up window | Accepted; exact timing and visual design to be tuned |
+| Interaction UI | Compact Dynamic Island-inspired status/response surface near the top of the screen; distinct listening, processing, responding, and concise error states; auto-dismiss after the fixed 3–5 second follow-up window | Accepted; exact timing and visual design to be tuned |
 | Floating activation | Persistent while KOJO is enabled; draggable; consistent active appearance; hidden on lock screen; overlay permission required | Accepted |
 | Call/lock safety | Suspend microphone and activation during calls and while device is locked | Accepted; platform behavior and VoIP detection require testing |
 | Credential policy | Never handle or bypass device unlock credentials | Strict project rule |
