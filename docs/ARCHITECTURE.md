@@ -34,6 +34,10 @@ Push-to-talk / Wake-word
 
 Accessibility interaction is a later adapter in Phase 4, not a shortcut around validation and dispatch.
 
+## UI organization
+
+Compose UI lives in `app`, organized by feature. The main screen stays focused on status and activation; settings live on a separate Settings destination. Shared composables and theme definitions have dedicated folders. See [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
+
 ## Suggested components
 
 - **VoiceInput:** microphone lifecycle and transcript production.
