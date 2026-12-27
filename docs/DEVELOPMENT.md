@@ -23,7 +23,7 @@
 - Never commit API keys, signing keys, tokens, passwords, or credentials.
 - Use local ignored configuration or a secure backend; verify ignore rules.
 - Do not place a long-lived provider secret in a distributed APK.
-- Request permissions only when needed and explain their purpose.
+- Request permissions only when needed and explain their purpose. Request microphone permission when voice features are first enabled; if denied, preserve non-voice functionality, disable voice features, and do not repeatedly prompt or bypass Android permission controls.
 - Treat transcripts and AI responses as untrusted input.
 - Validate AI output against a strict schema and allowlist before dispatch.
 - Never execute arbitrary code, shell commands, or model-generated instructions.
