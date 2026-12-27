@@ -1,0 +1,68 @@
+# KOJO Architecture Guide
+
+This describes the intended architecture, not components already implemented. Keep voice input, interpretation, validation, and Android execution independently testable.
+
+## High-level flow
+
+```text
+Push-to-talk / Wake-word
+          |
+          v
+     Speech Input
+          |
+          v
+    Transcript Text
+          |
+          v
+ Local Intent Matcher ------ known command ------+
+          |                                      |
+   unknown / ambiguous                           |
+          v                                      |
+      AI Interpreter (Phase 3)                    |
+          |                                      |
+   Structured Intent                             |
+          v                                      v
+      Schema + Policy Validator ---> Command Dispatcher
+                                             |
+                                             v
+                                   Android Action Adapters
+                                   (SDK APIs / Intents)
+                                             |
+                                             v
+                                    Action Result + UI/TTS
+```
+
+Accessibility interaction is a later adapter in Phase 4, not a shortcut around validation and dispatch.
+
+## Suggested components
+
+- **VoiceInput:** microphone lifecycle and transcript production.
+- **SpeechOutput:** spoken responses and interruption.
+- **CommandCatalog:** supported commands, typed parameters, and metadata.
+- **LocalIntentMatcher:** maps known phrases to catalog intents.
+- **AIIntentInterpreter:** optional network fallback returning structured proposals only.
+- **IntentValidator:** schema, parameter, permission, and allowlist validation.
+- **CommandDispatcher:** routes validated intents to registered handlers.
+- **AndroidActionAdapters:** supported Android APIs and intents.
+- **AccessibilityAdapter:** later, narrowly scoped UI interaction requiring explicit enablement.
+- **LocalRepository:** preferences and approved learned phrase patterns.
+- **Settings/UI:** listening mode, permissions, status, and action results.
+
+## Rules
+
+1. AI interprets language; it does not execute actions.
+2. Every request passes through the same validator and dispatcher.
+3. Unknown commands are rejected or clarified; handlers are explicitly registered.
+4. Android permission checks happen at execution time.
+5. Network/API failure must not disable local command handling.
+6. Learned patterns should be local and inspectable, never silently promoted to privileged actions.
+7. Provider-specific code stays behind an interface.
+8. Do not log raw microphone audio or sensitive transcripts by default.
+
+## AI boundary
+
+The AI adapter receives a bounded request and returns a typed intent proposal. It must not receive Android context or direct device-control tools. The app validates the proposal, checks permissions, and dispatches only catalogued actions. Never embed a long-lived provider secret in a distributed APK; evaluate a backend proxy or other secure credential strategy before provider selection.
+
+## Provisional stack
+
+Kotlin and Android SDK; Jetpack Compose; Android SpeechRecognizer and/or offline speech engine; Room/SQLite if structured persistence is needed; native intents/APIs initially; Accessibility Service only in Phase 4. Confirm choices in Phase 0.
