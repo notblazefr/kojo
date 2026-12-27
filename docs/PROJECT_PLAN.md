@@ -56,7 +56,7 @@ The initial speech-recognition language scope is English / Indian English only; 
 
 ## Command input
 
-The initial command experience supports both voice and typed input. Both use the same interpretation, validation, and execution path so they behave consistently and typed input cannot bypass safety checks.
+The initial command experience supports both voice and typed input. Both use the same interpretation, validation, and execution path so they behave consistently and typed input cannot bypass safety checks. Typed commands are entered inside KOJO's app initially. After a command is understood, supported, and accepted, the app screen closes automatically while KOJO continues the task and shows progress/results in the Dynamic Island. If the command is unclear, unrecognized, or unsupported, keep the app open so the user can correct it. The typed-input location can be reconsidered later.
 
 ## Initial command scope
 
