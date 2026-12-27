@@ -23,7 +23,7 @@ Do not silently skip a failed check or treat an untested feature as verified.
 4. Confirm UI approach (Jetpack Compose is the current preference).
 5. Define app modules and package naming.
 6. Compare Android SpeechRecognizer with an offline engine such as Vosk on accuracy (for English / Indian English), offline reliability, latency, battery use, model/app size, Android compatibility, licensing, and maintenance. Basic supported commands must work offline; select the engine only after testing.\n7. Keep the initial recognition language scope to English / Indian English; treat Hindi and other languages as future additions requiring a separate decision.\n8. Plan offline model delivery: download the selected language model during initial setup instead of bundling it in the APK; assess trusted hosting, integrity verification, resumable/retry behavior, storage needs, and setup when no internet is available.
-7. Define the first supported command set and required permissions.
+7. Define the first supported command set and required permissions. The first command is opening an installed app by name through native Android launch mechanisms, without Accessibility Service.
 8. Establish build, lint, unit-test, and device-test workflows.
 9. Record final technical choices in the decision log.
 
