@@ -2,7 +2,11 @@
 
 This describes the intended architecture, not components already implemented. Keep voice input, interpretation, validation, and Android execution independently testable.
 
-## Initial module boundaries\n\nThe starting project uses three modules: `app`, `core`, and `platform`. Their responsibilities and dependency rules are documented in [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md). Add a dedicated `voice` module when voice-engine implementation begins, rather than creating it prematurely.\n\n## High-level flow
+## Initial module boundaries
+
+The starting project uses three modules: `app`, `core`, and `platform`. Their responsibilities and dependency rules are documented in [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md). Add a dedicated `voice` module when voice-engine implementation begins, rather than creating it prematurely.
+
+## High-level flow
 
 ```text
 Push-to-talk / Wake-word
@@ -55,6 +59,10 @@ Compose UI lives in `app`, organized by feature. The main screen stays focused o
 ## Interface guidance
 
 The UI should remain a lightweight control and status surface, not the center of the product. Keep setup, permission state, listening mode, and essential preferences easy to find; avoid clutter and unnecessary screens. Use Compose to build a consistent, accessible interface.
+
+## Initial native command
+
+The first supported action is launching an installed app by its recognized/common name. Resolve the requested app against launchable installed apps and use Android's supported launch intent. Handle missing, ambiguous, disabled, or non-launchable apps with a clear failure result. This initial action must not depend on Accessibility Service.
 
 ## Rules
 
