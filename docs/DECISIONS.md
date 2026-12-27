@@ -75,6 +75,9 @@ This records agreed project direction. Provisional technology choices remain ope
 | D-067 | Keep the initial KOJO home screen limited to the already agreed essential controls and indicators: Enable/Disable, KOJO status, and the overlay-permission status indicator. Defer additional home-screen features. | Accepted | Keeps the main screen simple and avoids adding controls before they are needed. |
 | D-068 | Build a downloadable debug APK for hands-on testing on the user's Android 12 phone; use desktop-side checks and automated tests as supporting checks, then fix and retest issues on the phone before accepting the phase. | Accepted | Real-device testing is necessary for Android permissions, intents, overlays, and background behavior that desktop checks cannot fully validate. |
 
+| D-069 | The initial native command catalog includes opening installed apps, directly placing calls, adjusting media/system volume, toggling the flashlight, and setting alarms. Defer system-settings shortcuts and timers. | Accepted | Covers the selected basic commands while keeping the first catalog focused. |
+| D-070 | For call commands, KOJO should place the call directly rather than opening the dialer for confirmation. The implementation must request and check the required Android permission, resolve contacts/numbers safely, clarify ambiguous contacts, and never claim a call was placed unless Android accepts the call action. | Accepted | Matches the user's preferred direct-call behavior while retaining permission checks and ambiguity handling. |
+
 ## Provisional technical preferences
 
 | Area | Current preference | Status |
