@@ -49,7 +49,15 @@ Rich open-ended conversations, persistent conversational memory, user-authored m
 
 A configurable confirmation framework for sensitive actions is deferred, but permission checks, validation, and safe failure handling are required from the beginning.
 
-## Offline speech-model delivery\n\nThe initial speech-recognition language scope is English / Indian English only; Hindi and other languages may be considered later if needed. The offline speech model should be downloaded during initial setup rather than bundled in the APK. The exact model, trusted download source, integrity verification, retry/resume behavior, and storage management remain Phase 0 evaluation items.\n\n## Quality goals
+## Offline speech-model delivery
+
+The initial speech-recognition language scope is English / Indian English only; Hindi and other languages may be considered later if needed. The offline speech model should be downloaded during initial setup rather than bundled in the APK. The exact model, trusted download source, integrity verification, retry/resume behavior, and storage management remain Phase 0 evaluation items.
+
+## Initial command scope
+
+The first supported command is opening an installed apps by its recognized/common app name through Android's supported launch mechanism. This is an initial native capability and does not require Accessibility Service. Further commands will be agreed separately.
+
+## Quality goals
 
 Reliability, offline resilience, least-privilege security, privacy-conscious data handling, modular maintainability, and a documented Android compatibility baseline.
 
