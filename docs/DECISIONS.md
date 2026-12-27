@@ -49,6 +49,7 @@ This records agreed project direction. Provisional technology choices remain ope
 | D-041 | Organize Compose UI by feature inside `app` (`home`, `settings`, `permissions`), with shared `components` and `theme` folders. Keep the main screen focused on essential status/activation and put configuration on a separate Settings screen. | Accepted | Keeps the primary experience uncluttered while giving each UI feature a clear home and shared elements a consistent location. |
 | D-042 | Basic supported voice commands must work offline; compare Android SpeechRecognizer and an offline engine such as Vosk before selecting the recognition implementation. | Accepted | Keeps core phone-control commands usable without connectivity while allowing AI fallback for complex requests when online. |
 | D-043 | Download the offline speech-recognition model during initial setup instead of bundling a potentially large model in the APK. | Accepted | Keeps the initial APK smaller and lets users download the required language model when setting up offline voice support. Model hosting, integrity checks, download recovery, and storage handling must be evaluated before implementation. |
+| D-044 | Initial speech-recognition language scope is English / Indian English only; consider Hindi and other languages later if needed. | Accepted | Keeps initial model selection and recognition-quality testing focused. |
 
 ## Provisional technical preferences
 
