@@ -2,7 +2,7 @@
 
 This describes the intended architecture, not components already implemented. Keep voice input, interpretation, validation, and Android execution independently testable.
 
-## High-level flow
+## Initial module boundaries\n\nThe starting project uses three modules: `app`, `core`, and `platform`. Their responsibilities and dependency rules are documented in [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md). Add a dedicated `voice` module when voice-engine implementation begins, rather than creating it prematurely.\n\n## High-level flow
 
 ```text
 Push-to-talk / Wake-word
