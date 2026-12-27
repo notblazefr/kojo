@@ -62,6 +62,8 @@ This records agreed project direction. Provisional technology choices remain ope
 
 | D-052 | Request microphone permission when the user first enables voice features, explain why it is needed, and keep non-voice app functionality available if permission is denied. Do not repeatedly prompt or bypass Android permission controls. | Accepted | Makes microphone access transparent, user-controlled, and non-blocking for the rest of the app. |
 
+| D-053 | If an app requested by its full installed/launcher name is not installed, show a clear error such as “! YouTube isn't installed on this device.” Do not guess, silently substitute another app, or attempt an unsafe workaround; suggestions can be considered later. | Accepted | Clearly explains why the requested launch cannot happen and avoids unexpected behavior. |
+
 ## Provisional technical preferences
 
 | Area | Current preference | Status |
