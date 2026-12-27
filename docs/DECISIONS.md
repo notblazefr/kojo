@@ -40,6 +40,7 @@ This records agreed project direction. Provisional technology choices remain ope
 | D-032 | Keep the follow-up listening duration fixed at approximately 3–5 seconds in the initial release; defer user-configurable timing until a later customization update. | Accepted | Avoids adding settings complexity before the core interaction is implemented and tested. |
 | D-033 | Do not show a countdown or remaining-time indicator during follow-up listening in the initial release. Reconsider it later only if testing shows users need it. | Accepted | Keeps the interaction surface clean and avoids visual clutter until a countdown proves useful. |
 | D-034 | When a command cannot be understood or completed, show a brief error state in the Dynamic Island with a small exclamation-mark indicator and concise, context-appropriate text (for example, “Couldn't understand” or “Couldn't fetch”). | Accepted | Gives users clear feedback instead of making KOJO appear to stop responding; the message should describe the actual failure where possible. |
+| D-035 | After a command error, keep KOJO in follow-up listening mode for the remaining window so the user can immediately retry without reactivating it. | Accepted | Makes recovery quick and natural; the existing follow-up timer rules still apply. |
 
 ## Provisional technical preferences
 
