@@ -55,7 +55,7 @@ The initial speech-recognition language scope is English / Indian English only; 
 
 ## Initial command scope
 
-The first supported command is opening an installed apps by its recognized/common app name through Android's supported launch mechanism. This is an initial native capability and does not require Accessibility Service. If app-name matching is ambiguous, KOJO asks the user to choose rather than guessing. Further commands will be agreed separately.
+The first supported command is opening an installed app by its installed/launcher name through Android's supported launch mechanism. This is an initial native capability and does not require Accessibility Service. Custom aliases and nicknames are deferred; if app-name matching is ambiguous, KOJO asks the user to choose rather than guessing. Further commands will be agreed separately.
 
 ## Quality goals
 
