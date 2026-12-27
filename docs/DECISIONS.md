@@ -48,6 +48,7 @@ This records agreed project direction. Provisional technology choices remain ope
 | D-040 | Use Android Gradle Plugin 9.4.0, Gradle 9.6.0, Kotlin 2.5.0, and JDK 17 as the initial stable build-toolchain baseline, subject to a clean scaffold build and compatibility validation. | Accepted | Chooses the newest documented fully compatible AGP/Kotlin overlap rather than combining individually newer but not fully compatible releases. |
 | D-041 | Organize Compose UI by feature inside `app` (`home`, `settings`, `permissions`), with shared `components` and `theme` folders. Keep the main screen focused on essential status/activation and put configuration on a separate Settings screen. | Accepted | Keeps the primary experience uncluttered while giving each UI feature a clear home and shared elements a consistent location. |
 | D-042 | Basic supported voice commands must work offline; compare Android SpeechRecognizer and an offline engine such as Vosk before selecting the recognition implementation. | Accepted | Keeps core phone-control commands usable without connectivity while allowing AI fallback for complex requests when online. |
+| D-043 | Download the offline speech-recognition model during initial setup instead of bundling a potentially large model in the APK. | Accepted | Keeps the initial APK smaller and lets users download the required language model when setting up offline voice support. Model hosting, integrity checks, download recovery, and storage handling must be evaluated before implementation. |
 
 ## Provisional technical preferences
 
@@ -68,7 +69,7 @@ This records agreed project direction. Provisional technology choices remain ope
 | Minimum Android version | Android 10 (API 29) | Accepted |
 | Application ID | `com.kojo.assistant` | Accepted |
 | AI credential protection / backend | Evaluate before integration | Open |
-| Speech model | English / Indian English model; verify availability, size, license, and recognition quality before bundling | Open |
+| Speech model | English / Indian English model; evaluate availability, size, license, and recognition quality; download during setup rather than bundling in APK | Open; engine/model not selected |
 
 ## Changing a decision
 
