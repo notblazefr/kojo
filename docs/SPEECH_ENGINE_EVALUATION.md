@@ -4,7 +4,7 @@ This branch adds a temporary on-device comparison screen. It is not the producti
 
 ## Engines
 
-- **Android SpeechRecognizer**: uses the recognition service configured on the phone. It may stream audio to a remote service; network use and offline support depend on the installed provider/device. The test uses the `en-IN` locale.
+- **Android SpeechRecognizer**: the test checks whether Android reports an on-device recognition service. On Android 12+ it explicitly uses `createOnDeviceSpeechRecognizer` when available; otherwise it falls back to the phone's normal recognition service, which may require internet. The test uses the `en-IN` locale. An available on-device service does not guarantee that the requested language pack is installed, so verify by switching Wi-Fi/mobile data off and testing.
 - **Vosk**: runs locally after downloading the Vosk small Indian English model. The official model catalogue lists `vosk-model-small-en-in-0.4` at 36 MB and identifies it as a lightweight mobile model. It requires additional space while the archive is extracted. Model files are stored in KOJO's private app storage.
 
 Model source: https://alphacephei.com/vosk/models
@@ -19,6 +19,8 @@ Use the same phrases with both engines, speaking naturally in English / Indian E
 4. "Increase media volume"
 5. "Call [a contact name]" (do not place a real call during this comparison; only assess the transcript)
 6. A longer natural sentence of your choice
+
+Before comparing, confirm the Vosk card says the model is installed and verified. Reopen the test screen once to confirm it remains installed. If the download is interrupted, use Retry download. Then test Vosk with Wi-Fi and mobile data disabled.
 
 For each phrase, record:
 - Exactness of the transcript.
