@@ -122,7 +122,16 @@ fun SpeechEngineTestScreen(onBack: () -> Unit) {
                 override fun onEndOfSpeech() { status = "Processing Android speech…" }
                 override fun onError(error: Int) {
                     listening = false
-                    status = "Android recognizer error: $error"
+                    status = when (error) {
+                        SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
+                            "Language unavailable (error 13): this speech service cannot provide en-IN right now. Its offline language pack may be missing. Use Vosk for offline testing."
+                        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ->
+                            "Language not supported (error 12): this speech service does not support en-IN."
+                        SpeechRecognizer.ERROR_NETWORK,
+                        SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
+                            "Network error: the Android system recognizer could not complete the request. Check your connection or use Vosk offline."
+                        else -> "Android recognizer error: $error"
+                    }
                 }
                 override fun onResults(results: android.os.Bundle?) {
                     val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
