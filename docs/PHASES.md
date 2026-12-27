@@ -19,7 +19,7 @@ Do not silently skip a failed check or treat an untested feature as verified.
 
 1. Inspect repository state and establish the agreed three-module Android structure (`app`, `core`, `platform`), following [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 2. Confirm supported Android versions and minimum SDK.
-3. Select compatible Kotlin, Gradle, and Android Gradle Plugin versions.
+3. Apply the agreed initial toolchain baseline (AGP 9.4.0, Gradle 9.6.0, Kotlin 2.5.0, JDK 17) and verify it with a clean build when the scaffold is created.
 4. Confirm UI approach (Jetpack Compose is the current preference).
 5. Define app modules and package naming.
 6. Evaluate Android SpeechRecognizer against an offline option such as Vosk.
