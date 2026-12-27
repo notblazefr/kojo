@@ -58,7 +58,7 @@ Compose UI lives in `app`, organized by feature. The main screen stays focused o
 
 ## Dynamic Island controls
 
-Tapping the Dynamic Island opens a minimal control menu with only an **End task** action in the initial release. It requests cancellation of the current operation, stops ongoing processing where the operation supports cancellation, and returns KOJO to idle without disabling KOJO. Cancellation must be propagated through the active operation where possible; if an operation cannot be interrupted, KOJO must not falsely claim it was cancelled. Additional controls are deferred until a later update if needed.
+Tapping the Dynamic Island opens a minimal control menu with only an **End task** action in the initial release. It requests cancellation of the current operation, stops ongoing processing where the operation supports cancellation, and returns KOJO to idle without disabling KOJO. Cancellation must be propagated through the active operation where possible. When cancellation succeeds, briefly show “Task cancelled”, then return the Dynamic Island to idle. If an operation cannot be interrupted or cancellation fails, show an accurate failure message instead of falsely claiming it was cancelled. Additional controls are deferred until a later update if needed.
 
 ## Interface guidance
 
