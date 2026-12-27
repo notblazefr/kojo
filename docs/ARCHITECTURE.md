@@ -40,7 +40,7 @@ Accessibility interaction is a later adapter in Phase 4, not a shortcut around v
 
 ## UI organization
 
-Compose UI lives in `app`, organized by feature. The main screen stays focused on status and activation; settings live on a separate Settings destination. Shared composables and theme definitions have dedicated folders. See [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md). The home screen also shows a compact status indicator for the floating-button/overlay permission. Tapping it opens an in-app Permissions screen with explanations and current status for the relevant permissions; when a permission needs to be granted, that screen guides the user to the appropriate Android system settings rather than navigating there immediately from the home screen. The Permissions screen lists the permissions relevant to KOJO and makes it clear which are already enabled and which still need to be enabled, so users can review setup progress in one place. Each permission has its own Enable action, so users can grant them individually.
+Compose UI lives in `app`, organized by feature. The main screen stays focused on status and activation; settings live on a separate Settings destination. Shared composables and theme definitions have dedicated folders. See [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md). The home screen also shows a compact status indicator for the floating-button/overlay permission. Tapping it opens an in-app Permissions screen with explanations and current status for the relevant permissions; when a permission needs to be granted, that screen guides the user to the appropriate Android system settings rather than navigating there immediately from the home screen. The Permissions screen lists each relevant permission with its current status, a plain-language description of what it does and why KOJO needs it, and its own Enable action. Do not split permissions into Required and Optional groups. The home screen remains minimal: Enable/Disable, KOJO status, and the overlay-permission indicator.
 
 ## Suggested components
 
@@ -68,9 +68,9 @@ The UI should remain a lightweight control and status surface, not the center of
 
 Support both voice and typed command input. Both must feed the same interpretation, validation, dispatch, and result-handling pipeline; typed input must not bypass command safety checks. Initially, typed commands are entered inside KOJO's app. Once a command is understood, supported, and accepted for execution, close the app screen and continue the task through KOJO's background interaction flow, with progress and results shown in the Dynamic Island. Keep the app open for unrecognized, unsupported, or unclear requests so the user can correct them. Closing the screen must not disable KOJO or cancel an accepted task.
 
-## Initial native command
+## Initial native command catalog
 
-The first supported action is launching an installed app by its recognized/common name. Resolve the requested app against launchable installed apps using a case-insensitive exact match on the full installed/launcher name, then use Android's supported launch intent. Do not use partial-name matching in the initial release. Custom aliases remain out of scope initially. If the requested app is not installed, show a clear error such as “! YouTube isn't installed on this device.” Do not substitute another app or attempt an unsafe workaround. If the app is installed but Android cannot launch it (for example, it is disabled or has no launchable activity), show a distinct error such as “! Couldn't open YouTube. This app can't be launched right now.” Never report success unless the launch succeeds. If more than one plausible app matches the requested name, ask the user to choose; never guess or launch an arbitrary match. This initial action must not depend on Accessibility Service.
+The initial native command scope includes opening installed apps, placing calls, and other basic phone actions that Android exposes through supported APIs or intents without Accessibility Service. The exact supported command list, required permissions, and safe handling rules must be agreed before implementation. Do not assume every action is exposed by Android or that an intent guarantees completion. For app opening, launch by the full installed/launcher name with case-insensitive exact matching only. Resolve the requested app against launchable installed apps using a case-insensitive exact match on the full installed/launcher name, then use Android's supported launch intent. Do not use partial-name matching in the initial release. Custom aliases remain out of scope initially. If the requested app is not installed, show a clear error such as “! YouTube isn't installed on this device.” Do not substitute another app or attempt an unsafe workaround. If the app is installed but Android cannot launch it (for example, it is disabled or has no launchable activity), show a distinct error such as “! Couldn't open YouTube. This app can't be launched right now.” Never report success unless the launch succeeds. If more than one plausible app matches the requested name, ask the user to choose; never guess or launch an arbitrary match. This initial action must not depend on Accessibility Service.
 
 ## Rules
 
@@ -86,6 +86,10 @@ The first supported action is launching an installed app by its recognized/commo
 ## AI boundary
 
 The AI adapter receives a bounded request and returns a typed intent proposal. It must not receive Android context or direct device-control tools. The app validates the proposal, checks permissions, and dispatches only catalogued actions. Never embed a long-lived provider secret in a distributed APK; evaluate a backend proxy or other secure credential strategy before provider selection.
+
+## Notifications
+
+Notification permission and notification features are deferred from the initial build. Revisit them later if background-service visibility or important error reporting requires them.
 
 ## Provisional stack
 
