@@ -34,10 +34,10 @@ jobs:
           gradle-version: "9.6.0"
 
       - name: Build debug APK
-        run: gradle :app:assembleDebug
+        run: ./gradlew :app:assembleDebug
 
       - name: Run unit tests
-        run: gradle :core:test :app:testDebugUnitTest
+        run: ./gradlew :core:test :app:testDebugUnitTest
 
       - name: Run Android lint
-        run: gradle :app:lintDebug
+        run: ./gradlew :app:lintDebug
