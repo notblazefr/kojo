@@ -33,3 +33,6 @@ The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`.
 - Voice input, command execution, phone controls, and AI integration are not implemented in this build.
 - Overlay permission status is real and refreshes when returning from Android Settings.
 - CI currently validates compilation, unit tests, and lint. A successful CI build does not replace testing on the Android 12 device.
+
+
+The Gradle wrapper scripts and wrapper JAR are committed so the same pinned build can be run locally and in CI.
