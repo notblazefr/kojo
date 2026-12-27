@@ -28,6 +28,7 @@ fun HomeScreen(
     overlayPermissionGranted: Boolean,
     onOpenPermissions: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenSpeechTest: () -> Unit,
 ) {
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -112,6 +113,9 @@ fun HomeScreen(
             }
 
             Spacer(Modifier.height(4.dp))
+            OutlinedButton(onClick = onOpenSpeechTest, modifier = Modifier.fillMaxWidth()) {
+                Text("Speech engine test")
+            }
             Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
                 Text("Settings")
             }
