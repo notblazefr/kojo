@@ -60,6 +60,8 @@ This records agreed project direction. Provisional technology choices remain ope
 
 | D-051 | Evaluate Android SpeechRecognizer and an offline engine such as Vosk with a small prototype on the Android 12 test phone, using the same English / Indian English command set and comparing recognition quality, offline behavior, latency, battery impact, model/app size, compatibility, and maintenance before selecting an engine. | Accepted | A device-based comparison gives evidence from the actual target environment instead of relying on assumptions or advertised capabilities. |
 
+| D-052 | Request microphone permission when the user first enables voice features, explain why it is needed, and keep non-voice app functionality available if permission is denied. Do not repeatedly prompt or bypass Android permission controls. | Accepted | Makes microphone access transparent, user-controlled, and non-blocking for the rest of the app. |
+
 ## Provisional technical preferences
 
 | Area | Current preference | Status |
