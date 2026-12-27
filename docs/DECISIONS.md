@@ -15,6 +15,7 @@ This records agreed project direction. Provisional technology choices remain ope
 | D-007 | Defer rich conversations, persistent conversational memory, custom routines, and advanced task planning to a future Full edition. | Accepted | Keeps initial scope focused. |
 | D-008 | Defer configurable sensitive-action confirmations, but retain permission checks, validation, and safe failure handling from day one. | Accepted | Avoids premature settings complexity without removing essential safeguards. |
 | D-009 | Add AI API after local command pipeline and basic voice flow are stable, before Accessibility Service. | Accepted | AI gets a defined transcript-to-intent contract and bounded action vocabulary. |
+| D-010 | Set Android 10 (API 29) as the minimum supported version; use the user's Android 12 (API 31) phone as an initial test device. | Accepted | Android 10 provides a broad baseline while Android 12 is available for hands-on testing. |
 
 ## Provisional technical preferences
 
@@ -25,7 +26,7 @@ This records agreed project direction. Provisional technology choices remain ope
 | Speech input | Android SpeechRecognizer and/or Vosk | Evaluation needed |
 | Local database | Room/SQLite if persistent structured patterns are needed | Proposed |
 | AI provider | Not selected | Open |
-| Minimum Android version | Not selected | Open |
+| Minimum Android version | Android 10 (API 29) | Accepted |
 | Application ID | Not selected | Open |
 | AI credential protection / backend | Evaluate before integration | Open |
 
