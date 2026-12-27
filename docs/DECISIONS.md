@@ -17,13 +17,14 @@ This records agreed project direction. Provisional technology choices remain ope
 | D-009 | Add AI API after local command pipeline and basic voice flow are stable, before Accessibility Service. | Accepted | AI gets a defined transcript-to-intent contract and bounded action vocabulary. |
 | D-010 | Set Android 10 (API 29) as the minimum supported version; use the user's Android 12 (API 31) phone as an initial test device. | Accepted | Android 10 provides a broad baseline while Android 12 is available for hands-on testing. |
 | D-011 | Use Kotlin for the native Android application. | Accepted | Kotlin is the recommended modern language for Android development and works well with Android APIs. |
+| D-012 | Use Jetpack Compose for the Android UI, with a polished, minimalist design focused on essential setup and status controls rather than frequent interaction. | Accepted | KOJO is intended to run mainly in the background after setup, so the interface should stay clean, lightweight, and easy to understand. |
 
 ## Provisional technical preferences
 
 | Area | Current preference | Status |
 |---|---|---|
 | Language | Kotlin | Accepted |
-| UI | Jetpack Compose | Proposed |
+| UI | Jetpack Compose | Accepted |
 | Speech input | Android SpeechRecognizer and/or Vosk | Evaluation needed |
 | Local database | Room/SQLite if persistent structured patterns are needed | Proposed |
 | AI provider | Not selected | Open |
