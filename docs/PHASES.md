@@ -23,11 +23,12 @@ Do not silently skip a failed check or treat an untested feature as verified.
 4. Confirm UI approach (Jetpack Compose is the current preference).
 5. Define app modules and package naming.
 6. Compare Android SpeechRecognizer with an offline engine such as Vosk on accuracy (for English / Indian English), offline reliability, latency, battery use, model/app size, Android compatibility, licensing, and maintenance. Basic supported commands must work offline; select the engine only after testing.\n7. Keep the initial recognition language scope to English / Indian English; treat Hindi and other languages as future additions requiring a separate decision.\n8. Plan offline model delivery: download the selected language model during initial setup instead of bundling it in the APK; assess trusted hosting, integrity verification, resumable/retry behavior, storage needs, and setup when no internet is available.
-7. Define the first supported command set and required permissions. The first command is opening an installed app by name through native Android launch mechanisms, without Accessibility Service.
-8. Establish build, lint, unit-test, and device-test workflows.
-9. Record final technical choices in the decision log.
+9. Define the exact initial native command catalog and each command's permissions and safety behavior. Include app opening, placing calls, and other basic actions exposed by supported Android APIs/intents; do not require Accessibility Service for this initial catalog.
+10. Keep notification permission/features deferred for a later phase.
+11. Establish build, lint, unit-test, and device-test workflows. Produce a downloadable debug APK for the user's Android 12 phone; desktop checks and automated tests supplement, but do not replace, real-device testing.
+12. Record final technical choices in the decision log.
 
-**Exit criteria:** clean project build; documented Android baseline and dependencies; repeatable test workflow; initial commands and permissions agreed.
+**Exit criteria:** clean project build; documented Android baseline and dependencies; repeatable test workflow; exact initial native command catalog and permissions agreed; debug APK produced and tested on the Android 12 phone.
 
 ## Phase 1 — Native Android control
 **Status: Not started.**
