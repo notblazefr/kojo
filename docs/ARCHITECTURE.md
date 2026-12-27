@@ -48,6 +48,10 @@ Accessibility interaction is a later adapter in Phase 4, not a shortcut around v
 - **LocalRepository:** preferences and approved learned phrase patterns.
 - **Settings/UI:** listening mode, permissions, status, and action results.
 
+## Interface guidance
+
+The UI should remain a lightweight control and status surface, not the center of the product. Keep setup, permission state, listening mode, and essential preferences easy to find; avoid clutter and unnecessary screens. Use Compose to build a consistent, accessible interface.
+
 ## Rules
 
 1. AI interprets language; it does not execute actions.
