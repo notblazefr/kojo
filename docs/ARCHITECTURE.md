@@ -62,7 +62,7 @@ The UI should remain a lightweight control and status surface, not the center of
 2. Every request passes through the same validator and dispatcher.
 3. Unknown commands are rejected or clarified; handlers are explicitly registered.
 4. Android permission checks happen at execution time.
-5. Network/API failure must not disable local command handling.
+5. Basic supported commands must work offline; network/API failure must not disable local command handling.
 6. Learned patterns should be local and inspectable, never silently promoted to privileged actions.
 7. Provider-specific code stays behind an interface.
 8. Do not log raw microphone audio or sensitive transcripts by default.
