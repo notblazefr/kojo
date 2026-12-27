@@ -18,6 +18,8 @@ This records agreed project direction. Provisional technology choices remain ope
 | D-010 | Set Android 10 (API 29) as the minimum supported version; use the user's Android 12 (API 31) phone as an initial test device. | Accepted | Android 10 provides a broad baseline while Android 12 is available for hands-on testing. |
 | D-011 | Use Kotlin for the native Android application. | Accepted | Kotlin is the recommended modern language for Android development and works well with Android APIs. |
 | D-012 | Use Jetpack Compose for the Android UI, with a polished, minimalist design focused on essential setup and status controls rather than frequent interaction. | Accepted | KOJO is intended to run mainly in the background after setup, so the interface should stay clean, lightweight, and easy to understand. |
+| D-013 | Start with English / Indian English command recognition. Prioritize short commands and phrases; defer Hindi and other languages until needed. | Accepted | The initial command vocabulary is compact (for example, open, call, scroll, and type), so multilingual support is not needed for the first release. |
+| D-014 | Keep speech recognition modular, evaluating Vosk for offline recognition and Android SpeechRecognizer as an alternative. | Accepted | Supports offline-first command handling while retaining an Android-provided recognition option. Final engine choice and model packaging remain subject to device testing. |
 
 ## Provisional technical preferences
 
@@ -25,12 +27,13 @@ This records agreed project direction. Provisional technology choices remain ope
 |---|---|---|
 | Language | Kotlin | Accepted |
 | UI | Jetpack Compose | Accepted |
-| Speech input | Android SpeechRecognizer and/or Vosk | Evaluation needed |
+| Speech input | Vosk plus Android SpeechRecognizer option | Initial direction; validate in prototype |
 | Local database | Room/SQLite if persistent structured patterns are needed | Proposed |
 | AI provider | Not selected | Open |
 | Minimum Android version | Android 10 (API 29) | Accepted |
 | Application ID | Not selected | Open |
 | AI credential protection / backend | Evaluate before integration | Open |
+| Speech model | English / Indian English model; verify availability, size, license, and recognition quality before bundling | Open |
 
 ## Changing a decision
 
