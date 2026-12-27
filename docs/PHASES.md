@@ -25,12 +25,12 @@ Do not silently skip a failed check or treat an untested feature as verified.
 6. Compare Android SpeechRecognizer with an offline engine such as Vosk on accuracy (for English / Indian English), offline reliability, latency, battery use, model/app size, Android compatibility, licensing, and maintenance. Basic supported commands must work offline; select the engine only after testing.
 7. Keep the initial recognition language scope to English / Indian English; treat Hindi and other languages as future additions requiring a separate decision.
 8. Plan offline model delivery: download the selected language model during initial setup instead of bundling it in the APK; assess trusted hosting, integrity verification, resumable/retry behavior, storage needs, and setup when no internet is available.
-9. Define the exact initial native command catalog and each command's permissions and safety behavior. Include app opening, direct calls, volume adjustment, flashlight control, and setting alarms through supported Android APIs/intents; defer system-settings shortcuts and timers. Do not require Accessibility Service for this initial catalog. Document per-command permissions, ambiguity handling, and platform limitations.
+9. Confirmed the initial native command behavior: open installed apps; directly call a clear saved contact or manually supplied number (clarify ambiguous contacts); adjust media volume only; turn flashlight on/off; and set alarms for explicit clock times only. Defer other volume channels, flashlight toggle, relative-time alarms, system-settings shortcuts, and timers. No Accessibility Service is required for this catalog. Still map each command to the exact Android APIs, permissions, restrictions, and failure behavior before implementation.
 10. Keep notification permission/features deferred for a later phase.
 11. Establish build, lint, unit-test, and device-test workflows. Produce a downloadable debug APK for the user's Android 12 phone; desktop checks and automated tests supplement, but do not replace, real-device testing.
 12. Record final technical choices in the decision log.
 
-**Exit criteria:** clean project build; documented Android baseline and dependencies; repeatable test workflow; exact initial native command catalog and permissions agreed; debug APK produced and tested on the Android 12 phone.
+**Exit criteria:** clean project build; documented Android baseline and dependencies; repeatable test workflow; initial native command behavior agreed and per-command Android API/permission mapping validated; debug APK produced and tested on the Android 12 phone.
 
 ## Phase 1 — Native Android control
 **Status: Not started.**
