@@ -48,7 +48,8 @@ fun SpeechEngineTestScreen(onBack: () -> Unit) {
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     VoskModelDownloadManager.refresh(context)
 
-    var status by remember { mutableStateOf(VoskModelDownloadManager.status) }
+    var status by remember { mutableStateOf("Choose an engine to begin.") }
+    var modelStatus by remember { mutableStateOf(VoskModelDownloadManager.status) }
     var transcript by remember { mutableStateOf("") }
     var nativeRecognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
     var voskModel by remember { mutableStateOf<Model?>(null) }
@@ -159,7 +160,7 @@ fun SpeechEngineTestScreen(onBack: () -> Unit) {
         VoskModelDownloadManager.start(context)
         downloading = VoskModelDownloadManager.isDownloading
         modelReady = VoskModelDownloadManager.isInstalled
-        status = VoskModelDownloadManager.status
+        modelStatus = VoskModelDownloadManager.status
     }
 
     fun startVosk() {
@@ -168,7 +169,8 @@ fun SpeechEngineTestScreen(onBack: () -> Unit) {
         if (!File(modelDirectory, "am/final.mdl").isFile) {
             VoskModelDownloadManager.refresh(context)
             modelReady = false
-            status = VoskModelDownloadManager.status
+            modelStatus = VoskModelDownloadManager.status
+            status = "Vosk model is not ready yet."
             return
         }
         stopAll()
@@ -230,9 +232,7 @@ fun SpeechEngineTestScreen(onBack: () -> Unit) {
                 VoskModelDownloadManager.refresh(context)
                 downloading = VoskModelDownloadManager.isDownloading
                 modelReady = VoskModelDownloadManager.isInstalled
-                if (downloading || modelReady || VoskModelDownloadManager.status != status) {
-                    status = VoskModelDownloadManager.status
-                }
+                modelStatus = VoskModelDownloadManager.status
                 mainHandler.postDelayed(this, 500)
             }
         }
@@ -271,12 +271,12 @@ fun SpeechEngineTestScreen(onBack: () -> Unit) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("2. Vosk — Indian English (offline)", style = MaterialTheme.typography.titleMedium)
-                    Text(VoskModelDownloadManager.status)
+                    Text(modelStatus)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = { downloadModel() },
                             enabled = !modelReady && !downloading,
-                        ) { Text(if (downloading) "Downloading…" else if (status.contains("interrupted") || status.contains("failed")) "Retry download" else "Download model") }
+                        ) { Text(if (downloading) "Downloading…" else if (modelStatus.contains("interrupted") || modelStatus.contains("failed")) "Retry download" else "Download model") }
                         Button(onClick = { startVosk() }, enabled = modelReady && !downloading) { Text("Start Vosk") }
                     }
                     if (downloading) {
