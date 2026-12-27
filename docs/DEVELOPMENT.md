@@ -7,7 +7,7 @@
 3. Review [ARCHITECTURE.md](ARCHITECTURE.md) and [DECISIONS.md](DECISIONS.md).
 4. Inspect the actual repository state; do not assume planned files or features already exist.
 
-## Working principles
+## Build toolchain baseline\n\nThe initial toolchain baseline is Android Gradle Plugin 9.4.0, Gradle 9.6.0, Kotlin 2.5.0, and JDK 17. Keep versions pinned (never use dynamic `+` versions). Validate the complete combination with a clean Gradle sync/build when the Android scaffold is created; update the decision log if compatibility testing requires a change.\n\n## Working principles
 
 - Make small, reviewable changes.
 - Separate UI, interpretation, validation, and Android execution.
