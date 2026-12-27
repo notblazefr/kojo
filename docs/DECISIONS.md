@@ -42,6 +42,7 @@ This records agreed project direction. Provisional technology choices remain ope
 | D-034 | When a command cannot be understood or completed, show a brief error state in the Dynamic Island with a small exclamation-mark indicator and concise, context-appropriate text (for example, “Couldn't understand” or “Couldn't fetch”). | Accepted | Gives users clear feedback instead of making KOJO appear to stop responding; the message should describe the actual failure where possible. |
 | D-035 | After a command error, keep KOJO in follow-up listening mode for the remaining window so the user can immediately retry without reactivating it. | Accepted | Makes recovery quick and natural; the existing follow-up timer rules still apply. |
 | D-036 | Do not add a separate success icon or success animation when a command completes; use the normal response text in the Dynamic Island as confirmation. | Accepted | Keeps successful interactions clean and avoids redundant visual feedback. |
+| D-037 | Develop KOJO incrementally, one phase at a time: discuss and agree scope, record decisions, build, test, improve until acceptance criteria pass, then discuss and begin the next phase. | Accepted | Prevents rushing ahead and ensures each foundation is working before later features depend on it. |
 
 ## Provisional technical preferences
 
