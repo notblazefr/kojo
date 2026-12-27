@@ -4,7 +4,7 @@
 
 - Android Studio with Android SDK Platform 36 installed.
 - JDK 17.
-- Gradle 9.6.0 (the CI workflow installs this exact version).
+- JDK 17 (the Gradle wrapper downloads the pinned Gradle 9.6.0 distribution automatically).
 - Android SDK Build Tools installed through SDK Manager.
 
 ## Build from Android Studio
@@ -16,12 +16,12 @@
 
 ## Build from a terminal
 
-From the repository root, with Gradle 9.6.0 installed and Android SDK configured:
+From the repository root, with Java 17 and Android SDK configured:
 
 ```bash
-gradle :app:assembleDebug
-gradle :core:test :app:testDebugUnitTest
-gradle :app:lintDebug
+./gradlew :app:assembleDebug
+./gradlew :core:test :app:testDebugUnitTest
+./gradlew :app:lintDebug
 ```
 
 The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`.
