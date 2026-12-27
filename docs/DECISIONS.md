@@ -83,6 +83,7 @@ This records agreed project direction. Provisional technology choices remain ope
 | D-074 | The initial flashlight commands support turning the flashlight on and turning it off. A toggle command is deferred. | Accepted | Explicit on/off actions avoid ambiguity about the current flashlight state. |
 | D-075 | The initial alarm command supports setting an alarm for an explicit clock time (for example, 7 AM or 8 AM). Relative-time alarms (for example, “in 30 minutes”) are deferred. Use supported Android alarm APIs/intents and report the result accurately. | Accepted | Establishes a clear initial time format and avoids relative-time interpretation complexity. |
 | D-076 | Request each Android permission only when the user first invokes a feature that needs it, explain its purpose, and let the user manage it individually through KOJO's Permissions screen. Do not request unrelated permissions in advance. | Accepted | Makes permission requests contextual, understandable, and least-privilege. |
+| D-077 | KOJO's direct-call feature is for ordinary contacts and phone numbers only; it must not place emergency-service calls. Emergency calling remains available through Android's native emergency interface and is outside KOJO's command execution. | Accepted | Prevents KOJO's automation from initiating emergency calls; users should use the phone's native emergency flow when needed. |
 
 ## Provisional technical preferences
 
