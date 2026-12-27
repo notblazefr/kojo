@@ -55,14 +55,11 @@ This records agreed project direction. Provisional technology choices remain ope
 | D-047 | Defer custom app aliases and nicknames (for example, “YT” or “Insta”) until a later update. Initially, resolve apps using their installed/launcher names and ask the user when multiple plausible matches exist. | Accepted | Keeps the first app-opening implementation simple and testable; alias management can be added after the basic matching flow is reliable. |
 | D-048 | App-name matching must be case-insensitive, so capitalization differences do not affect matching (for example, “youtube”, “YouTube”, and “YOUTUBE”). | Accepted | Makes voice and typed commands forgiving and predictable without adding alias complexity. |
 | D-049 | Support partial app-name matching against installed/launcher names (for example, “Insta” may match “Instagram”), in addition to case-insensitive matching. If partial matching produces multiple plausible matches, ask the user to choose; do not guess. Custom user-defined aliases remain deferred. | Superseded by D-050 | Partial matching was judged too ambiguous for the initial command set. |
-
 | D-050 | Initially require the full installed/launcher app name for app-opening commands, with case-insensitive matching only. Do not use partial-name matching; defer custom aliases (for example, “YT” or “Insta”) to a later update. | Accepted | Avoids surprising matches such as interpreting “You” as “YouTube”; the initial behavior stays explicit and predictable. |
-
 | D-051 | Evaluate Android SpeechRecognizer and an offline engine such as Vosk with a small prototype on the Android 12 test phone, using the same English / Indian English command set and comparing recognition quality, offline behavior, latency, battery impact, model/app size, compatibility, and maintenance before selecting an engine. | Accepted | A device-based comparison gives evidence from the actual target environment instead of relying on assumptions or advertised capabilities. |
-
 | D-052 | Request microphone permission when the user first enables voice features, explain why it is needed, and keep non-voice app functionality available if permission is denied. Do not repeatedly prompt or bypass Android permission controls. | Accepted | Makes microphone access transparent, user-controlled, and non-blocking for the rest of the app. |
-
 | D-053 | If an app requested by its full installed/launcher name is not installed, show a clear error such as “! YouTube isn't installed on this device.” Do not guess, silently substitute another app, or attempt an unsafe workaround; suggestions can be considered later. | Accepted | Clearly explains why the requested launch cannot happen and avoids unexpected behavior. |
+| D-054 | If the requested app is installed but Android cannot launch it (for example, it is disabled or has no launchable activity), show a clear failure such as “! Couldn't open YouTube. This app can't be launched right now.” Never report success unless launch succeeds. | Accepted | Distinguishes an installed-but-unavailable app from an app that is not installed and gives an honest result. |
 
 ## Provisional technical preferences
 
