@@ -62,7 +62,7 @@ The UI should remain a lightweight control and status surface, not the center of
 
 ## Initial native command
 
-The first supported action is launching an installed app by its recognized/common name. Resolve the requested app against launchable installed apps using case-insensitive exact and partial name matching, then use Android's supported launch intent. If partial matching yields multiple plausible apps, ask the user to choose rather than guessing; custom aliases remain out of scope initially. Handle missing, disabled, or non-launchable apps with a clear failure result. If more than one plausible app matches the requested name, ask the user to choose; never guess or launch an arbitrary match. This initial action must not depend on Accessibility Service.
+The first supported action is launching an installed app by its recognized/common name. Resolve the requested app against launchable installed apps using a case-insensitive exact match on the full installed/launcher name, then use Android's supported launch intent. Do not use partial-name matching in the initial release. Custom aliases remain out of scope initially. Handle missing, disabled, or non-launchable apps with a clear failure result. If more than one plausible app matches the requested name, ask the user to choose; never guess or launch an arbitrary match. This initial action must not depend on Accessibility Service.
 
 ## Rules
 
