@@ -54,6 +54,7 @@ This records agreed project direction. Provisional technology choices remain ope
 | D-046 | If app-name resolution produces multiple plausible installed-app matches, KOJO must ask the user to choose instead of guessing or launching one automatically. | Accepted | Prevents unintended app launches and makes ambiguous command handling predictable. |
 | D-047 | Defer custom app aliases and nicknames (for example, “YT” or “Insta”) until a later update. Initially, resolve apps using their installed/launcher names and ask the user when multiple plausible matches exist. | Accepted | Keeps the first app-opening implementation simple and testable; alias management can be added after the basic matching flow is reliable. |
 | D-048 | App-name matching must be case-insensitive, so capitalization differences do not affect matching (for example, “youtube”, “YouTube”, and “YOUTUBE”). | Accepted | Makes voice and typed commands forgiving and predictable without adding alias complexity. |
+| D-049 | Support partial app-name matching against installed/launcher names (for example, “Insta” may match “Instagram”), in addition to case-insensitive matching. If partial matching produces multiple plausible matches, ask the user to choose; do not guess. Custom user-defined aliases remain deferred. | Accepted | Makes app opening more natural while preserving predictable ambiguity handling and keeping a separate alias system out of the initial scope. |
 
 ## Provisional technical preferences
 
