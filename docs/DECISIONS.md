@@ -29,6 +29,7 @@ This records agreed project direction. Provisional technology choices remain ope
 | D-021 | Automatically stop KOJO microphone capture and voice activation during phone calls, and resume only after the call ends and platform permissions/state allow it. | Accepted | Prevents KOJO from listening during calls. Detection and behavior must be tested across supported Android versions and call types; third-party VoIP calls may not expose reliable call state. |
 | D-022 | When the device is locked, KOJO must stop microphone capture and disable wake-word and floating-button activation; the floating control must not be shown on the lock screen. | Accepted | Keeps voice interaction unavailable while the phone is secured. |
 | D-023 | KOJO must never request, collect, store, read, infer, or use the device PIN, password, pattern, or biometric credentials, and must never bypass or defeat the device lock screen. | Accepted | Device authentication remains exclusively under Android and the user’s control. |
+| D-024 | The persistent floating KOJO control must be draggable so users can position it away from typing areas and game controls to reduce accidental taps. | Accepted | Avoids obstructing common touch targets and lets users choose a convenient screen position. |
 
 ## Provisional technical preferences
 
@@ -40,7 +41,7 @@ This records agreed project direction. Provisional technology choices remain ope
 | Wake-word detection | Lightweight offline detector for “Hey KOJO” | Direction accepted; implementation/library not selected |
 | Speech output | Text-only initially; add TTS later | Accepted |
 | Interaction UI | Compact Dynamic Island-inspired animated status/response surface | Direction accepted; visual design to be designed |
-| Floating activation | Persistent while KOJO is enabled; hidden on lock screen; overlay permission required | Accepted |
+| Floating activation | Persistent while KOJO is enabled; draggable; hidden on lock screen; overlay permission required | Accepted |
 | Call/lock safety | Suspend microphone and activation during calls and while device is locked | Accepted; platform behavior and VoIP detection require testing |
 | Credential policy | Never handle or bypass device unlock credentials | Strict project rule |
 | Local database | Room/SQLite if persistent structured patterns are needed | Proposed |
