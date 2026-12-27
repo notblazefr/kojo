@@ -17,7 +17,7 @@ Do not silently skip a failed check or treat an untested feature as verified.
 ## Phase 0 — Foundation and technical decisions
 **Status: In progress (planning baseline).**
 
-1. Inspect repository state and establish Android project structure.
+1. Inspect repository state and establish the agreed three-module Android structure (`app`, `core`, `platform`), following [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 2. Confirm supported Android versions and minimum SDK.
 3. Select compatible Kotlin, Gradle, and Android Gradle Plugin versions.
 4. Confirm UI approach (Jetpack Compose is the current preference).
