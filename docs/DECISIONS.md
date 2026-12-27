@@ -25,7 +25,10 @@ This records agreed project direction. Provisional technology choices remain ope
 | D-017 | Use a compact, animated, Dynamic Island-inspired interaction surface to communicate listening, processing, and response states, including response text. | Accepted | Gives KOJO a distinctive, glanceable interface without turning the app into a cluttered dashboard. |
 | D-018 | Provide a manual activation button on KOJO's main screen as a push-to-talk fallback alongside “Hey KOJO”. Both activation methods use the same voice-command pipeline. | Accepted | Users can still activate KOJO if wake-word detection fails, is unavailable, or is inconvenient. |
 | D-019 | The interaction surface should visibly distinguish idle, listening, processing, and responding states, with response text shown in the responding state. | Accepted | Makes KOJO's current activity clear at a glance. |
-| D-020 | Plan a compact, optional floating KOJO activation control that can be used over other apps, subject to the user's explicit Android overlay permission. It should feed into the same voice-command pipeline as other activation methods. | Accepted | Allows hands-on activation without leaving the current app; Android requires special user-granted overlay access and some apps/system screens may prevent overlays. |
+| D-020 | Keep a compact floating KOJO activation control visible over other apps whenever KOJO is enabled, subject to the user's explicit Android overlay permission. It should be movable/hideable by the user and use the same voice-command pipeline as other activation methods. | Accepted | Enables Jarvis-style access without leaving the current app; Android requires special user-granted overlay access and some apps/system screens may prevent overlays. |
+| D-021 | Automatically stop KOJO microphone capture and voice activation during phone calls, and resume only after the call ends and platform permissions/state allow it. | Accepted | Prevents KOJO from listening during calls. Detection and behavior must be tested across supported Android versions and call types; third-party VoIP calls may not expose reliable call state. |
+| D-022 | When the device is locked, KOJO must stop microphone capture and disable wake-word and floating-button activation; the floating control must not be shown on the lock screen. | Accepted | Keeps voice interaction unavailable while the phone is secured. |
+| D-023 | KOJO must never request, collect, store, read, infer, or use the device PIN, password, pattern, or biometric credentials, and must never bypass or defeat the device lock screen. | Accepted | Device authentication remains exclusively under Android and the user’s control. |
 
 ## Provisional technical preferences
 
@@ -37,7 +40,9 @@ This records agreed project direction. Provisional technology choices remain ope
 | Wake-word detection | Lightweight offline detector for “Hey KOJO” | Direction accepted; implementation/library not selected |
 | Speech output | Text-only initially; add TTS later | Accepted |
 | Interaction UI | Compact Dynamic Island-inspired animated status/response surface | Direction accepted; visual design to be designed |
-| Manual activation | Main-screen push-to-talk button plus optional floating overlay control | Accepted; overlay requires explicit user permission |
+| Floating activation | Persistent while KOJO is enabled; hidden on lock screen; overlay permission required | Accepted |
+| Call/lock safety | Suspend microphone and activation during calls and while device is locked | Accepted; platform behavior and VoIP detection require testing |
+| Credential policy | Never handle or bypass device unlock credentials | Strict project rule |
 | Local database | Room/SQLite if persistent structured patterns are needed | Proposed |
 | AI provider | Not selected | Open |
 | Minimum Android version | Android 10 (API 29) | Accepted |
