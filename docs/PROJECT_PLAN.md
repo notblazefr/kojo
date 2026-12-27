@@ -46,6 +46,7 @@ Rich open-ended conversations, persistent conversational memory, user-authored m
 - No Accessibility Service in the initial native-control phase.
 - Do not assume every app exposes an intent or public API for every action.
 - Do not make basic commands depend on a paid AI API.
+- Request microphone permission when voice features are first enabled, with a clear explanation. If denied, keep non-voice app functionality available and disable voice features; do not repeatedly prompt or bypass Android permission controls.
 
 A configurable confirmation framework for sensitive actions is deferred, but permission checks, validation, and safe failure handling are required from the beginning.
 
