@@ -2,6 +2,18 @@
 
 A phase is not complete merely because code has been written. Its acceptance checks must pass and documentation must be updated.
 
+## Required phase workflow
+
+For each phase, follow this loop before moving on:
+1. Discuss the phase scope, user experience, technical approach, constraints, and acceptance checks with the user.
+2. Record agreed decisions and update the relevant project documentation.
+3. Implement the phase in small, reviewable steps.
+4. Build and test the implementation, including device testing where appropriate.
+5. Fix issues and improve the implementation; repeat build/test until the agreed acceptance checks pass.
+6. Summarize what is complete, what was tested, and any known limitations. Only then begin discussion of the next phase.
+
+Do not silently skip a failed check or treat an untested feature as verified.
+
 ## Phase 0 — Foundation and technical decisions
 **Status: In progress (planning baseline).**
 
@@ -35,7 +47,7 @@ A phase is not complete merely because code has been written. Its acceptance che
 1. Implement push-to-talk input.
 2. Integrate speech-to-text and show recognized transcripts.
 3. Route transcripts into the local command engine.
-4. Add text-to-speech responses and stop/interrupt behavior.
+4. Keep initial responses text-only; defer text-to-speech (TTS) to a later enhancement.
 5. Investigate wake-word detection, battery use, and privacy implications.
 6. Implement wake-word mode only within Android foreground-service and microphone rules.
 7. Test noisy environments, permission denial, app lifecycle, and device-specific behavior.
