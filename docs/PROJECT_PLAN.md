@@ -19,6 +19,10 @@ Build KOJO, an Android voice assistant that understands natural-language request
 
 Wake-word operation in the background is constrained by Android microphone/foreground-service rules, battery policies, and device manufacturers. Validate on target devices; do not promise unrestricted always-on listening.
 
+## Interface and user experience
+
+Use a polished, minimalist interface. Prioritize a quick setup flow, clear permission and listening status, a small number of essential controls, and understandable feedback. Avoid clutter, unnecessary dashboards, and features that require frequent app interaction; KOJO should be easy to configure and then mostly stay out of the user's way.
+
 ## Advanced scope
 
 - Speech input through push-to-talk, with wake-word support investigated within platform constraints.
