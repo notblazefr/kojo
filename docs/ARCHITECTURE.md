@@ -68,7 +68,7 @@ The first supported action is launching an installed app by its recognized/commo
 
 1. AI interprets language; it does not execute actions.
 2. Every request passes through the same validator and dispatcher.
-3. Unknown commands are rejected or clarified; handlers are explicitly registered.
+3. Distinguish unrecognized commands, recognized-but-unsupported actions, and unclear requests. For an unrecognized command, show “! Sorry, I couldn't understand that command.” For a recognized action that is not supported, show “! Sorry, I can't perform that action yet.” Ask the user to clarify unclear requests instead of guessing. Only explicitly registered handlers may execute.
 4. Android permission checks happen at execution time.
 5. Basic supported commands must work offline; network/API failure must not disable local command handling.
 6. Learned patterns should be local and inspectable, never silently promoted to privileged actions.
