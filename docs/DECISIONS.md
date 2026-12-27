@@ -58,6 +58,8 @@ This records agreed project direction. Provisional technology choices remain ope
 
 | D-050 | Initially require the full installed/launcher app name for app-opening commands, with case-insensitive matching only. Do not use partial-name matching; defer custom aliases (for example, “YT” or “Insta”) to a later update. | Accepted | Avoids surprising matches such as interpreting “You” as “YouTube”; the initial behavior stays explicit and predictable. |
 
+| D-051 | Evaluate Android SpeechRecognizer and an offline engine such as Vosk with a small prototype on the Android 12 test phone, using the same English / Indian English command set and comparing recognition quality, offline behavior, latency, battery impact, model/app size, compatibility, and maintenance before selecting an engine. | Accepted | A device-based comparison gives evidence from the actual target environment instead of relying on assumptions or advertised capabilities. |
+
 ## Provisional technical preferences
 
 | Area | Current preference | Status |
