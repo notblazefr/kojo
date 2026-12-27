@@ -99,7 +99,9 @@ fun SpeechEngineTestScreen(onBack: () -> Unit) {
         stopAll()
         transcript = ""
         try {
-            val recognizer = if (onDeviceRecognitionAvailable) {
+            val recognizer = if (
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && onDeviceRecognitionAvailable
+            ) {
                 SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
             } else {
                 SpeechRecognizer.createSpeechRecognizer(context)
