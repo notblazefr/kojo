@@ -54,6 +54,10 @@ A configurable confirmation framework for sensitive actions is deferred, but per
 
 The initial speech-recognition language scope is English / Indian English only; Hindi and other languages may be considered later if needed. The offline speech model should be downloaded during initial setup rather than bundled in the APK. The exact model, trusted download source, integrity verification, retry/resume behavior, and storage management remain Phase 0 evaluation items.
 
+## Command input
+
+The initial command experience supports both voice and typed input. Both use the same interpretation, validation, and execution path so they behave consistently and typed input cannot bypass safety checks.
+
 ## Initial command scope
 
 The first supported command is opening an installed app by its full installed/launcher name through Android's supported launch mechanism, using case-insensitive exact matching only. This is an initial native capability and does not require Accessibility Service. Partial-name matching and custom aliases/nicknames are deferred; aliases can be introduced in a later update. If the requested app is not installed, KOJO shows a clear error (for example, “! YouTube isn't installed on this device.”) and does not guess or substitute another app. If the app is installed but Android cannot launch it (for example, it is disabled or has no launchable activity), KOJO shows a distinct failure (for example, “! Couldn't open YouTube. This app can't be launched right now.”) and never reports success unless launch succeeds. Suggestions for alternatives are deferred. Further commands will be agreed separately. If KOJO cannot understand a command, it shows “! Sorry, I couldn't understand that command.” If it understands the requested action but does not support it yet, it shows “! Sorry, I can't perform that action yet.” If the request is unclear, it asks the user to clarify rather than guessing.
