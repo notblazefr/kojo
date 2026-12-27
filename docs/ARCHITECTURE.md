@@ -60,6 +60,10 @@ Compose UI lives in `app`, organized by feature. The main screen stays focused o
 
 The UI should remain a lightweight control and status surface, not the center of the product. Keep setup, permission state, listening mode, and essential preferences easy to find; avoid clutter and unnecessary screens. Use Compose to build a consistent, accessible interface.
 
+## Command input
+
+Support both voice and typed command input. Both must feed the same interpretation, validation, dispatch, and result-handling pipeline; typed input must not bypass command safety checks.
+
 ## Initial native command
 
 The first supported action is launching an installed app by its recognized/common name. Resolve the requested app against launchable installed apps using a case-insensitive exact match on the full installed/launcher name, then use Android's supported launch intent. Do not use partial-name matching in the initial release. Custom aliases remain out of scope initially. If the requested app is not installed, show a clear error such as “! YouTube isn't installed on this device.” Do not substitute another app or attempt an unsafe workaround. If the app is installed but Android cannot launch it (for example, it is disabled or has no launchable activity), show a distinct error such as “! Couldn't open YouTube. This app can't be launched right now.” Never report success unless the launch succeeds. If more than one plausible app matches the requested name, ask the user to choose; never guess or launch an arbitrary match. This initial action must not depend on Accessibility Service.
