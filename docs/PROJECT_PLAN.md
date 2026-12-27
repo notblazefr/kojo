@@ -1,0 +1,58 @@
+# KOJO Project Plan
+
+## Vision
+
+Build KOJO, an Android voice assistant that understands natural-language requests and helps the user control supported phone functions and apps. Known commands should be reliable and local; more flexible language understanding can be provided through an optional AI service.
+
+## Product direction
+
+| Area | Direction |
+|---|---|
+| Edition | Advanced initial scope; Full edition deferred |
+| Intelligence | Hybrid: local command matching first, AI API fallback |
+| Input | Push-to-talk and wake-word modes |
+| Output | On-screen feedback and spoken responses |
+| Initial control | Android SDK APIs and intents |
+| Later control | Opt-in Accessibility Service for cross-app UI interaction |
+| Local data | Local storage for preferences and approved command patterns |
+| Network | Remote AI requires internet; local commands should work offline |
+
+Wake-word operation in the background is constrained by Android microphone/foreground-service rules, battery policies, and device manufacturers. Validate on target devices; do not promise unrestricted always-on listening.
+
+## Advanced scope
+
+- Speech input through push-to-talk, with wake-word support investigated within platform constraints.
+- Speech-to-text and spoken responses.
+- Deterministic local command registry for supported actions.
+- Basic phone control through approved Android APIs and intents.
+- Hybrid intent understanding: local matching first, AI fallback for unknown, ambiguous, or complex requests.
+- A validated action model between interpretation and execution.
+- Local storage for command patterns and app preferences.
+- Clear permission handling, errors, and user-visible action feedback.
+
+## Deferred Full-edition scope
+
+Rich open-ended conversations, persistent conversational memory, user-authored multi-step routines, advanced task planning, and broad autonomous interaction across arbitrary apps are deferred. Keep the architecture modular so these can be added later.
+
+## Safety boundaries
+
+- Never execute arbitrary shell/code or model-generated instructions.
+- Never bypass Android permission prompts or platform security restrictions.
+- No hidden or unrestricted surveillance.
+- No Accessibility Service in the initial native-control phase.
+- Do not assume every app exposes an intent or public API for every action.
+- Do not make basic commands depend on a paid AI API.
+
+A configurable confirmation framework for sensitive actions is deferred, but permission checks, validation, and safe failure handling are required from the beginning.
+
+## Quality goals
+
+Reliability, offline resilience, least-privilege security, privacy-conscious data handling, modular maintainability, and a documented Android compatibility baseline.
+
+## Success criteria
+
+The first Advanced release is ready when the agreed command set works on the supported Android baseline, speech input/output is stable, AI fallback is safely validated, permissions and errors are handled, and the documented test checklist passes. Accessibility capabilities are a separate later milestone.
+
+## Current status
+
+Planning baseline created. Android baseline, speech-engine selection, initial command list, and build/test workflow remain to be finalized in Phase 0.
