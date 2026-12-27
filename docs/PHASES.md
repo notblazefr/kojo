@@ -1,0 +1,90 @@
+# KOJO Phases and Implementation Steps
+
+A phase is not complete merely because code has been written. Its acceptance checks must pass and documentation must be updated.
+
+## Phase 0 — Foundation and technical decisions
+**Status: In progress (planning baseline).**
+
+1. Inspect repository state and establish Android project structure.
+2. Confirm supported Android versions and minimum SDK.
+3. Select compatible Kotlin, Gradle, and Android Gradle Plugin versions.
+4. Confirm UI approach (Jetpack Compose is the current preference).
+5. Define app modules and package naming.
+6. Evaluate Android SpeechRecognizer against an offline option such as Vosk.
+7. Define the first supported command set and required permissions.
+8. Establish build, lint, unit-test, and device-test workflows.
+9. Record final technical choices in the decision log.
+
+**Exit criteria:** clean project build; documented Android baseline and dependencies; repeatable test workflow; initial commands and permissions agreed.
+
+## Phase 1 — Native Android control
+**Status: Not started.**
+
+1. Build the app shell and basic settings/status UI.
+2. Implement a command model and registry independent of the UI.
+3. Add a small set of native actions using Android APIs and intents.
+4. Check permissions and handle unavailable actions gracefully.
+5. Return structured success/failure results to the UI.
+6. Unit-test command matching/dispatch and device-test Android actions.
+
+**Exit criteria:** initial agreed commands work without Accessibility Service; permission denial and unsupported actions fail safely.
+
+## Phase 2 — Voice engine
+**Status: Not started.**
+
+1. Implement push-to-talk input.
+2. Integrate speech-to-text and show recognized transcripts.
+3. Route transcripts into the local command engine.
+4. Add text-to-speech responses and stop/interrupt behavior.
+5. Investigate wake-word detection, battery use, and privacy implications.
+6. Implement wake-word mode only within Android foreground-service and microphone rules.
+7. Test noisy environments, permission denial, app lifecycle, and device-specific behavior.
+
+**Exit criteria:** push-to-talk works end-to-end; supported commands can be spoken and receive spoken feedback; wake-word support is verified on target devices or its limitations are documented.
+
+## Phase 3 — Hybrid intelligence and AI API
+**Status: Planned.**
+
+1. Define a strict, versioned intent/action schema with typed parameters.
+2. Run deterministic local matching first for known commands.
+3. Define when AI fallback is invoked: unknown, ambiguous, or multi-part requests.
+4. Select a provider after comparing privacy, cost, latency, reliability, and data-retention terms.
+5. Decide how credentials are protected; do not embed long-lived provider secrets in a distributed APK.
+6. Send only the minimum context needed to interpret a request.
+7. Parse and validate model output; reject malformed, unsupported, or disallowed actions.
+8. Resolve validated intents through the local command registry. AI never directly calls Android APIs.
+9. Add timeout, retry, offline, quota, and API-error handling.
+10. Test prompt injection, invalid parameters, ambiguity, unsupported actions, and network failures.
+
+**Exit criteria:** local-first behavior is demonstrated; AI returns only validated intents; unsafe outputs cannot reach action execution; local commands still work offline.
+
+**Why here?** The app first needs a stable transcript-to-command pipeline and a defined action vocabulary. AI can then translate unfamiliar phrasing into known intents instead of being wired directly into unfinished device-control code.
+
+## Phase 4 — Accessibility Service
+**Status: Deferred / Not started.**
+
+1. Identify use cases native APIs/intents cannot support.
+2. Design explicit opt-in onboarding and explain the powerful access involved.
+3. Implement a narrowly scoped Accessibility Service.
+4. Add guarded clicking, scrolling, and typing where allowed.
+5. Apply validation and appropriate confirmation safeguards.
+6. Provide a clear enable/disable path and graceful behavior when disabled.
+7. Test across Android versions and different app UI patterns.
+
+**Exit criteria:** user explicitly enables the service; only documented interactions run; user can disable it; limitations and failures are visible.
+
+## Phase 5 — Advanced release hardening
+**Status: Not started.**
+
+1. Review privacy disclosures, permissions, and data retention.
+2. Run compatibility, performance, battery, and accessibility checks.
+3. Test offline operation and AI outage behavior.
+4. Review credential handling and security boundaries.
+5. Complete setup/help documentation.
+6. Publish a release candidate and resolve critical issues.
+
+**Exit criteria:** release checklist passes on the supported device matrix and known limitations are documented.
+
+## Future — Full edition (deferred)
+
+Potential work: rich AI conversations, persistent conversational memory, user-defined routines, multi-step task planning, and more advanced automation. These need separate product and privacy decisions.
