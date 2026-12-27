@@ -66,7 +66,7 @@ The UI should remain a lightweight control and status surface, not the center of
 
 ## Command input
 
-Support both voice and typed command input. Both must feed the same interpretation, validation, dispatch, and result-handling pipeline; typed input must not bypass command safety checks.
+Support both voice and typed command input. Both must feed the same interpretation, validation, dispatch, and result-handling pipeline; typed input must not bypass command safety checks. Initially, typed commands are entered inside KOJO's app. Once a command is understood, supported, and accepted for execution, close the app screen and continue the task through KOJO's background interaction flow, with progress and results shown in the Dynamic Island. Keep the app open for unrecognized, unsupported, or unclear requests so the user can correct them. Closing the screen must not disable KOJO or cancel an accepted task.
 
 ## Initial native command
 
