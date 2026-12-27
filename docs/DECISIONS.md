@@ -33,6 +33,7 @@ This records agreed project direction. Provisional technology choices remain ope
 | D-025 | The floating KOJO button stays in its normal appearance while idle and glows while KOJO is actively listening. | Superseded by D-027 | Earlier visual-state treatment for the button itself; the Dynamic Island is the activity indicator. |
 | D-026 | The floating KOJO button uses a subtle rotating or pulsing animation while a command is processing. | Superseded by D-027 | Earlier visual-state treatment for the button itself; processing feedback belongs in the Dynamic Island. |
 | D-027 | Keep the floating KOJO button visually consistent as an indicator/control that KOJO is enabled; do not change its appearance for listening, processing, or responding. Show those activity states in the Dynamic Island interface instead. | Accepted | Separates the button's purpose (KOJO is active and can be activated) from the Dynamic Island's purpose (what KOJO is currently doing), reducing confusion. |
+| D-028 | Automatically dismiss the Dynamic Island interaction surface after KOJO has finished responding, rather than requiring the user to close it manually. | Accepted | Keeps the interaction unobtrusive; the exact dismissal delay remains a UI tuning detail to determine during implementation/testing. |
 
 ## Provisional technical preferences
 
