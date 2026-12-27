@@ -69,6 +69,8 @@ This records agreed project direction. Provisional technology choices remain ope
 | D-061 | Show a concise KOJO status label directly below the main-screen Enable/Disable toggle, displaying “KOJO Active” or “KOJO Disabled” to reflect the current state. | Accepted | Makes the toggle's effect immediately clear and avoids ambiguity about whether the assistant is running. |
 | D-062 | Include a small floating-button/overlay permission status indicator on the KOJO home screen. Tapping it opens KOJO’s in-app Permissions screen, which explains the relevant permissions and shows their current status; from there, the user can proceed to Android’s system settings when a permission requires it. | Accepted | Makes permission requirements understandable and gives users one place to review what KOJO needs and why, without unexpectedly sending them straight into system settings. |
 
+| D-063 | The in-app Permissions screen lists the permissions relevant to KOJO and clearly separates or labels which are already enabled and which still need to be enabled. | Accepted | Lets users see their setup progress at a glance and understand exactly what remains before KOJO features are ready. |
+
 ## Provisional technical preferences
 
 | Area | Current preference | Status |
