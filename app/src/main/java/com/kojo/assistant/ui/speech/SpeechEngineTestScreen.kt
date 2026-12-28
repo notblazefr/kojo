@@ -56,6 +56,9 @@ fun SpeechEngineTestScreen(onBack: () -> Unit) {
     var voskService by remember { mutableStateOf<SpeechService?>(null) }
     var downloading by remember { mutableStateOf(VoskModelDownloadManager.isDownloading) }
     var modelReady by remember { mutableStateOf(VoskModelDownloadManager.isInstalled) }
+    var downloadProgress by remember { mutableStateOf(VoskModelDownloadManager.progressPercent) }
+    var downloadedBytes by remember { mutableStateOf(VoskModelDownloadManager.downloadedBytes) }
+    var totalBytes by remember { mutableStateOf(VoskModelDownloadManager.totalBytes) }
     var listening by remember { mutableStateOf(false) }
 
     val onDeviceRecognitionAvailable = remember(context) {
@@ -172,6 +175,9 @@ fun SpeechEngineTestScreen(onBack: () -> Unit) {
         downloading = VoskModelDownloadManager.isDownloading
         modelReady = VoskModelDownloadManager.isInstalled
         modelStatus = VoskModelDownloadManager.status
+        downloadProgress = VoskModelDownloadManager.progressPercent
+        downloadedBytes = VoskModelDownloadManager.downloadedBytes
+        totalBytes = VoskModelDownloadManager.totalBytes
     }
 
     fun startVosk() {
@@ -244,6 +250,9 @@ fun SpeechEngineTestScreen(onBack: () -> Unit) {
                 downloading = VoskModelDownloadManager.isDownloading
                 modelReady = VoskModelDownloadManager.isInstalled
                 modelStatus = VoskModelDownloadManager.status
+                downloadProgress = VoskModelDownloadManager.progressPercent
+                downloadedBytes = VoskModelDownloadManager.downloadedBytes
+                totalBytes = VoskModelDownloadManager.totalBytes
                 mainHandler.postDelayed(this, 500)
             }
         }
@@ -291,7 +300,19 @@ fun SpeechEngineTestScreen(onBack: () -> Unit) {
                         Button(onClick = { startVosk() }, enabled = modelReady && !downloading) { Text("Start Vosk") }
                     }
                     if (downloading) {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        LinearProgressIndicator(
+                            progress = { downloadProgress / 100f },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        val downloadedMb = downloadedBytes / (1024f * 1024f)
+                        val totalMb = if (totalBytes > 0L) totalBytes / (1024f * 1024f) else 0f
+                        Text(
+                            if (totalBytes > 0L) {
+                                "Downloaded $downloadedMb MB of $totalMb MB — $downloadProgress%"
+                            } else {
+                                "Downloaded $downloadedMb MB — calculating total size…"
+                            }
+                        )
                         Text("Download continues if you leave this screen, as long as KOJO remains running.")
                     }
                     if (modelReady) {
