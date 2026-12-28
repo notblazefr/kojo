@@ -130,7 +130,7 @@ class AndroidCommandExecutor(private val context: Context) {
     private class AmbiguousContactException(val numbers: Set<String>) : Exception()
 
     private fun looksLikePhoneNumber(value: String): Boolean =
-        value.matches(Regex("^[+0-9(). -]{5,}$"))
+        value.matches(Regex("^[+0-9(). -]+$")) && value.any(Char::isDigit)
 
     private fun setMediaVolume(percent: Int?, increase: Boolean?): CommandResult {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
