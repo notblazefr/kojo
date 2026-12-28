@@ -8,13 +8,13 @@ KOJO is an Android voice assistant focused on practical phone control through na
 
 - **Build level:** Advanced (not the deferred Full edition).
 - **Intelligence:** Hybrid: local matching for known commands; AI API fallback for unfamiliar or complex requests.
-- **Listening:** Push-to-talk and wake-word modes, subject to Android background microphone and battery restrictions.
+- **Listening:** Push-to-talk / floating-button activation first; wake-word activation is explicitly deferred.
 - **Control:** Start with native Android APIs and intents. Accessibility Service is a later, explicitly permissioned capability.
 - **Offline behavior:** Core known commands should work without an internet connection or AI API key.
 
 ## Start here
 
-Read [the documentation hub](docs/README.md), then [the project plan](docs/PROJECT_PLAN.md), [phases](docs/PHASES.md), [architecture](docs/ARCHITECTURE.md), [development guide](docs/DEVELOPMENT.md), and [decision log](docs/DECISIONS.md).
+Read [the documentation hub](docs/README.md), then [the project plan](docs/PROJECT_PLAN.md), [phases](docs/PHASES.md), [architecture](docs/ARCHITECTURE.md), [development guide](docs/DEVELOPMENT.md), [project structure](docs/PROJECT_STRUCTURE.md), [team workflow](docs/TEAM_WORKFLOW.md), and [decision log](docs/DECISIONS.md).
 
 ## Instructions for contributors and AI assistants
 
@@ -36,4 +36,4 @@ Kotlin, Android SDK, Jetpack Compose, Android speech APIs and/or an offline spee
 
 ## Current milestone
 
-**Phase 0 — Project foundation and technical decisions.** App implementation is not yet considered complete.
+**Phase 1 — Native voice commands and floating assistant experience.** Implementation is in progress; CI and Android-device acceptance checks are required before this milestone is considered complete.
