@@ -29,6 +29,7 @@ fun HomeScreen(
     onOpenPermissions: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSpeechTest: () -> Unit,
+    onOpenCommands: () -> Unit,
 ) {
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -113,6 +114,9 @@ fun HomeScreen(
             }
 
             Spacer(Modifier.height(4.dp))
+            Button(onClick = onOpenCommands, modifier = Modifier.fillMaxWidth()) {
+                Text("Try KOJO commands")
+            }
             OutlinedButton(onClick = onOpenSpeechTest, modifier = Modifier.fillMaxWidth()) {
                 Text("Speech engine test")
             }
