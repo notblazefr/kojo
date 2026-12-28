@@ -12,7 +12,6 @@ import android.provider.AlarmClock
 import android.provider.ContactsContract
 import android.telephony.PhoneNumberUtils
 import android.telephony.TelephonyManager
-import androidx.core.content.ContextCompat
 import com.kojo.core.command.KojoCommand
 import com.kojo.core.model.CommandResult
 
@@ -59,10 +58,14 @@ class AndroidCommandExecutor(private val context: Context) {
         val number = if (looksLikePhoneNumber(destination)) {
             PhoneNumberUtils.normalizeNumber(destination)
         } else {
-            resolveContact(destination) ?: return CommandResult.PermissionRequired(
-                Manifest.permission.READ_CONTACTS,
-                "Allow contacts access so KOJO can find the exact saved contact."
-            )
+            if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                return CommandResult.PermissionRequired(
+                    Manifest.permission.READ_CONTACTS,
+                    "Allow contacts access so KOJO can find the exact saved contact."
+                )
+            }
+            resolveContact(destination)
+                ?: return CommandResult.Failure("No saved contact named $destination was found.")
         }
 
         if (number.isBlank() || number.count(Char::isDigit) < 5) {
@@ -75,7 +78,7 @@ class AndroidCommandExecutor(private val context: Context) {
             return CommandResult.Failure("KOJO won't place emergency calls. Use your phone's emergency dialer if needed.")
         }
 
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
+        if (context.checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
             return CommandResult.PermissionRequired(
                 Manifest.permission.CALL_PHONE,
                 "Allow phone permission so KOJO can place an ordinary call directly."
@@ -92,9 +95,6 @@ class AndroidCommandExecutor(private val context: Context) {
     }
 
     private fun resolveContact(name: String): String? {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-            return null
-        }
         val projection = arrayOf(
             ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
             ContactsContract.CommonDataKinds.Phone.NUMBER
