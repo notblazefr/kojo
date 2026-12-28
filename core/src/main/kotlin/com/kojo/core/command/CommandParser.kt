@@ -32,12 +32,10 @@ object CommandParser {
             }
         }
 
-        if (text in setOf("flashlight on", "turn flashlight on", "turn on flashlight", "switch on flashlight")) {
-            return CommandParseResult.Parsed(KojoCommand.SetFlashlight(true))
-        }
-        if (text in setOf("flashlight off", "turn flashlight off", "turn off flashlight", "switch off flashlight")) {
-            return CommandParseResult.Parsed(KojoCommand.SetFlashlight(false))
-        }
+        val flashlightOn = Regex("^(?:(?:please )?(?:turn|switch) (?:the )?(?:flashlight|torch) on|(?:please )?(?:turn on|switch on) (?:the )?(?:flashlight|torch)|(?:please )?(?:flashlight|torch) on)$").matches(text)
+        if (flashlightOn) return CommandParseResult.Parsed(KojoCommand.SetFlashlight(true))
+        val flashlightOff = Regex("^(?:(?:please )?(?:turn|switch) (?:the )?(?:flashlight|torch) off|(?:please )?(?:turn off|switch off) (?:the )?(?:flashlight|torch)|(?:please )?(?:flashlight|torch) off)$").matches(text)
+        if (flashlightOff) return CommandParseResult.Parsed(KojoCommand.SetFlashlight(false))
 
         if (text in setOf("increase media volume", "increase volume", "volume up", "turn volume up", "media volume up")) {
             return CommandParseResult.Parsed(KojoCommand.SetMediaVolume(increase = true))
@@ -56,6 +54,7 @@ object CommandParser {
         }
 
         val alarm = Regex("^(?:please )?(?:set|create) (?:an? )?alarm (?:for|at) (\\d{1,2})(?::(\\d{2}))? ?(am|pm)$").matchEntire(text)
+            ?: Regex("^(?:please )?wake me up at (\\d{1,2})(?::(\\d{2}))? ?(am|pm)$").matchEntire(text)
         if (alarm != null) {
             val hour = alarm.groupValues[1].toInt()
             val minute = alarm.groupValues[2].ifBlank { "0" }.toInt()
@@ -64,6 +63,10 @@ object CommandParser {
             }
             val hour24 = (hour % 12) + if (alarm.groupValues[3] == "pm") 12 else 0
             return CommandParseResult.Parsed(KojoCommand.SetAlarm(hour24, minute))
+        }
+        if (Regex("^(?:please )?(?:set|create) (?:an? )?alarm (?:for|at) \\d{1,2}(?::\\d{2})?$").matches(text) ||
+            Regex("^(?:please )?wake me up at \\d{1,2}(?::\\d{2})?$").matches(text)) {
+            return CommandParseResult.Unclear("Please include AM or PM, for example: set an alarm for 7 AM.")
         }
 
         return CommandParseResult.Unsupported
