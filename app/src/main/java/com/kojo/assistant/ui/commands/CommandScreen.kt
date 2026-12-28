@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.kojo.assistant.SpeechEngineTestActivity
+import com.kojo.assistant.service.KojoOverlayService
 import com.kojo.core.command.CommandParseResult
 import com.kojo.core.command.CommandParser
 import com.kojo.core.command.KojoCommand
@@ -50,7 +51,7 @@ import org.vosk.android.SpeechService
 import java.io.File
 
 @Composable
-fun CommandScreen(onBack: () -> Unit) {
+fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
     val context = LocalContext.current
     val handler = remember { Handler(Looper.getMainLooper()) }
     val executor = remember(context) { AndroidCommandExecutor(context) }
@@ -68,6 +69,7 @@ fun CommandScreen(onBack: () -> Unit) {
     var voskModel by remember { mutableStateOf<Model?>(null) }
     var modelReady by remember { mutableStateOf(false) }
     var requestPermission: ((String) -> Unit)? = null
+    val followUpStop = remember { arrayOfNulls<Runnable>(1) }
 
     fun refreshModelState() {
         VoskModelDownloadManager.refresh(context)
@@ -136,7 +138,10 @@ fun CommandScreen(onBack: () -> Unit) {
                     listening = true
                     status = "Android microphone is listening. Internet may be required by your phone's speech service."
                 }
-                override fun onBeginningOfSpeech() { }
+                override fun onBeginningOfSpeech() {
+                    followUpStop[0]?.let(handler::removeCallbacks)
+                    followUpStop[0] = null
+                }
                 override fun onRmsChanged(rmsdB: Float) { }
                 override fun onBufferReceived(buffer: ByteArray?) { }
                 override fun onEndOfSpeech() { status = "Processing Android speech…" }
@@ -155,7 +160,15 @@ fun CommandScreen(onBack: () -> Unit) {
                 override fun onResults(results: android.os.Bundle?) {
                     val value = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                     listening = false
-                    if (value.isNotBlank()) handleText(value) else status = "I couldn't understand that. Try again."
+                    if (value.isNotBlank()) {
+                        handleText(value)
+                        if (status == "Command completed.") {
+                            status = "Command completed. Listening for a follow-up…"
+                            startAndroidVoice()
+                            followUpStop[0] = Runnable { stopVoice(); status = "Ready for your next command." }
+                            handler.postDelayed(followUpStop[0]!!, 4000L)
+                        }
+                    } else status = "I couldn't understand that. Try again."
                     androidRecognizer?.destroy()
                     androidRecognizer = null
                 }
@@ -274,8 +287,25 @@ fun CommandScreen(onBack: () -> Unit) {
 
     requestPermission = { permission -> permissionLauncher.launch(permission) }
 
+    LaunchedEffect(autoStartVoice) {
+        if (autoStartVoice) startAndroidVoice()
+    }
+
+    LaunchedEffect(status) {
+        val active = context.getSharedPreferences(KojoOverlayService.PREFS, android.content.Context.MODE_PRIVATE)
+            .getBoolean(KojoOverlayService.KEY_ENABLED, false)
+        if (active) {
+            context.startService(Intent(context, KojoOverlayService::class.java).apply {
+                action = KojoOverlayService.ACTION_STATUS
+                putExtra(KojoOverlayService.EXTRA_STATUS, status)
+            })
+        }
+    }
+
     DisposableEffect(Unit) {
         onDispose {
+            followUpStop[0]?.let(handler::removeCallbacks)
+            context.startService(Intent(context, KojoOverlayService::class.java).apply { action = KojoOverlayService.ACTION_HIDE_STATUS })
             voskService?.stop()
             voskService?.shutdown()
             androidRecognizer?.cancel()
