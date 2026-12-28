@@ -29,6 +29,7 @@ class KojoOverlayService : Service() {
     private lateinit var windowManager: WindowManager
     private var button: TextView? = null
     private var island: TextView? = null
+    private var islandParams: WindowManager.LayoutParams? = null
     private var screenLocked = false
     private val statusHandler = Handler(Looper.getMainLooper())
     private var hideStatusRunnable: Runnable? = null
@@ -89,7 +90,7 @@ class KojoOverlayService : Service() {
     }
 
     private fun showFloatingButton() {
-        if (screenLocked || button != null) return
+        if (screenLocked || button != null || !android.provider.Settings.canDrawOverlays(this)) return
         val view = TextView(this).apply {
             text = "K"
             textSize = 22f
@@ -165,41 +166,56 @@ class KojoOverlayService : Service() {
     }
 
     private fun showStatus(message: String) {
-        if (screenLocked || message.isBlank()) return
-        val view = island ?: TextView(this).also {
-            it.textSize = 14f
-            it.setTextColor(Color.WHITE)
-            it.gravity = Gravity.CENTER
-            it.setPadding(dp(20), dp(12), dp(20), dp(12))
-            it.background = rounded(Color.rgb(30, 32, 42), 40f)
-            it.elevation = 16f
+        if (screenLocked || message.isBlank() || !android.provider.Settings.canDrawOverlays(this)) return
+        var view = island
+        if (view == null) {
+            view = TextView(this).apply {
+                textSize = 14f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                setPadding(dp(20), dp(12), dp(20), dp(12))
+                background = rounded(Color.rgb(30, 32, 42), 40f)
+                elevation = 16f
+                isClickable = true
+                isFocusable = true
+                contentDescription = "KOJO status. Tap to end the current task."
+                setOnClickListener { sendBroadcast(Intent(ACTION_END_TASK).setPackage(packageName)) }
+            }
             val params = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT
-            ).apply {
-                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                y = dp(28)
+            ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dp(28) }
+            try {
+                windowManager.addView(view, params)
+                island = view
+                islandParams = params
+            } catch (_: RuntimeException) {
+                island = null
+                islandParams = null
+                return
             }
-            it.setOnClickListener { sendBroadcast(Intent(ACTION_END_TASK).setPackage(packageName)) }
-            runCatching { windowManager.addView(it, params); island = it }
+        } else {
+            view.text = message
+            runCatching { windowManager.updateViewLayout(view, islandParams) }
         }
         view.text = message
         hideStatusRunnable?.let(statusHandler::removeCallbacks)
-        if (!message.contains("listening", ignoreCase = true) &&
-            !message.contains("processing", ignoreCase = true) &&
-            !message.contains("starting", ignoreCase = true)) {
+        val remainsActive = listOf("listening", "processing", "starting", "loading").any {
+            message.contains(it, ignoreCase = true)
+        }
+        if (!remainsActive) {
             hideStatusRunnable = Runnable { hideStatus() }
-            statusHandler.postDelayed(hideStatusRunnable!!, 3500L)
+            statusHandler.postDelayed(hideStatusRunnable!!, 4000L)
         }
     }
-
     private fun hideStatus() {
         hideStatusRunnable?.let(statusHandler::removeCallbacks)
         hideStatusRunnable = null
         island?.let { runCatching { windowManager.removeView(it) } }
         island = null
+        islandParams = null
     }
 
     private fun buildNotification(): Notification =
@@ -244,6 +260,7 @@ class KojoOverlayService : Service() {
         const val ACTION_HIDE_STATUS = "com.kojo.assistant.HIDE_STATUS"
         const val ACTION_STOP = "com.kojo.assistant.STOP_OVERLAY"
         const val ACTION_END_TASK = "com.kojo.assistant.END_TASK"
+        const val ACTION_TOGGLE_LISTENING = "com.kojo.assistant.TOGGLE_LISTENING"
         const val EXTRA_STATUS = "status"
         const val PREFS = "kojo_runtime"
         const val KEY_ENABLED = "assistant_enabled"
