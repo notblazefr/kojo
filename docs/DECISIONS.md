@@ -109,3 +109,12 @@ This records agreed project direction. Provisional technology choices remain ope
 ## Changing a decision
 
 Add a new entry with rationale and mark the old entry superseded. Update the project plan, phases, and architecture as needed. Do not silently rewrite project history.
+
+
+## Phase 1 overlay experience decisions
+
+| ID | Decision | Status | Rationale |
+|---|---|---|---|
+| D-078 | KOJO may use an ongoing foreground-service notification while enabled so Android can keep its floating activation button available over other apps. | Accepted | Makes the background overlay behavior visible to the user and aligns it with Android foreground-service requirements. |
+| D-079 | Wake-word activation is deferred; the floating button remains the activation method for this milestone. | Accepted | Stabilize the visible activation and command interaction before adding always-listening detection. |
+| D-080 | After a recognized command response, KOJO keeps voice input available for a four-second follow-up window; speech during that window restarts the window. | Accepted | Supports short consecutive commands without requiring another tap, while keeping microphone use bounded. |
