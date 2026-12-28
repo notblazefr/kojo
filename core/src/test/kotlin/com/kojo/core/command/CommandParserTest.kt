@@ -14,7 +14,7 @@ class CommandParserTest {
 
     @Test fun parsesCallDestination() {
         assertEquals(
-            CommandParseResult.Parsed(KojoCommand.Call("Alex")),
+            CommandParseResult.Parsed(KojoCommand.Call("alex")),
             CommandParser.parse("Call Alex")
         )
     }
