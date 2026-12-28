@@ -117,7 +117,7 @@ class AndroidCommandExecutor(private val context: Context) {
         }
         return when (matches.size) {
             1 -> matches.single()
-            0 -> ""
+            0 -> null
             else -> throw IllegalArgumentException("More than one phone number matches $name. Use a more specific contact name or number.")
         }
     }
