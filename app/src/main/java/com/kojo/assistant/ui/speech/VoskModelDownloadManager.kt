@@ -29,6 +29,18 @@ internal object VoskModelDownloadManager {
     var status: String = "Checking for the Vosk model…"
         private set
 
+    @Volatile
+    var progressPercent: Int = 0
+        private set
+
+    @Volatile
+    var downloadedBytes: Long = 0L
+        private set
+
+    @Volatile
+    var totalBytes: Long = -1L
+        private set
+
     fun modelDirectory(context: Context): File =
         File(context.filesDir, "speech-models/$MODEL_NAME")
 
@@ -59,17 +71,22 @@ internal object VoskModelDownloadManager {
         if (isDownloading || isInstalled) return
 
         isDownloading = true
-        status = "Downloading the 36 MB Indian English model. You can leave this screen; the download will continue while KOJO stays open."
+        progressPercent = 0
+        downloadedBytes = 0L
+        totalBytes = -1L
+        status = "Connecting to download the Indian English model…"
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(STATE_KEY, "downloading").remove(ERROR_KEY).apply()
 
         Thread {
             val base = File(context.filesDir, "speech-models")
+            val archive = File(base, "$MODEL_NAME.zip.tmp")
             val temporary = File(base, "$MODEL_NAME.tmp")
             val target = modelDirectory(context)
             var connection: HttpURLConnection? = null
             try {
                 if (!base.exists() && !base.mkdirs()) error("Couldn't create model storage")
+                archive.delete()
                 temporary.deleteRecursively()
                 if (!temporary.mkdirs()) error("Couldn't prepare temporary model storage")
 
@@ -82,17 +99,37 @@ internal object VoskModelDownloadManager {
                 if (connection.responseCode !in 200..299) {
                     error("Download failed (HTTP ${connection.responseCode})")
                 }
+                totalBytes = connection.contentLengthLong
+                connection.inputStream.use { input ->
+                    FileOutputStream(archive).use { output ->
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            output.write(buffer, 0, count)
+                            downloadedBytes += count
+                            if (totalBytes > 0L) {
+                                progressPercent = ((downloadedBytes * 100L) / totalBytes).toInt().coerceIn(0, 100)
+                                status = "Downloading Vosk model… $progressPercent%"
+                            } else {
+                                status = "Downloading Vosk model… ${downloadedBytes / (1024 * 1024)} MB"
+                            }
+                        }
+                    }
+                }
 
-                ZipInputStream(BufferedInputStream(connection.inputStream)).use { zip ->
+                Handler(Looper.getMainLooper()).post {
+                    progressPercent = 100
+                    status = "Download complete. Extracting model files…"
+                }
+                ZipInputStream(archive.inputStream().buffered()).use { zip ->
                     var entry = zip.nextEntry
                     while (entry != null) {
                         val entryName = entry.name.removePrefix("$MODEL_NAME/")
                         if (entryName.isNotBlank()) {
                             val output = File(temporary, entryName)
                             val canonicalRoot = temporary.canonicalPath + File.separator
-                            if (!output.canonicalPath.startsWith(canonicalRoot)) {
-                                error("Invalid model archive path")
-                            }
+                            if (!output.canonicalPath.startsWith(canonicalRoot)) error("Invalid model archive path")
                             if (entry.isDirectory) {
                                 if (!output.exists() && !output.mkdirs()) error("Couldn't create model folder")
                             } else {
@@ -106,26 +143,27 @@ internal object VoskModelDownloadManager {
                         entry = zip.nextEntry
                     }
                 }
-
-                if (!File(temporary, "am/final.mdl").isFile) {
-                    error("Downloaded archive is missing the model files")
-                }
+                if (!File(temporary, "am/final.mdl").isFile) error("Downloaded archive is missing the model files")
                 target.deleteRecursively()
                 if (!temporary.renameTo(target)) error("Couldn't install the downloaded model")
+                archive.delete()
 
                 Handler(Looper.getMainLooper()).post {
                     isInstalled = true
                     isDownloading = false
+                    progressPercent = 100
                     status = "Indian English model downloaded, installed, and verified."
                     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                         .edit().putString(STATE_KEY, "installed").remove(ERROR_KEY).apply()
                 }
             } catch (error: Exception) {
+                archive.delete()
                 temporary.deleteRecursively()
                 val message = error.message ?: "unknown error"
                 Handler(Looper.getMainLooper()).post {
                     isInstalled = false
                     isDownloading = false
+                    progressPercent = 0
                     status = "Model download failed: $message. Check Wi-Fi and storage, then retry."
                     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                         .edit().putString(STATE_KEY, "failed").putString(ERROR_KEY, message).apply()
