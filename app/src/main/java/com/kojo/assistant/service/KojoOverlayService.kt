@@ -14,12 +14,10 @@ import android.os.Looper
 import android.os.IBinder
 import android.view.Gravity
 import android.view.MotionEvent
-import android.view.View
 import android.view.WindowManager
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import com.kojo.assistant.CommandActivity
-import com.kojo.assistant.R
 import kotlin.math.abs
 
 class KojoOverlayService : Service() {
@@ -145,6 +143,8 @@ class KojoOverlayService : Service() {
     }
 
     private fun hideStatus() {
+        hideStatusRunnable?.let(statusHandler::removeCallbacks)
+        hideStatusRunnable = null
         island?.let { runCatching { windowManager.removeView(it) } }
         island = null
     }
@@ -175,7 +175,8 @@ class KojoOverlayService : Service() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
-        statusHandler.removeCallbacksAndMessages(null)\n        button?.let { runCatching { windowManager.removeView(it) } }
+        statusHandler.removeCallbacksAndMessages(null)
+        button?.let { runCatching { windowManager.removeView(it) } }
         button = null
         hideStatus()
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, false).apply()
