@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.app.KeyguardManager
 import android.content.Intent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -28,6 +29,7 @@ class KojoOverlayService : Service() {
     private lateinit var windowManager: WindowManager
     private var button: TextView? = null
     private var island: TextView? = null
+    private var screenLocked = false
     private val statusHandler = Handler(Looper.getMainLooper())
     private var hideStatusRunnable: Runnable? = null
     private val screenReceiver = object : BroadcastReceiver() {
@@ -42,6 +44,7 @@ class KojoOverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        screenLocked = (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification())
         showFloatingButton()
