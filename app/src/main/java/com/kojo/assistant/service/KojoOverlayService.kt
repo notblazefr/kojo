@@ -35,8 +35,8 @@ class KojoOverlayService : Service() {
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
-                Intent.ACTION_SCREEN_OFF -> { hideFloatingButton(); hideStatus() }
-                Intent.ACTION_USER_PRESENT -> showFloatingButton()
+                Intent.ACTION_SCREEN_OFF -> { screenLocked = true; hideFloatingButton(); hideStatus() }
+                Intent.ACTION_USER_PRESENT -> { screenLocked = false; showFloatingButton() }
             }
         }
     }
