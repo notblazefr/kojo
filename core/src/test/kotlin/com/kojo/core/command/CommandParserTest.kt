@@ -24,6 +24,17 @@ class CommandParserTest {
         assertEquals(CommandParseResult.Parsed(KojoCommand.SetFlashlight(false)), CommandParser.parse("flashlight off"))
     }
 
+    @Test fun parsesNaturalFlashlightVariations() {
+        assertEquals(CommandParseResult.Parsed(KojoCommand.SetFlashlight(true)), CommandParser.parse("switch the torch on"))
+        assertEquals(CommandParseResult.Parsed(KojoCommand.SetFlashlight(false)), CommandParser.parse("please turn off the flashlight"))
+    }
+
+    @Test fun parsesNaturalAlarmVariationsAndAsksForAmPm() {
+        assertEquals(CommandParseResult.Parsed(KojoCommand.SetAlarm(8, 0)), CommandParser.parse("wake me up at 8 am"))
+        assertEquals(CommandParseResult.Parsed(KojoCommand.SetAlarm(20, 15)), CommandParser.parse("set an alarm at 8:15 pm"))
+        assertTrue(CommandParser.parse("set an alarm for 8") is CommandParseResult.Unclear)
+    }
+
     @Test fun parsesMediaVolumeCommands() {
         assertEquals(CommandParseResult.Parsed(KojoCommand.SetMediaVolume(increase = true)), CommandParser.parse("increase media volume"))
         assertEquals(CommandParseResult.Parsed(KojoCommand.SetMediaVolume(percent = 50)), CommandParser.parse("set media volume to 50 percent"))
