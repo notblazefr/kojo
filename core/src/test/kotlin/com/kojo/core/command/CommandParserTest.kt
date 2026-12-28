@@ -43,6 +43,8 @@ class CommandParserTest {
     @Test fun parsesAlarmWithExplicitAmPm() {
         assertEquals(CommandParseResult.Parsed(KojoCommand.SetAlarm(7, 30)), CommandParser.parse("set an alarm for 7:30 am"))
         assertEquals(CommandParseResult.Parsed(KojoCommand.SetAlarm(19, 0)), CommandParser.parse("set alarm for 7 pm"))
+        assertEquals(CommandParseResult.Parsed(KojoCommand.SetAlarm(17, 0)), CommandParser.parse("set an alarm of 5 p.m."))
+        assertEquals(CommandParseResult.Parsed(KojoCommand.SetAlarm(17, 0)), CommandParser.parse("set an alarm for 5:00 p.m."))
     }
 
     @Test fun rejectsInvalidAlarmAndVolume() {
