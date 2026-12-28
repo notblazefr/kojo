@@ -118,7 +118,7 @@ fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
         listening = false
     }
 
-    fun startAndroidVoice() {
+    fun startAndroidVoice(preserveTranscript: Boolean = false) {
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             status = "Android speech recognition isn't available on this device."
             return
@@ -131,7 +131,7 @@ fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
             return
         }
         stopVoice()
-        transcript = ""
+        if (!preserveTranscript) transcript = ""
         try {
             val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
             androidRecognizer = recognizer
@@ -167,14 +167,16 @@ fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
                     } else {
                         status = "I couldn't understand that. Try again."
                     }
-                    val succeeded = status == "Command completed."
+                    val receivedCommand = value.isNotBlank()
                     androidRecognizer?.destroy()
                     androidRecognizer = null
-                    if (succeeded) {
-                        status = "Command completed. Listening for a follow-up…"
-                        startAndroidVoice()
-                        followUpStop[0] = Runnable { stopVoice(); status = "Ready for your next command." }
-                        handler.postDelayed(followUpStop[0]!!, 4000L)
+                    if (receivedCommand) {
+                        status = "$status Listening for a follow-up…"
+                        handler.postDelayed({
+                            startAndroidVoice(preserveTranscript = true)
+                            followUpStop[0] = Runnable { stopVoice(); status = "Ready for your next command." }
+                            handler.postDelayed(followUpStop[0]!!, 4000L)
+                        }, 900L)
                     }
                 }
                 override fun onPartialResults(partialResults: android.os.Bundle?) {
@@ -199,7 +201,7 @@ fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
         }
     }
 
-    fun startVoice() {
+    fun startVoice(preserveTranscript: Boolean = false) {
         refreshModelState()
         if (!modelReady) {
             status = "Download the Vosk Indian English model first."
@@ -214,7 +216,7 @@ fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
             return
         }
         stopVoice()
-        transcript = ""
+        if (!preserveTranscript) transcript = ""
         status = "Loading offline speech recognition…"
         Thread {
             try {
@@ -231,7 +233,11 @@ fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
                 service.startListening(object : org.vosk.android.RecognitionListener {
                     override fun onPartialResult(hypothesis: String?) {
                         val value = runCatching { JSONObject(hypothesis ?: "{}").optString("partial") }.getOrDefault("")
-                        if (value.isNotBlank()) handler.post { transcript = value }
+                        if (value.isNotBlank()) handler.post {
+                            followUpStop[0]?.let(handler::removeCallbacks)
+                            followUpStop[0] = null
+                            transcript = value
+                        }
                     }
                     override fun onResult(hypothesis: String?) {
                         val value = runCatching { JSONObject(hypothesis ?: "{}").optString("text") }.getOrDefault("")
@@ -242,14 +248,16 @@ fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
                         handler.post {
                             listening = false
                             if (value.isNotBlank()) handleText(value) else status = "I couldn't understand that. Try again."
-                            val succeeded = status == "Command completed."
+                            val receivedCommand = value.isNotBlank()
                             voskService = null
                             service.shutdown()
-                            if (succeeded) {
-                                status = "Command completed. Listening for a follow-up…"
-                                startVoice()
-                                followUpStop[0] = Runnable { stopVoice(); status = "Ready for your next command." }
-                                handler.postDelayed(followUpStop[0]!!, 4000L)
+                            if (receivedCommand) {
+                                status = "$status Listening for a follow-up…"
+                                handler.postDelayed({
+                                    startVoice(preserveTranscript = true)
+                                    followUpStop[0] = Runnable { stopVoice(); status = "Ready for your next command." }
+                                    handler.postDelayed(followUpStop[0]!!, 4000L)
+                                }, 900L)
                             }
                         }
                     }
