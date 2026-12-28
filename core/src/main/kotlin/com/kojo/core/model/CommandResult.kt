@@ -9,4 +9,5 @@ sealed interface CommandResult {
     data class NeedsClarification(val prompt: String) : CommandResult
     data class Unsupported(val reason: String) : CommandResult
     data class Failure(val message: String) : CommandResult
+    data class PermissionRequired(val permission: String, val explanation: String) : CommandResult
 }

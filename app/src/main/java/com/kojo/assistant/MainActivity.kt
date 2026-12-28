@@ -30,6 +30,7 @@ class MainActivity : ComponentActivity() {
                         onOpenPermissions = { currentScreen = AppScreen.PERMISSIONS },
                         onOpenSettings = { currentScreen = AppScreen.SETTINGS },
                         onOpenSpeechTest = { startActivity(Intent(this, SpeechEngineTestActivity::class.java)) },
+                        onOpenCommands = { startActivity(Intent(this, CommandActivity::class.java)) },
                     )
                     AppScreen.PERMISSIONS -> PermissionsScreen(
                         overlayPermissionGranted = overlayPermissionGranted,
