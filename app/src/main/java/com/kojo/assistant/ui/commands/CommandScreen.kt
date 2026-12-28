@@ -201,6 +201,17 @@ fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
         }
     }
 
+    fun toggleVoice() {
+        if (listening) {
+            followUpStop[0]?.let(handler::removeCallbacks)
+            followUpStop[0] = null
+            stopVoice()
+            status = "Listening stopped."
+        } else {
+            startAndroidVoice()
+        }
+    }
+
     fun startVoice(preserveTranscript: Boolean = false) {
         refreshModelState()
         if (!modelReady) {
@@ -325,14 +336,24 @@ fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
     DisposableEffect(Unit) {
         val endTaskReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: android.content.Context?, intent: Intent?) {
-                stopVoice()
-                status = "Task cancelled."
+                when (intent?.action) {
+                    KojoOverlayService.ACTION_END_TASK -> {
+                        followUpStop[0]?.let(handler::removeCallbacks)
+                        followUpStop[0] = null
+                        stopVoice()
+                        status = "Task cancelled."
+                    }
+                    KojoOverlayService.ACTION_TOGGLE_LISTENING -> toggleVoice()
+                }
             }
         }
         ContextCompat.registerReceiver(
             context,
             endTaskReceiver,
-            IntentFilter(KojoOverlayService.ACTION_END_TASK),
+            IntentFilter().apply {
+                addAction(KojoOverlayService.ACTION_END_TASK)
+                addAction(KojoOverlayService.ACTION_TOGGLE_LISTENING)
+            },
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         onDispose {
