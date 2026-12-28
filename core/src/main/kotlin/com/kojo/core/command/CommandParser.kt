@@ -53,7 +53,7 @@ object CommandParser {
             }
         }
 
-        val alarm = Regex("^(?:please )?(?:set|create) (?:an? )?alarm (?:for|at) (\\d{1,2})(?::(\\d{2}))? ?(am|pm)$").matchEntire(text)
+        val alarm = Regex("^(?:please )?(?:set|create) (?:an? )?alarm (?:for|at|of) (\\d{1,2})(?::(\\d{2}))? ?(am|pm)$").matchEntire(text)
             ?: Regex("^(?:please )?wake me up at (\\d{1,2})(?::(\\d{2}))? ?(am|pm)$").matchEntire(text)
         if (alarm != null) {
             val hour = alarm.groupValues[1].toInt()
@@ -64,7 +64,7 @@ object CommandParser {
             val hour24 = (hour % 12) + if (alarm.groupValues[3] == "pm") 12 else 0
             return CommandParseResult.Parsed(KojoCommand.SetAlarm(hour24, minute))
         }
-        if (Regex("^(?:please )?(?:set|create) (?:an? )?alarm (?:for|at) \\d{1,2}(?::\\d{2})?$").matches(text) ||
+        if (Regex("^(?:please )?(?:set|create) (?:an? )?alarm (?:for|at|of) \\d{1,2}(?::\\d{2})?$").matches(text) ||
             Regex("^(?:please )?wake me up at \\d{1,2}(?::\\d{2})?$").matches(text)) {
             return CommandParseResult.Unclear("Please include AM or PM, for example: set an alarm for 7 AM.")
         }
@@ -74,9 +74,11 @@ object CommandParser {
 
     private fun normalize(input: String): String {
         var value = input.lowercase()
+            .replace(Regex("\\b([ap])\\s*\\.\\s*m\\s*\\."), "$1m")
             .replace(Regex("[’']"), "")
             .replace(Regex("[^a-z0-9:+% ]"), " ")
             .replace(Regex("\\s+"), " ")
+            .replace(Regex("\\b([ap]) m\\b"), "$1m")
             .trim()
         // Common Vosk segmentation for the app name; the raw transcript is never changed.
         value = value.replace(Regex("\\byou tube\\b"), "youtube")
