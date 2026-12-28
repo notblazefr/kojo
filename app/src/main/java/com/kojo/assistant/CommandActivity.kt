@@ -26,13 +26,20 @@ class CommandActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val launchedFromOverlay = intent.getBooleanExtra(EXTRA_START_VOICE, false)
         setContent {
             KojoTheme {
                 CommandScreen(
                     onBack = ::finish,
-                    autoStartVoice = intent.getBooleanExtra(EXTRA_START_VOICE, false),
+                    autoStartVoice = launchedFromOverlay,
                 )
             }
+        }
+        if (launchedFromOverlay) {
+            // Keep the recognizer host alive without bringing the command screen over the user's app.
+            window.setBackgroundDrawableResource(android.R.color.transparent)
+            window.setLayout(1, 1)
+            window.decorView.alpha = 0f
         }
     }
 }
