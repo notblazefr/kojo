@@ -6,12 +6,19 @@ import androidx.activity.compose.setContent
 import com.kojo.assistant.ui.commands.CommandScreen
 import com.kojo.assistant.ui.theme.KojoTheme
 
-class CommandActivity : ComponentActivity() {\n    companion object {\n        const val EXTRA_START_VOICE = "start_voice"\n    }
+class CommandActivity : ComponentActivity() {
+    companion object {
+        const val EXTRA_START_VOICE = "start_voice"
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             KojoTheme {
-                CommandScreen(\n                    onBack = ::finish,\n                    autoStartVoice = intent.getBooleanExtra(EXTRA_START_VOICE, false),\n                )
+                CommandScreen(
+                    onBack = ::finish,
+                    autoStartVoice = intent.getBooleanExtra(EXTRA_START_VOICE, false),
+                )
             }
         }
     }
