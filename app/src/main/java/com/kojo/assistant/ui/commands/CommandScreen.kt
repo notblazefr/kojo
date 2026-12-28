@@ -59,11 +59,11 @@ fun CommandScreen(onBack: () -> Unit) {
     var pendingListen by remember { mutableStateOf(false) }
     var voskService by remember { mutableStateOf<SpeechService?>(null) }
     var voskModel by remember { mutableStateOf<Model?>(null) }
-    var modelReady by remember { mutableStateOf(false) }
+    val modelReady = VoskModelDownloadManager.isInstalled &&
+        File(VoskModelDownloadManager.modelDirectory(context), "am/final.mdl").isFile
+    var requestPermission: ((String) -> Unit)? = null
 
     VoskModelDownloadManager.refresh(context)
-    modelReady = VoskModelDownloadManager.isInstalled &&
-        File(VoskModelDownloadManager.modelDirectory(context), "am/final.mdl").isFile
 
     fun execute(command: KojoCommand) {
         when (val result = executor.execute(command)) {
@@ -74,7 +74,7 @@ fun CommandScreen(onBack: () -> Unit) {
             is CommandResult.PermissionRequired -> {
                 pendingCommand = command
                 status = result.explanation
-                permissionLauncher.launch(result.permission)
+                requestPermission?.invoke(result.permission)
             }
         }
     }
@@ -103,7 +103,7 @@ fun CommandScreen(onBack: () -> Unit) {
         }
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             pendingListen = true
-            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            requestPermission?.invoke(Manifest.permission.RECORD_AUDIO)
             status = "Allow microphone access to use offline voice commands."
             return
         }
@@ -181,6 +181,8 @@ fun CommandScreen(onBack: () -> Unit) {
             startVoice()
         }
     }
+
+    requestPermission = { permission -> permissionLauncher.launch(permission) }
 
     DisposableEffect(Unit) {
         onDispose {
