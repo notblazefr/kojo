@@ -2,6 +2,8 @@ package com.kojo.assistant.ui.commands
 
 import android.Manifest
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
@@ -313,7 +315,20 @@ fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
     }
 
     DisposableEffect(Unit) {
+        val endTaskReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: android.content.Context?, intent: Intent?) {
+                stopVoice()
+                status = "Task cancelled."
+            }
+        }
+        ContextCompat.registerReceiver(
+            context,
+            endTaskReceiver,
+            IntentFilter(KojoOverlayService.ACTION_END_TASK),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         onDispose {
+            context.unregisterReceiver(endTaskReceiver)
             followUpStop[0]?.let(handler::removeCallbacks)
             context.startService(Intent(context, KojoOverlayService::class.java).apply { action = KojoOverlayService.ACTION_HIDE_STATUS })
             voskService?.stop()
