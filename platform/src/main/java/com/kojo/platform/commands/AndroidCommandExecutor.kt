@@ -64,18 +64,23 @@ class AndroidCommandExecutor(private val context: Context) {
                     "Allow contacts access so KOJO can find the exact saved contact."
                 )
             }
-            resolveContact(destination)
-                ?: return CommandResult.Failure("No saved contact named $destination was found.")
-        }
-
-        if (number.isBlank() || number.count(Char::isDigit) < 5) {
-            return CommandResult.Failure("That doesn't look like a valid phone number.")
+            try {
+                resolveContact(destination)
+                    ?: return CommandResult.Failure("No saved contact named $destination was found.")
+            } catch (ambiguous: AmbiguousContactException) {
+                return CommandResult.NeedsClarification(
+                    "More than one number matches $destination: ${ambiguous.numbers.joinToString()}. Say 'call' followed by the number you want."
+                )
+            }
         }
 
         val telephony = context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
         val emergencyCheck = runCatching { telephony?.isEmergencyNumber(number) ?: true }.getOrDefault(true)
         if (emergencyCheck) {
             return CommandResult.Failure("KOJO won't place emergency calls. Use your phone's emergency dialer if needed.")
+        }
+        if (number.isBlank() || number.count(Char::isDigit) < 5) {
+            return CommandResult.Failure("That doesn't look like a valid phone number.")
         }
 
         if (context.checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
@@ -118,9 +123,11 @@ class AndroidCommandExecutor(private val context: Context) {
         return when (matches.size) {
             1 -> matches.single()
             0 -> null
-            else -> throw IllegalArgumentException("More than one phone number matches $name. Use a more specific contact name or number.")
+            else -> throw AmbiguousContactException(matches)
         }
     }
+
+    private class AmbiguousContactException(val numbers: Set<String>) : Exception()
 
     private fun looksLikePhoneNumber(value: String): Boolean =
         value.matches(Regex("^[+0-9(). -]{5,}$"))
