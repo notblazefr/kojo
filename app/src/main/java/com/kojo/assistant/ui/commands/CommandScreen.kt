@@ -58,6 +58,7 @@ fun CommandScreen(onBack: () -> Unit) {
     var listening by remember { mutableStateOf(false) }
     var pendingCommand by remember { mutableStateOf<KojoCommand?>(null) }
     var pendingListen by remember { mutableStateOf(false) }
+    var pendingCloseAfterPermission by remember { mutableStateOf(false) }
     var voskService by remember { mutableStateOf<SpeechService?>(null) }
     var voskModel by remember { mutableStateOf<Model?>(null) }
     var modelReady by remember { mutableStateOf(false) }
@@ -71,24 +72,28 @@ fun CommandScreen(onBack: () -> Unit) {
 
     LaunchedEffect(Unit) { refreshModelState() }
 
-    fun execute(command: KojoCommand) {
+    fun execute(command: KojoCommand, closeOnSuccess: Boolean = false) {
         when (val result = executor.execute(command)) {
-            CommandResult.Success -> status = "Command completed."
+            CommandResult.Success -> {
+                status = "Command completed."
+                if (closeOnSuccess) onBack()
+            }
             is CommandResult.NeedsClarification -> status = result.prompt
             is CommandResult.Unsupported -> status = result.reason
             is CommandResult.Failure -> status = result.message
             is CommandResult.PermissionRequired -> {
                 pendingCommand = command
+                pendingCloseAfterPermission = closeOnSuccess
                 status = result.explanation
                 requestPermission?.invoke(result.permission)
             }
         }
     }
 
-    fun handleText(text: String) {
+    fun handleText(text: String, closeOnSuccess: Boolean = false) {
         transcript = text
         when (val parsed = CommandParser.parse(text)) {
-            is CommandParseResult.Parsed -> execute(parsed.command)
+            is CommandParseResult.Parsed -> execute(parsed.command, closeOnSuccess)
             is CommandParseResult.Unclear -> status = parsed.message
             CommandParseResult.Unsupported -> status = "I don't recognize that command yet."
         }
@@ -180,10 +185,12 @@ fun CommandScreen(onBack: () -> Unit) {
         pendingCommand = null
         val shouldListen = pendingListen
         pendingListen = false
+        val closeOnSuccess = pendingCloseAfterPermission
+        pendingCloseAfterPermission = false
         if (!granted) {
             status = "Permission denied. That feature can't run without it."
         } else if (command != null) {
-            execute(command)
+            execute(command, closeOnSuccess)
         } else if (shouldListen) {
             startVoice()
         }
@@ -206,7 +213,7 @@ fun CommandScreen(onBack: () -> Unit) {
         ) {
             OutlinedButton(onClick = { stopVoice(); onBack() }) { Text("Back") }
             Text("KOJO commands", style = MaterialTheme.typography.headlineMedium)
-            Text("Commands work offline after the Vosk model is installed.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Voice commands work offline after the Vosk model is installed; typed commands don't need it.", color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -238,7 +245,7 @@ fun CommandScreen(onBack: () -> Unit) {
                         singleLine = true
                     )
                     Button(
-                        onClick = { handleText(typedCommand.trim()) },
+                        onClick = { handleText(typedCommand.trim(), closeOnSuccess = true) },
                         modifier = Modifier.fillMaxWidth(),
                         enabled = typedCommand.isNotBlank()
                     ) { Text("Run command") }
