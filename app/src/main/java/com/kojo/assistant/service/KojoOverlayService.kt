@@ -115,7 +115,16 @@ class KojoOverlayService : Service() {
         var startX = 0
         var startY = 0
         var dragged = false
-        var downAt = 0L
+        var longPressed = false
+        val touchSlop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+        val longPress = Runnable {
+            if (!dragged) {
+                longPressed = true
+                val launch = Intent(this, com.kojo.assistant.MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                startActivity(launch)
+            }
+        }
         view.setOnTouchListener { v, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
@@ -123,14 +132,18 @@ class KojoOverlayService : Service() {
                     downY = event.rawY
                     startX = params.x
                     startY = params.y
-                    downAt = event.eventTime
                     dragged = false
+                    longPressed = false
+                    statusHandler.postDelayed(longPress, android.view.ViewConfiguration.getLongPressTimeout().toLong())
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (event.rawX - downX).toInt()
                     val dy = (event.rawY - downY).toInt()
-                    if (abs(dx) > dp(5) || abs(dy) > dp(5)) dragged = true
+                    if (abs(dx) > touchSlop || abs(dy) > touchSlop) {
+                        dragged = true
+                        statusHandler.removeCallbacks(longPress)
+                    }
                     if (dragged) {
                         params.x = (startX - dx).coerceAtLeast(0)
                         params.y = (startY + dy).coerceAtLeast(0)
@@ -139,22 +152,20 @@ class KojoOverlayService : Service() {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!dragged) {
-                        val held = event.eventTime - downAt >= 550L
-                        val launch = if (held) {
-                            Intent(this, com.kojo.assistant.MainActivity::class.java)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                        } else {
-                            Intent(this, CommandActivity::class.java)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                                .putExtra(CommandActivity.EXTRA_START_VOICE, true)
-                                .putExtra(CommandActivity.EXTRA_TOGGLE_LISTENING, true)
-                        }
+                    statusHandler.removeCallbacks(longPress)
+                    if (!dragged && !longPressed) {
+                        val launch = Intent(this, CommandActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                            .putExtra(CommandActivity.EXTRA_START_VOICE, true)
+                            .putExtra(CommandActivity.EXTRA_TOGGLE_LISTENING, true)
                         startActivity(launch)
                     }
                     true
                 }
-                MotionEvent.ACTION_CANCEL -> true
+                MotionEvent.ACTION_CANCEL -> {
+                    statusHandler.removeCallbacks(longPress)
+                    true
+                }
                 else -> true
             }
         }
