@@ -18,6 +18,7 @@ import android.os.Looper
 import android.os.IBinder
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
@@ -107,6 +108,7 @@ class KojoOverlayService : Service() {
         if (screenLocked || button != null) return true
 
         val buttonSize = dp(58)
+        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
         val view = TextView(this).apply {
             text = "K"
             textSize = 22f
@@ -156,7 +158,7 @@ class KojoOverlayService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (event.rawX - downX).toInt()
                     val dy = (event.rawY - downY).toInt()
-                    if (abs(dx) > dp(5) || abs(dy) > dp(5)) dragged = true
+                    if (abs(dx) > touchSlop || abs(dy) > touchSlop) dragged = true
 
                     // END gravity reverses the horizontal offset: positive x moves left.
                     params.x = startX - dx
