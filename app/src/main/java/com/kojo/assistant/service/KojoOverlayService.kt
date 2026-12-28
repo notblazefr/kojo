@@ -5,6 +5,9 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
@@ -17,6 +20,7 @@ import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.kojo.assistant.CommandActivity
 import kotlin.math.abs
 
@@ -26,6 +30,7 @@ class KojoOverlayService : Service() {
     private var island: TextView? = null
     private val statusHandler = Handler(Looper.getMainLooper())
     private var hideStatusRunnable: Runnable? = null
+    private val screenReceiver = object : BroadcastReceiver() {\n        override fun onReceive(context: Context?, intent: Intent?) {\n            when (intent?.action) {\n                Intent.ACTION_SCREEN_OFF -> { hideFloatingButton(); hideStatus() }\n                Intent.ACTION_USER_PRESENT -> showFloatingButton()\n            }\n        }\n    }
 
     override fun onCreate() {
         super.onCreate()
@@ -48,7 +53,7 @@ class KojoOverlayService : Service() {
         return START_STICKY
     }
 
-    private fun showFloatingButton() {
+    private fun hideFloatingButton() {\n        button?.let { runCatching { windowManager.removeView(it) } }\n        button = null\n    }\n\n    private fun showFloatingButton() {
         if (button != null) return
         val view = TextView(this).apply {
             text = "K"
