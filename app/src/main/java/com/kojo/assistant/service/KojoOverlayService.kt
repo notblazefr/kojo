@@ -30,7 +30,14 @@ class KojoOverlayService : Service() {
     private var island: TextView? = null
     private val statusHandler = Handler(Looper.getMainLooper())
     private var hideStatusRunnable: Runnable? = null
-    private val screenReceiver = object : BroadcastReceiver() {\n        override fun onReceive(context: Context?, intent: Intent?) {\n            when (intent?.action) {\n                Intent.ACTION_SCREEN_OFF -> { hideFloatingButton(); hideStatus() }\n                Intent.ACTION_USER_PRESENT -> showFloatingButton()\n            }\n        }\n    }
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> { hideFloatingButton(); hideStatus() }
+                Intent.ACTION_USER_PRESENT -> showFloatingButton()
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -53,7 +60,12 @@ class KojoOverlayService : Service() {
         return START_STICKY
     }
 
-    private fun hideFloatingButton() {\n        button?.let { runCatching { windowManager.removeView(it) } }\n        button = null\n    }\n\n    private fun showFloatingButton() {
+    private fun hideFloatingButton() {
+        button?.let { runCatching { windowManager.removeView(it) } }
+        button = null
+    }
+
+    private fun showFloatingButton() {
         if (button != null) return
         val view = TextView(this).apply {
             text = "K"
