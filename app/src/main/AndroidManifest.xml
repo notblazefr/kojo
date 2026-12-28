@@ -24,6 +24,9 @@
             android:name=".SpeechEngineTestActivity"
             android:exported="false" />
         <activity
+            android:name=".CommandActivity"
+            android:exported="false" />
+        <activity
             android:name=".MainActivity"
             android:exported="true">
             <intent-filter>
