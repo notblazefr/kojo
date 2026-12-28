@@ -24,6 +24,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,10 +60,16 @@ fun CommandScreen(onBack: () -> Unit) {
     var pendingListen by remember { mutableStateOf(false) }
     var voskService by remember { mutableStateOf<SpeechService?>(null) }
     var voskModel by remember { mutableStateOf<Model?>(null) }
-    VoskModelDownloadManager.refresh(context)
-    val modelReady = VoskModelDownloadManager.isInstalled &&
-        File(VoskModelDownloadManager.modelDirectory(context), "am/final.mdl").isFile
+    var modelReady by remember { mutableStateOf(false) }
     var requestPermission: ((String) -> Unit)? = null
+
+    fun refreshModelState() {
+        VoskModelDownloadManager.refresh(context)
+        modelReady = VoskModelDownloadManager.isInstalled &&
+            File(VoskModelDownloadManager.modelDirectory(context), "am/final.mdl").isFile
+    }
+
+    LaunchedEffect(Unit) { refreshModelState() }
 
     fun execute(command: KojoCommand) {
         when (val result = executor.execute(command)) {
@@ -95,6 +102,7 @@ fun CommandScreen(onBack: () -> Unit) {
     }
 
     fun startVoice() {
+        refreshModelState()
         if (!modelReady) {
             status = "Download the Vosk Indian English model first."
             context.startActivity(Intent(context, SpeechEngineTestActivity::class.java))
