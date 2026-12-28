@@ -48,6 +48,15 @@ class KojoOverlayService : Service() {
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification())
         showFloatingButton()
+        ContextCompat.registerReceiver(
+            this,
+            screenReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_USER_PRESENT)
+            },
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, true).apply()
     }
 
@@ -69,7 +78,7 @@ class KojoOverlayService : Service() {
     }
 
     private fun showFloatingButton() {
-        if (button != null) return
+        if (screenLocked || button != null) return
         val view = TextView(this).apply {
             text = "K"
             textSize = 22f
@@ -116,7 +125,7 @@ class KojoOverlayService : Service() {
                 MotionEvent.ACTION_UP -> {
                     if (!dragged) {
                         val launch = Intent(this, CommandActivity::class.java)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                             .putExtra(CommandActivity.EXTRA_START_VOICE, true)
                         startActivity(launch)
                     }
@@ -133,7 +142,7 @@ class KojoOverlayService : Service() {
     }
 
     private fun showStatus(message: String) {
-        if (message.isBlank()) return
+        if (screenLocked || message.isBlank()) return
         val view = island ?: TextView(this).also {
             it.textSize = 14f
             it.setTextColor(Color.WHITE)
@@ -197,6 +206,7 @@ class KojoOverlayService : Service() {
 
     override fun onDestroy() {
         statusHandler.removeCallbacksAndMessages(null)
+        runCatching { unregisterReceiver(screenReceiver) }
         button?.let { runCatching { windowManager.removeView(it) } }
         button = null
         hideStatus()
