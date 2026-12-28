@@ -104,7 +104,9 @@ class AndroidCommandExecutor(private val context: Context) {
             ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
             ContactsContract.CommonDataKinds.Phone.NUMBER
         )
-        val matches = mutableSetOf<String>()
+        // Group equivalent Indian numbers (e.g. +91XXXXXXXXXX and XXXXXXXXXX)
+        // into one destination, while retaining one original dialable number.
+        val uniqueNumbers = linkedMapOf<String, String>()
         context.contentResolver.query(
             ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
             projection,
@@ -116,15 +118,27 @@ class AndroidCommandExecutor(private val context: Context) {
             val numberIndex = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER)
             while (cursor.moveToNext()) {
                 if (cursor.getString(nameIndex).trim().equals(name.trim(), ignoreCase = true)) {
-                    cursor.getString(numberIndex)?.let { matches.add(PhoneNumberUtils.normalizeNumber(it)) }
+                    val raw = cursor.getString(numberIndex) ?: continue
+                    val key = canonicalIndianNumber(raw)
+                    if (key.isNotBlank()) uniqueNumbers.putIfAbsent(key, PhoneNumberUtils.normalizeNumber(raw))
                 }
             }
         }
-        return when (matches.size) {
-            1 -> matches.single()
+        return when (uniqueNumbers.size) {
+            1 -> uniqueNumbers.values.single()
             0 -> null
-            else -> throw AmbiguousContactException(matches)
+            else -> throw AmbiguousContactException(uniqueNumbers.values.toSet())
         }
+    }
+
+    private fun canonicalIndianNumber(raw: String): String {
+        val e164 = PhoneNumberUtils.formatNumberToE164(raw, "IN")
+        if (!e164.isNullOrBlank()) return e164
+        var digits = PhoneNumberUtils.normalizeNumber(raw)
+        if (digits.startsWith("+91")) digits = digits.removePrefix("+91")
+        else if (digits.startsWith("91") && digits.length == 12) digits = digits.removePrefix("91")
+        else if (digits.startsWith("0") && digits.length == 11) digits = digits.removePrefix("0")
+        return digits
     }
 
     private class AmbiguousContactException(val numbers: Set<String>) : Exception()
