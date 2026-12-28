@@ -8,6 +8,9 @@ object CommandParser {
     fun parse(input: String): CommandParseResult {
         val text = normalize(input)
         if (text.isBlank()) return CommandParseResult.Unclear("I didn't catch a command.")
+        if (text in setOf("open", "launch", "start")) return CommandParseResult.Unclear("Which app should I open?")
+        if (text in setOf("call", "phone", "dial")) return CommandParseResult.Unclear("Who should I call?")
+        if (text in setOf("set alarm", "set an alarm", "create alarm")) return CommandParseResult.Unclear("What time should I set the alarm for?")
 
         val open = Regex("^(?:please )?(?:open|launch|start) (.+)$").matchEntire(text)
         if (open != null) {
