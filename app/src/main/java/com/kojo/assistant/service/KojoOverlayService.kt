@@ -9,6 +9,8 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.IBinder
 import android.view.Gravity
 import android.view.MotionEvent
@@ -24,7 +26,8 @@ class KojoOverlayService : Service() {
     private lateinit var windowManager: WindowManager
     private var button: TextView? = null
     private var island: TextView? = null
-    private var buttonParams: WindowManager.LayoutParams? = null
+    private val statusHandler = Handler(Looper.getMainLooper())
+    private var hideStatusRunnable: Runnable? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -107,7 +110,7 @@ class KojoOverlayService : Service() {
         runCatching {
             windowManager.addView(view, params)
             button = view
-            buttonParams = params
+
         }
     }
 
@@ -131,7 +134,14 @@ class KojoOverlayService : Service() {
             }
             runCatching { windowManager.addView(it, params); island = it }
         }
-        view?.text = message
+        view.text = message
+        hideStatusRunnable?.let(statusHandler::removeCallbacks)
+        if (!message.contains("listening", ignoreCase = true) &&
+            !message.contains("processing", ignoreCase = true) &&
+            !message.contains("starting", ignoreCase = true)) {
+            hideStatusRunnable = Runnable { hideStatus() }
+            statusHandler.postDelayed(hideStatusRunnable!!, 3500L)
+        }
     }
 
     private fun hideStatus() {
@@ -165,7 +175,7 @@ class KojoOverlayService : Service() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
-        button?.let { runCatching { windowManager.removeView(it) } }
+        statusHandler.removeCallbacksAndMessages(null)\n        button?.let { runCatching { windowManager.removeView(it) } }
         button = null
         hideStatus()
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, false).apply()
