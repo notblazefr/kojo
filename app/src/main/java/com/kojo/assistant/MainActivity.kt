@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refreshOverlayPermission()
+        refreshActivationState()
     }
 
     private fun refreshActivationState() {
