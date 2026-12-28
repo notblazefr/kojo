@@ -162,15 +162,18 @@ fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
                     listening = false
                     if (value.isNotBlank()) {
                         handleText(value)
-                        if (status == "Command completed.") {
-                            status = "Command completed. Listening for a follow-up…"
-                            startAndroidVoice()
-                            followUpStop[0] = Runnable { stopVoice(); status = "Ready for your next command." }
-                            handler.postDelayed(followUpStop[0]!!, 4000L)
-                        }
-                    } else status = "I couldn't understand that. Try again."
+                    } else {
+                        status = "I couldn't understand that. Try again."
+                    }
+                    val succeeded = status == "Command completed."
                     androidRecognizer?.destroy()
                     androidRecognizer = null
+                    if (succeeded) {
+                        status = "Command completed. Listening for a follow-up…"
+                        startAndroidVoice()
+                        followUpStop[0] = Runnable { stopVoice(); status = "Ready for your next command." }
+                        handler.postDelayed(followUpStop[0]!!, 4000L)
+                    }
                 }
                 override fun onPartialResults(partialResults: android.os.Bundle?) {
                     val value = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
@@ -237,8 +240,15 @@ fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
                         handler.post {
                             listening = false
                             if (value.isNotBlank()) handleText(value) else status = "I couldn't understand that. Try again."
+                            val succeeded = status == "Command completed."
                             voskService = null
                             service.shutdown()
+                            if (succeeded) {
+                                status = "Command completed. Listening for a follow-up…"
+                                startVoice()
+                                followUpStop[0] = Runnable { stopVoice(); status = "Ready for your next command." }
+                                handler.postDelayed(followUpStop[0]!!, 4000L)
+                            }
                         }
                     }
                     override fun onError(exception: Exception?) {
