@@ -67,16 +67,16 @@ fun HomeScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("KOJO activation", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "Activation becomes available in the next build step.",
+                                "Keep the floating KOJO button ready over your apps.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         Spacer(Modifier.width(12.dp))
-                        Switch(checked = false, onCheckedChange = {}, enabled = false)
+                        Switch(checked = kojoEnabled, onCheckedChange = onToggleKojo)
                     }
                     Text(
-                        "KOJO is not running yet",
+                        if (kojoEnabled) "KOJO Active" else "KOJO Disabled",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
