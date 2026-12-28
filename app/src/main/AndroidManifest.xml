@@ -29,6 +29,14 @@
         android:label="KOJO"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
+        <service
+            android:name=".service.KojoOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the user-enabled floating KOJO activation control visible over other apps." />
+        </service>
         <activity
             android:name=".SpeechEngineTestActivity"
             android:exported="false" />
