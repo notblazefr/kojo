@@ -9,18 +9,21 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.kojo.assistant.service.KojoOverlayService\nimport com.kojo.assistant.ui.home.HomeScreen
+import com.kojo.assistant.service.KojoOverlayService
+import com.kojo.assistant.ui.home.HomeScreen
 import com.kojo.assistant.ui.permissions.PermissionsScreen
 import com.kojo.assistant.ui.settings.SettingsScreen
 import com.kojo.assistant.ui.theme.KojoTheme
 
 class MainActivity : ComponentActivity() {
     private var overlayPermissionGranted by mutableStateOf(false)
-    private var currentScreen by mutableStateOf(AppScreen.HOME)\n    private var kojoEnabled by mutableStateOf(false)
+    private var currentScreen by mutableStateOf(AppScreen.HOME)
+    private var kojoEnabled by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        refreshOverlayPermission()\n        refreshActivationState()
+        refreshOverlayPermission()
+        refreshActivationState()
 
         setContent {
             KojoTheme {
@@ -30,7 +33,9 @@ class MainActivity : ComponentActivity() {
                         onOpenPermissions = { currentScreen = AppScreen.PERMISSIONS },
                         onOpenSettings = { currentScreen = AppScreen.SETTINGS },
                         onOpenSpeechTest = { startActivity(Intent(this, SpeechEngineTestActivity::class.java)) },
-                        onOpenCommands = { startActivity(Intent(this, CommandActivity::class.java)) },\n                        kojoEnabled = kojoEnabled,\n                        onToggleKojo = ::setKojoEnabled,
+                        onOpenCommands = { startActivity(Intent(this, CommandActivity::class.java)) },
+                        kojoEnabled = kojoEnabled,
+                        onToggleKojo = ::setKojoEnabled,
                     )
                     AppScreen.PERMISSIONS -> PermissionsScreen(
                         overlayPermissionGranted = overlayPermissionGranted,
@@ -50,7 +55,24 @@ class MainActivity : ComponentActivity() {
         refreshOverlayPermission()
     }
 
-    private fun refreshActivationState() {\n        kojoEnabled = getSharedPreferences(KojoOverlayService.PREFS, MODE_PRIVATE)\n            .getBoolean(KojoOverlayService.KEY_ENABLED, false)\n    }\n\n    private fun setKojoEnabled(enabled: Boolean) {\n        if (enabled && !Settings.canDrawOverlays(this)) {\n            currentScreen = AppScreen.PERMISSIONS\n            return\n        }\n        val intent = Intent(this, KojoOverlayService::class.java).apply {\n            action = if (enabled) null else KojoOverlayService.ACTION_STOP\n        }\n        if (enabled) startForegroundService(intent) else startService(intent)\n        kojoEnabled = enabled\n    }\n\n    private fun refreshOverlayPermission() {
+    private fun refreshActivationState() {
+        kojoEnabled = getSharedPreferences(KojoOverlayService.PREFS, MODE_PRIVATE)
+            .getBoolean(KojoOverlayService.KEY_ENABLED, false)
+    }
+
+    private fun setKojoEnabled(enabled: Boolean) {
+        if (enabled && !Settings.canDrawOverlays(this)) {
+            currentScreen = AppScreen.PERMISSIONS
+            return
+        }
+        val intent = Intent(this, KojoOverlayService::class.java).apply {
+            action = if (enabled) null else KojoOverlayService.ACTION_STOP
+        }
+        if (enabled) startForegroundService(intent) else startService(intent)
+        kojoEnabled = enabled
+    }
+
+    private fun refreshOverlayPermission() {
         overlayPermissionGranted = Settings.canDrawOverlays(this)
     }
 
