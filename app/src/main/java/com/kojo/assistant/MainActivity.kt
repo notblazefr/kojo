@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
                         onOpenSpeechTest = { startActivity(Intent(this, SpeechEngineTestActivity::class.java)) },
                         onOpenCommands = { startActivity(Intent(this, CommandActivity::class.java)) },
                         kojoEnabled = kojoEnabled,
-                        onToggleKojo = ::setKojoEnabled,
+                        onToggleKojo = ::handleKojoToggle,
                     )
                     AppScreen.PERMISSIONS -> PermissionsScreen(
                         overlayPermissionGranted = overlayPermissionGranted,
@@ -61,7 +61,7 @@ class MainActivity : ComponentActivity() {
             .getBoolean(KojoOverlayService.KEY_ENABLED, false)
     }
 
-    private fun setKojoEnabled(enabled: Boolean) {
+    private fun handleKojoToggle(enabled: Boolean) {
         if (enabled && !Settings.canDrawOverlays(this)) {
             currentScreen = AppScreen.PERMISSIONS
             return
