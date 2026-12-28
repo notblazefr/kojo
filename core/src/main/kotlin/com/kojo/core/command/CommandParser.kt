@@ -75,7 +75,7 @@ object CommandParser {
     private fun normalize(input: String): String {
         var value = input.lowercase()
             // Android speech providers often render AM/PM as a.m. / p.m.
-            .replace(Regex("\\b([ap])\\s*\\.\\s*m\\.?\\b"), "$1m")
+            .replace(Regex("\\b([ap])\\s*\\.\\s*m\\.?"), "$1m")
             .replace(Regex("[’']"), "")
             .replace(Regex("[^a-z0-9:+% ]"), " ")
             .replace(Regex("\\s+"), " ")
