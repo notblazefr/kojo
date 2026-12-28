@@ -59,11 +59,10 @@ fun CommandScreen(onBack: () -> Unit) {
     var pendingListen by remember { mutableStateOf(false) }
     var voskService by remember { mutableStateOf<SpeechService?>(null) }
     var voskModel by remember { mutableStateOf<Model?>(null) }
+    VoskModelDownloadManager.refresh(context)
     val modelReady = VoskModelDownloadManager.isInstalled &&
         File(VoskModelDownloadManager.modelDirectory(context), "am/final.mdl").isFile
     var requestPermission: ((String) -> Unit)? = null
-
-    VoskModelDownloadManager.refresh(context)
 
     fun execute(command: KojoCommand) {
         when (val result = executor.execute(command)) {
