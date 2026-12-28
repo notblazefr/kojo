@@ -1,0 +1,187 @@
+package com.kojo.assistant.service
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.IBinder
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.TextView
+import androidx.core.app.NotificationCompat
+import com.kojo.assistant.CommandActivity
+import com.kojo.assistant.R
+import kotlin.math.abs
+
+class KojoOverlayService : Service() {
+    private lateinit var windowManager: WindowManager
+    private var button: TextView? = null
+    private var island: TextView? = null
+    private var buttonParams: WindowManager.LayoutParams? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        createNotificationChannel()
+        startForeground(NOTIFICATION_ID, buildNotification())
+        showFloatingButton()
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, true).apply()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STATUS -> showStatus(intent.getStringExtra(EXTRA_STATUS).orEmpty())
+            ACTION_HIDE_STATUS -> hideStatus()
+            ACTION_STOP -> {
+                stopSelf()
+                return START_NOT_STICKY
+            }
+        }
+        return START_STICKY
+    }
+
+    private fun showFloatingButton() {
+        if (button != null) return
+        val view = TextView(this).apply {
+            text = "K"
+            textSize = 22f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            background = rounded(Color.rgb(80, 92, 190), 100f)
+            elevation = 12f
+            contentDescription = "Activate KOJO voice assistant"
+        }
+        val params = WindowManager.LayoutParams(
+            dp(58), dp(58),
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            x = dp(14)
+            y = dp(150)
+        }
+        var downX = 0f
+        var downY = 0f
+        var startX = 0
+        var startY = 0
+        var dragged = false
+        view.setOnTouchListener { v, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX
+                    downY = event.rawY
+                    startX = params.x
+                    startY = params.y
+                    dragged = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = (event.rawX - downX).toInt()
+                    val dy = (event.rawY - downY).toInt()
+                    if (abs(dx) > dp(5) || abs(dy) > dp(5)) dragged = true
+                    params.x = (startX - dx).coerceAtLeast(0)
+                    params.y = (startY + dy).coerceAtLeast(0)
+                    runCatching { windowManager.updateViewLayout(v, params) }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!dragged) {
+                        val launch = Intent(this, CommandActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                            .putExtra(CommandActivity.EXTRA_START_VOICE, true)
+                        startActivity(launch)
+                    }
+                    true
+                }
+                else -> true
+            }
+        }
+        runCatching {
+            windowManager.addView(view, params)
+            button = view
+            buttonParams = params
+        }
+    }
+
+    private fun showStatus(message: String) {
+        if (message.isBlank()) return
+        val view = island ?: TextView(this).also {
+            it.textSize = 14f
+            it.setTextColor(Color.WHITE)
+            it.gravity = Gravity.CENTER
+            it.setPadding(dp(20), dp(12), dp(20), dp(12))
+            it.background = rounded(Color.rgb(30, 32, 42), 40f)
+            it.elevation = 16f
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                y = dp(28)
+            }
+            runCatching { windowManager.addView(it, params); island = it }
+        }
+        view?.text = message
+    }
+
+    private fun hideStatus() {
+        island?.let { runCatching { windowManager.removeView(it) } }
+        island = null
+    }
+
+    private fun buildNotification(): Notification =
+        NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentTitle("KOJO is active")
+            .setContentText("Floating voice button is ready. Tap it to speak.")
+            .setOngoing(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .build()
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "KOJO assistant", NotificationManager.IMPORTANCE_LOW)
+            )
+        }
+    }
+
+    private fun rounded(color: Int, radius: Float) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = radius
+    }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    override fun onDestroy() {
+        button?.let { runCatching { windowManager.removeView(it) } }
+        button = null
+        hideStatus()
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, false).apply()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        const val ACTION_STATUS = "com.kojo.assistant.STATUS"
+        const val ACTION_HIDE_STATUS = "com.kojo.assistant.HIDE_STATUS"
+        const val ACTION_STOP = "com.kojo.assistant.STOP_OVERLAY"
+        const val EXTRA_STATUS = "status"
+        const val PREFS = "kojo_runtime"
+        const val KEY_ENABLED = "assistant_enabled"
+        private const val CHANNEL_ID = "kojo_active"
+        private const val NOTIFICATION_ID = 4101
+    }
+}
