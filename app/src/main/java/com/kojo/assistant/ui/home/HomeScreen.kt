@@ -30,6 +30,8 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenSpeechTest: () -> Unit,
     onOpenCommands: () -> Unit,
+    kojoEnabled: Boolean,
+    onToggleKojo: (Boolean) -> Unit,
 ) {
     Surface(
         modifier = Modifier.fillMaxSize(),
