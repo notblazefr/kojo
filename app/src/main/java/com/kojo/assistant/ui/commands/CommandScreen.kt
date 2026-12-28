@@ -5,6 +5,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -60,6 +63,8 @@ fun CommandScreen(onBack: () -> Unit) {
     var pendingListen by remember { mutableStateOf(false) }
     var pendingCloseAfterPermission by remember { mutableStateOf(false) }
     var voskService by remember { mutableStateOf<SpeechService?>(null) }
+    var androidRecognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
+    var pendingEngine by remember { mutableStateOf("vosk") }
     var voskModel by remember { mutableStateOf<Model?>(null) }
     var modelReady by remember { mutableStateOf(false) }
     var requestPermission: ((String) -> Unit)? = null
@@ -103,7 +108,77 @@ fun CommandScreen(onBack: () -> Unit) {
         voskService?.stop()
         voskService?.shutdown()
         voskService = null
+        androidRecognizer?.cancel()
+        androidRecognizer?.destroy()
+        androidRecognizer = null
         listening = false
+    }
+
+    fun startAndroidVoice() {
+        if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+            status = "Android speech recognition isn't available on this device."
+            return
+        }
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingListen = true
+            pendingEngine = "android"
+            requestPermission?.invoke(Manifest.permission.RECORD_AUDIO)
+            status = "Allow microphone access to use Android voice recognition."
+            return
+        }
+        stopVoice()
+        transcript = ""
+        try {
+            val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
+            androidRecognizer = recognizer
+            recognizer.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: android.os.Bundle?) {
+                    listening = true
+                    status = "Android microphone is listening. Internet may be required by your phone's speech service."
+                }
+                override fun onBeginningOfSpeech() { }
+                override fun onRmsChanged(rmsdB: Float) { }
+                override fun onBufferReceived(buffer: ByteArray?) { }
+                override fun onEndOfSpeech() { status = "Processing Android speech…" }
+                override fun onError(error: Int) {
+                    listening = false
+                    status = when (error) {
+                        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
+                            "Android speech service needs a working internet connection. Try Vosk for offline commands."
+                        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
+                            "I couldn't understand that. Please try again."
+                        else -> "Android speech recognition failed (error $error). You can try Vosk offline."
+                    }
+                    androidRecognizer?.destroy()
+                    androidRecognizer = null
+                }
+                override fun onResults(results: android.os.Bundle?) {
+                    val value = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                    listening = false
+                    if (value.isNotBlank()) handleText(value) else status = "I couldn't understand that. Try again."
+                    androidRecognizer?.destroy()
+                    androidRecognizer = null
+                }
+                override fun onPartialResults(partialResults: android.os.Bundle?) {
+                    val value = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                    if (!value.isNullOrBlank()) transcript = value
+                }
+                override fun onEvent(eventType: Int, params: android.os.Bundle?) { }
+            })
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            }
+            recognizer.startListening(intent)
+            status = "Starting Android microphone…"
+        } catch (error: Exception) {
+            listening = false
+            status = "Couldn't start Android speech: ${error.message ?: "unknown error"}"
+            androidRecognizer?.destroy()
+            androidRecognizer = null
+        }
     }
 
     fun startVoice() {
@@ -115,6 +190,7 @@ fun CommandScreen(onBack: () -> Unit) {
         }
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             pendingListen = true
+            pendingEngine = "vosk"
             requestPermission?.invoke(Manifest.permission.RECORD_AUDIO)
             status = "Allow microphone access to use offline voice commands."
             return
@@ -192,7 +268,7 @@ fun CommandScreen(onBack: () -> Unit) {
         } else if (command != null) {
             execute(command, closeOnSuccess)
         } else if (shouldListen) {
-            startVoice()
+            if (pendingEngine == "android") startAndroidVoice() else startVoice()
         }
     }
 
@@ -202,6 +278,8 @@ fun CommandScreen(onBack: () -> Unit) {
         onDispose {
             voskService?.stop()
             voskService?.shutdown()
+            androidRecognizer?.cancel()
+            androidRecognizer?.destroy()
             voskModel?.close()
         }
     }
@@ -213,20 +291,25 @@ fun CommandScreen(onBack: () -> Unit) {
         ) {
             OutlinedButton(onClick = { stopVoice(); onBack() }) { Text("Back") }
             Text("KOJO commands", style = MaterialTheme.typography.headlineMedium)
-            Text("Voice commands work offline after the Vosk model is installed; typed commands don't need it.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Use your phone's normal Android speech service, or install Vosk for offline voice commands. Typed commands work without either.", color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Voice command", style = MaterialTheme.typography.titleMedium)
+                    Text("Android microphone (normal)", style = MaterialTheme.typography.labelLarge)
+                    Button(onClick = { if (listening) stopVoice() else startAndroidVoice() }) {
+                        Text(if (listening) "Stop listening" else "Use Android mic")
+                    }
+                    Text("Vosk offline (optional)", style = MaterialTheme.typography.labelLarge)
                     Text(if (modelReady) "Offline model ready" else "Offline model not installed")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { if (listening) stopVoice() else startVoice() }) {
-                            Text(if (listening) "Stop listening" else "Listen")
+                            Text(if (listening) "Stop listening" else "Use Vosk offline")
                         }
                         if (!modelReady) {
                             OutlinedButton(onClick = {
                                 context.startActivity(Intent(context, SpeechEngineTestActivity::class.java))
-                            }) { Text("Set up voice") }
+                            }) { Text("Download Vosk") }
                         }
                     }
                     Text("Recognized speech", style = MaterialTheme.typography.labelLarge)
