@@ -202,7 +202,12 @@ fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
     }
 
     fun toggleVoice() {
-        if (listening) {
+        val sessionActive = listening ||
+            status.contains("starting", ignoreCase = true) ||
+            status.contains("processing", ignoreCase = true) ||
+            status.contains("loading", ignoreCase = true) ||
+            status.contains("follow-up", ignoreCase = true)
+        if (sessionActive) {
             followUpStop[0]?.let(handler::removeCallbacks)
             followUpStop[0] = null
             stopVoice()
