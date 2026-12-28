@@ -35,8 +35,18 @@ class KojoOverlayService : Service() {
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
-                Intent.ACTION_SCREEN_OFF -> { screenLocked = true; hideFloatingButton(); hideStatus() }
-                Intent.ACTION_USER_PRESENT -> { screenLocked = false; showFloatingButton() }
+                Intent.ACTION_SCREEN_OFF -> {
+                    screenLocked = true
+                    hideFloatingButton()
+                    hideStatus()
+                }
+                Intent.ACTION_USER_PRESENT, Intent.ACTION_SCREEN_ON -> {
+                    // Some Android skins deliver USER_PRESENT before KeyguardManager updates.
+                    statusHandler.postDelayed({
+                        screenLocked = (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
+                        if (!screenLocked) showFloatingButton()
+                    }, 500L)
+                }
             }
         }
     }
@@ -53,9 +63,10 @@ class KojoOverlayService : Service() {
             screenReceiver,
             IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_USER_PRESENT)
             },
-            ContextCompat.RECEIVER_NOT_EXPORTED,
+            ContextCompat.RECEIVER_EXPORTED,
         )
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, true).apply()
     }
@@ -103,6 +114,7 @@ class KojoOverlayService : Service() {
         var startX = 0
         var startY = 0
         var dragged = false
+        var downAt = 0L
         view.setOnTouchListener { v, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
@@ -110,6 +122,7 @@ class KojoOverlayService : Service() {
                     downY = event.rawY
                     startX = params.x
                     startY = params.y
+                    downAt = event.eventTime
                     dragged = false
                     true
                 }
@@ -117,20 +130,30 @@ class KojoOverlayService : Service() {
                     val dx = (event.rawX - downX).toInt()
                     val dy = (event.rawY - downY).toInt()
                     if (abs(dx) > dp(5) || abs(dy) > dp(5)) dragged = true
-                    params.x = (startX - dx).coerceAtLeast(0)
-                    params.y = (startY + dy).coerceAtLeast(0)
-                    runCatching { windowManager.updateViewLayout(v, params) }
+                    if (dragged) {
+                        params.x = (startX - dx).coerceAtLeast(0)
+                        params.y = (startY + dy).coerceAtLeast(0)
+                        runCatching { windowManager.updateViewLayout(v, params) }
+                    }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
                     if (!dragged) {
-                        val launch = Intent(this, CommandActivity::class.java)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                            .putExtra(CommandActivity.EXTRA_START_VOICE, true)
+                        val held = event.eventTime - downAt >= 550L
+                        val launch = if (held) {
+                            Intent(this, com.kojo.assistant.MainActivity::class.java)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                        } else {
+                            Intent(this, CommandActivity::class.java)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                                .putExtra(CommandActivity.EXTRA_START_VOICE, true)
+                                .putExtra(CommandActivity.EXTRA_TOGGLE_LISTENING, true)
+                        }
                         startActivity(launch)
                     }
                     true
                 }
+                MotionEvent.ACTION_CANCEL -> true
                 else -> true
             }
         }
