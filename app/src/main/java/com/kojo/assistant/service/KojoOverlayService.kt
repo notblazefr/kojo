@@ -130,7 +130,8 @@ class KojoOverlayService : Service() {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
                 y = dp(28)
             }
-            it.setOnClickListener { sendBroadcast(Intent(ACTION_END_TASK).setPackage(packageName)) }\n            runCatching { windowManager.addView(it, params); island = it }
+            it.setOnClickListener { sendBroadcast(Intent(ACTION_END_TASK).setPackage(packageName)) }
+            runCatching { windowManager.addView(it, params); island = it }
         }
         view.text = message
         hideStatusRunnable?.let(statusHandler::removeCallbacks)
@@ -188,7 +189,8 @@ class KojoOverlayService : Service() {
     companion object {
         const val ACTION_STATUS = "com.kojo.assistant.STATUS"
         const val ACTION_HIDE_STATUS = "com.kojo.assistant.HIDE_STATUS"
-        const val ACTION_STOP = "com.kojo.assistant.STOP_OVERLAY"\n        const val ACTION_END_TASK = "com.kojo.assistant.END_TASK"
+        const val ACTION_STOP = "com.kojo.assistant.STOP_OVERLAY"
+        const val ACTION_END_TASK = "com.kojo.assistant.END_TASK"
         const val EXTRA_STATUS = "status"
         const val PREFS = "kojo_runtime"
         const val KEY_ENABLED = "assistant_enabled"
