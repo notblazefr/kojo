@@ -54,4 +54,13 @@ class CommandParserTest {
         assertTrue(CommandParser.parse("set alarm for 15 pm") is CommandParseResult.Unclear)
         assertTrue(CommandParser.parse("set volume to 120") is CommandParseResult.Unclear)
     }
+
+    @Test fun everyPublishedOfflineCatalogueVariantParses() {
+        OfflineCommandCatalog.categories
+            .flatMap { it.commands }
+            .flatMap { it.variants }
+            .forEach { phrase ->
+                assertTrue("Catalogue phrase should parse: $phrase", CommandParser.parse(phrase) is CommandParseResult.Parsed)
+            }
+    }
 }
