@@ -95,4 +95,5 @@ private enum class AppScreen {
     HOME,
     PERMISSIONS,
     SETTINGS,
+    OFFLINE_COMMANDS,
 }
