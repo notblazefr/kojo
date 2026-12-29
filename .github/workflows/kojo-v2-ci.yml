@@ -2,7 +2,7 @@ name: KOJO V2 Android CI
 
 on:
   push:
-    branches: ["feat/kojo-v2-ui"]
+    branches: ["feat/kojo-v2-ui", "feat/kojo-electric-border"]
   workflow_dispatch:
 
 concurrency:
