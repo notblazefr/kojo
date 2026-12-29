@@ -1,5 +1,4 @@
 package com.kojo.assistant.service
-import com.kojo.assistant.service.kojoOrbDrawable
 
 import android.app.Notification
 import android.app.NotificationChannel
