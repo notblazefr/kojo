@@ -22,6 +22,7 @@ class MainActivity : ComponentActivity() {
     private var currentScreen by mutableStateOf(AppScreen.HOME)
     private var kojoEnabled by mutableStateOf(false)
     private var showSplash by mutableStateOf(false)
+    private var historyRefreshToken by mutableStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,6 +44,7 @@ class MainActivity : ComponentActivity() {
                         onOpenCommands = { startActivity(Intent(this, CommandActivity::class.java)) },
                         kojoEnabled = kojoEnabled,
                         onToggleKojo = ::handleKojoToggle,
+                        historyRefreshToken = historyRefreshToken,
                     )
                     AppScreen.PERMISSIONS -> PermissionsScreen(
                         overlayPermissionGranted = overlayPermissionGranted,
@@ -64,6 +66,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         refreshOverlayPermission()
         refreshActivationState()
+        historyRefreshToken++
     }
 
     private fun refreshActivationState() {
