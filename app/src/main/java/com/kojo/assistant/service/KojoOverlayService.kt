@@ -333,17 +333,36 @@ class KojoOverlayService : Service() {
         }
         panel.addView(heading)
         panel.addView(brief)
-        panel.addView(actionButton("Open KOJO") {
+        val actionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val openButton = actionButton("Open KOJO") {
             startActivity(Intent(this, com.kojo.assistant.MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
-        })
-        panel.addView(actionButton("Cancel task") {
+        }.apply {
+            textSize = 12f
+            minWidth = 0
+            setPadding(dp(6), 0, dp(6), 0)
+        }
+        val cancelButton = actionButton("Cancel task") {
             sendBroadcast(Intent(ACTION_END_TASK).setPackage(packageName))
             showStatus("Task cancelled.")
             hideStatusRunnable?.let(statusHandler::removeCallbacks)
             hideStatusRunnable = Runnable { hideStatus() }
             statusHandler.postDelayed(hideStatusRunnable!!, 2500L)
+        }.apply {
+            textSize = 12f
+            minWidth = 0
+            setPadding(dp(6), 0, dp(6), 0)
+        }
+        actionRow.addView(openButton, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+            marginEnd = dp(5)
         })
+        actionRow.addView(cancelButton, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+            marginStart = dp(5)
+        })
+        panel.addView(actionRow)
         val params = WindowManager.LayoutParams(
             dp(260), WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
