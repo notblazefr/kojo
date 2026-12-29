@@ -223,22 +223,20 @@ class KojoOverlayService : Service() {
         var view = island
         if (view == null) {
             view = TextView(this).apply {
-                textSize = 14f
+                textSize = 13f
                 setTextColor(Color.WHITE)
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-                letterSpacing = 0.015f
+                letterSpacing = 0.005f
                 gravity = Gravity.CENTER
-                maxWidth = dp(330)
-                minWidth = dp(250)
-                setPadding(dp(24), dp(16), dp(24), dp(16))
-                background = GradientDrawable(
-                    GradientDrawable.Orientation.LEFT_RIGHT,
-                    intArrayOf(0xFF170D2C.toInt(), 0xFF25134A.toInt(), 0xFF100D20.toInt()),
-                ).apply {
-                    cornerRadius = dp(34).toFloat()
-                    setStroke(dp(1), 0xFF9B6BFF.toInt())
+                maxWidth = dp(240)
+                minWidth = dp(168)
+                setPadding(dp(17), dp(9), dp(17), dp(9))
+                background = GradientDrawable().apply {
+                    setColor(Color.BLACK)
+                    cornerRadius = dp(28).toFloat()
+                    setStroke(dp(1), 0xFF34343A.toInt())
                 }
-                elevation = dp(18).toFloat()
+                elevation = dp(10).toFloat()
                 isClickable = true
                 isFocusable = true
                 contentDescription = "KOJO command status. Tap to cancel the current task."
@@ -266,21 +264,18 @@ class KojoOverlayService : Service() {
         val activeState = listOf("listening", "processing", "starting", "loading").any {
             message.contains(it, ignoreCase = true)
         }
-        view.text = when {
-            message.contains("processing", ignoreCase = true) -> "✦   KOJO  ·  PROCESSING\n$message"
-            message.contains("listening", ignoreCase = true) -> "◉   KOJO  ·  LISTENING\n$message"
-            message.startsWith("Command completed", ignoreCase = true) -> "✧   KOJO  ·  COMPLETE\n$message"
-            else -> "✦   KOJO\n$message"
+        val label = when {
+            message.contains("listening", ignoreCase = true) -> "Listening…"
+            message.contains("processing", ignoreCase = true) ||
+                message.contains("starting", ignoreCase = true) ||
+                message.contains("loading", ignoreCase = true) -> "Processing…"
+            message.contains("speaking", ignoreCase = true) -> "Speaking…"
+            message.startsWith("Command completed", ignoreCase = true) -> "Done"
+            else -> message.lineSequence().first().take(28)
         }
-        view.animate().cancel()
-        view.scaleX = 1f
-        view.scaleY = 1f
-        if (activeState) {
-            view.animate().scaleX(1.025f).scaleY(1.025f).setDuration(650L)
-                .withEndAction {
-                    view.animate().scaleX(1f).scaleY(1f).setDuration(650L).start()
-                }.start()
-        }
+        val indicator = if (activeState) "  ▂▅▃▇" else "  •"
+        view.text = "●  $label$indicator"
+        view.contentDescription = "KOJO $label. Tap to cancel the current task."
         hideStatusRunnable?.let(statusHandler::removeCallbacks)
         val remainsActive = listOf("listening", "processing", "starting", "loading").any {
             message.contains(it, ignoreCase = true)
