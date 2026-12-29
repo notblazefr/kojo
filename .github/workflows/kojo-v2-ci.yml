@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: kojo-v2-\${{ github.ref }}
+  group: kojo-v2-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
