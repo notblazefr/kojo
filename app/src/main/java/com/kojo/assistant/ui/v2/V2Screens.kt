@@ -18,6 +18,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.kojo.assistant.ui.activity.CommandHistory
+import java.text.DateFormat
+import java.util.Date
 import java.util.Calendar
 
 @Composable
@@ -33,6 +39,15 @@ fun V2Home(
     var activity by rememberSaveable { mutableStateOf(false) }
     BackHandler(activity) { activity = false }
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var history by remember { mutableStateOf(CommandHistory.read(context)) }
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) history = CommandHistory.read(context)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val mic = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     Page(bottom = {
@@ -44,9 +59,19 @@ fun V2Home(
     }) {
         if (activity) {
             Label("Activity", 30, androidx.compose.ui.graphics.Color.White, true)
-            Label("Your recent interactions.")
-            Orb(160.dp)
-            Label("No activity to show. History isn't available yet.")
+            Label("Your recent commands, saved on this device.")
+            if (history.isEmpty()) {
+                Orb(160.dp)
+                Label("No commands yet.")
+                Label("Commands you run with KOJO will appear here.")
+            } else {
+                history.forEach { entry ->
+                    RowCard(
+                        entry.command,
+                        "${entry.outcome} • ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(entry.timestamp))}",
+                    )
+                }
+            }
         } else {
             val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
             Label(when { hour < 12 -> "Good morning."; hour < 17 -> "Good afternoon."; else -> "Good evening." })
