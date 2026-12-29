@@ -58,7 +58,6 @@ class KojoOverlayService : Service() {
         screenLocked = (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification())
-        showFloatingButton()
         ContextCompat.registerReceiver(
             this,
             screenReceiver,
@@ -69,7 +68,8 @@ class KojoOverlayService : Service() {
             },
             ContextCompat.RECEIVER_EXPORTED,
         )
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, true).apply()
+        showFloatingButton()
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, button != null).apply()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -90,7 +90,11 @@ class KojoOverlayService : Service() {
     }
 
     private fun showFloatingButton() {
-        if (screenLocked || button != null || !android.provider.Settings.canDrawOverlays(this)) return
+        if (screenLocked || button != null) return
+        if (!android.provider.Settings.canDrawOverlays(this)) {
+            android.util.Log.w("KojoOverlayService", "Overlay permission is not granted; floating button not attached.")
+            return
+        }
         val view = TextView(this).apply {
             text = "K"
             textSize = 22f
@@ -171,10 +175,20 @@ class KojoOverlayService : Service() {
                 else -> true
             }
         }
-        runCatching {
+        try {
             windowManager.addView(view, params)
             button = view
-
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, true).apply()
+            android.util.Log.i("KojoOverlayService", "Floating KOJO button attached.")
+        } catch (error: Exception) {
+            button = null
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, false).apply()
+            android.util.Log.e("KojoOverlayService", "Unable to attach floating KOJO button.", error)
+            android.widget.Toast.makeText(
+                this,
+                "KOJO floating button couldn't appear: ${error.message ?: "overlay error"}",
+                android.widget.Toast.LENGTH_LONG,
+            ).show()
         }
     }
 
@@ -211,13 +225,23 @@ class KojoOverlayService : Service() {
             view = TextView(this).apply {
                 textSize = 14f
                 setTextColor(Color.WHITE)
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                letterSpacing = 0.015f
                 gravity = Gravity.CENTER
-                setPadding(dp(20), dp(12), dp(20), dp(12))
-                background = rounded(Color.rgb(30, 32, 42), 40f)
-                elevation = 16f
+                maxWidth = dp(330)
+                minWidth = dp(250)
+                setPadding(dp(24), dp(16), dp(24), dp(16))
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(0xFF170D2C.toInt(), 0xFF25134A.toInt(), 0xFF100D20.toInt()),
+                ).apply {
+                    cornerRadius = dp(34).toFloat()
+                    setStroke(dp(1), 0xFF9B6BFF.toInt())
+                }
+                elevation = dp(18).toFloat()
                 isClickable = true
                 isFocusable = true
-                contentDescription = "KOJO status. Tap to end the current task."
+                contentDescription = "KOJO command status. Tap to cancel the current task."
                 setOnClickListener { sendBroadcast(Intent(ACTION_END_TASK).setPackage(packageName)) }
             }
             val params = WindowManager.LayoutParams(
@@ -239,7 +263,24 @@ class KojoOverlayService : Service() {
             view.text = message
             runCatching { windowManager.updateViewLayout(view, islandParams) }
         }
-        view.text = message
+        val activeState = listOf("listening", "processing", "starting", "loading").any {
+            message.contains(it, ignoreCase = true)
+        }
+        view.text = when {
+            message.contains("processing", ignoreCase = true) -> "✦   KOJO  ·  PROCESSING\n$message"
+            message.contains("listening", ignoreCase = true) -> "◉   KOJO  ·  LISTENING\n$message"
+            message.startsWith("Command completed", ignoreCase = true) -> "✧   KOJO  ·  COMPLETE\n$message"
+            else -> "✦   KOJO\n$message"
+        }
+        view.animate().cancel()
+        view.scaleX = 1f
+        view.scaleY = 1f
+        if (activeState) {
+            view.animate().scaleX(1.025f).scaleY(1.025f).setDuration(650L)
+                .withEndAction {
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(650L).start()
+                }.start()
+        }
         hideStatusRunnable?.let(statusHandler::removeCallbacks)
         val remainsActive = listOf("listening", "processing", "starting", "loading").any {
             message.contains(it, ignoreCase = true)
