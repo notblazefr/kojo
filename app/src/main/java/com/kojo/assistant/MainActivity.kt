@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.kojo.assistant.service.KojoOverlayService
+import com.kojo.assistant.ui.commands.OfflineCommandsScreen
 import com.kojo.assistant.ui.home.HomeScreen
 import com.kojo.assistant.ui.permissions.PermissionsScreen
 import com.kojo.assistant.ui.settings.SettingsScreen
@@ -34,8 +35,12 @@ class MainActivity : ComponentActivity() {
                         onOpenSettings = { currentScreen = AppScreen.SETTINGS },
                         onOpenSpeechTest = { startActivity(Intent(this, SpeechEngineTestActivity::class.java)) },
                         onOpenCommands = { startActivity(Intent(this, CommandActivity::class.java)) },
+                        onOpenOfflineCommands = { currentScreen = AppScreen.OFFLINE_COMMANDS },
                         kojoEnabled = kojoEnabled,
                         onToggleKojo = ::handleKojoToggle,
+                    )
+                    AppScreen.OFFLINE_COMMANDS -> OfflineCommandsScreen(
+                        onBack = { currentScreen = AppScreen.HOME },
                     )
                     AppScreen.PERMISSIONS -> PermissionsScreen(
                         overlayPermissionGranted = overlayPermissionGranted,
