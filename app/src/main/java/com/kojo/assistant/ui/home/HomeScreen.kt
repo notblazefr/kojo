@@ -1,4 +1,6 @@
 package com.kojo.assistant.ui.home
+import com.kojo.assistant.ui.v2.KOJO_V2
+import com.kojo.assistant.ui.v2.V2Home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,6 +35,12 @@ fun HomeScreen(
     kojoEnabled: Boolean,
     onToggleKojo: (Boolean) -> Unit,
 ) {
+    if (KOJO_V2) {
+        V2Home(overlayPermissionGranted, onOpenPermissions, onOpenSettings,
+            onOpenSpeechTest, onOpenCommands, kojoEnabled, onToggleKojo)
+        return
+    }
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
