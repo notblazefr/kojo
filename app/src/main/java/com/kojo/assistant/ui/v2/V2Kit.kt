@@ -38,6 +38,12 @@ enum class OrbState { IDLE, LISTENING, PROCESSING, RESPONDING }
 
 @Composable
 fun Orb(size: Dp, state: OrbState = OrbState.IDLE, modifier: Modifier = Modifier) {
+    PlasmaCoreOrb(
+        size = size,
+        modifier = modifier,
+        mode = if (state == OrbState.LISTENING) OrbMode.LISTENING else OrbMode.IDLE,
+    )
+    return
     val loop = rememberInfiniteTransition(label = "orb")
     val breathe by loop.animateFloat(
         0.97f, 1.035f,
