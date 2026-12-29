@@ -333,6 +333,7 @@ fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
         val closeOnSuccess = pendingCloseAfterPermission
         pendingCloseAfterPermission = false
         if (!granted) {
+            command?.let { CommandHistory.record(context, transcript.ifBlank { it.toString() }, "Permission denied") }
             status = "Permission denied. That feature can't run without it."
         } else if (command != null) {
             execute(command, closeOnSuccess)
