@@ -28,7 +28,7 @@ import kotlin.math.abs
 class KojoOverlayService : Service() {
     private lateinit var windowManager: WindowManager
     private var button: TextView? = null
-    private var island: TextView? = null
+    private var island: KojoIslandView? = null
     private var islandParams: WindowManager.LayoutParams? = null
     private var screenLocked = false
     private val statusHandler = Handler(Looper.getMainLooper())
@@ -222,28 +222,13 @@ class KojoOverlayService : Service() {
         if (screenLocked || message.isBlank() || !android.provider.Settings.canDrawOverlays(this)) return
         var view = island
         if (view == null) {
-            view = TextView(this).apply {
-                textSize = 13f
-                setTextColor(Color.WHITE)
-                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-                letterSpacing = 0.005f
-                gravity = Gravity.CENTER
-                maxWidth = dp(240)
-                minWidth = dp(168)
-                setPadding(dp(17), dp(9), dp(17), dp(9))
-                background = GradientDrawable().apply {
-                    setColor(Color.BLACK)
-                    cornerRadius = dp(28).toFloat()
-                    setStroke(dp(1), 0xFF34343A.toInt())
-                }
-                elevation = dp(10).toFloat()
-                isClickable = true
-                isFocusable = true
-                contentDescription = "KOJO command status. Tap to cancel the current task."
-                setOnClickListener { sendBroadcast(Intent(ACTION_END_TASK).setPackage(packageName)) }
-            }
+            view = KojoIslandView(this)
+            view.isClickable = true
+            view.isFocusable = true
+            view.contentDescription = "KOJO command status. Tap to cancel the current task."
+            view.setOnClickListener { sendBroadcast(Intent(ACTION_END_TASK).setPackage(packageName)) }
             val params = WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                dp(250), dp(48),
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT
@@ -252,16 +237,19 @@ class KojoOverlayService : Service() {
                 windowManager.addView(view, params)
                 island = view
                 islandParams = params
+                view.alpha = 0f
+                view.translationY = -dp(8).toFloat()
+                view.scaleX = 0.94f
+                view.scaleY = 0.94f
+                view.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
+                    .setDuration(260L).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
             } catch (_: RuntimeException) {
                 island = null
                 islandParams = null
                 return
             }
-        } else {
-            view.text = message
-            runCatching { windowManager.updateViewLayout(view, islandParams) }
         }
-        val activeState = listOf("listening", "processing", "starting", "loading").any {
+        val activeState = listOf("listening", "processing", "starting", "loading", "speaking").any {
             message.contains(it, ignoreCase = true)
         }
         val label = when {
@@ -271,11 +259,15 @@ class KojoOverlayService : Service() {
                 message.contains("loading", ignoreCase = true) -> "Processing…"
             message.contains("speaking", ignoreCase = true) -> "Speaking…"
             message.startsWith("Command completed", ignoreCase = true) -> "Done"
-            else -> message.lineSequence().first().take(28)
+            else -> message.lineSequence().first().take(22)
         }
-        val indicator = if (activeState) "  ▂▅▃▇" else "  •"
-        view.text = "●  $label$indicator"
-        view.contentDescription = "KOJO $label. Tap to cancel the current task."
+        val state = when {
+            label.startsWith("Listening") -> "listening"
+            label.startsWith("Processing") -> "processing"
+            label.startsWith("Speaking") -> "speaking"
+            else -> "idle"
+        }
+        view.setStatus(label, activeState, state)
         hideStatusRunnable?.let(statusHandler::removeCallbacks)
         val remainsActive = listOf("listening", "processing", "starting", "loading").any {
             message.contains(it, ignoreCase = true)
@@ -289,7 +281,12 @@ class KojoOverlayService : Service() {
         kojoButtonState("")
         hideStatusRunnable?.let(statusHandler::removeCallbacks)
         hideStatusRunnable = null
-        island?.let { runCatching { windowManager.removeView(it) } }
+        island?.let { view ->
+            view.animate().alpha(0f).translationY(-dp(6).toFloat()).scaleX(0.96f).scaleY(0.96f)
+                .setDuration(180L)
+                .withEndAction { runCatching { windowManager.removeView(view) } }
+                .start()
+        }
         island = null
         islandParams = null
     }
