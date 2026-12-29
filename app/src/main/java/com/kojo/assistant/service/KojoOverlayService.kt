@@ -312,8 +312,9 @@ class KojoOverlayService : Service() {
         }
         val heading = TextView(this).apply {
             text = "KOJO • TASK CONTROL"
-            setTextColor(Color.rgb(205, 170, 255))
-            textSize = 11f
+            setTextColor(Color.rgb(224, 190, 255))
+            textSize = 12f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
             setPadding(0, 0, 0, dp(8))
         }
         val brief = TextView(this).apply {
