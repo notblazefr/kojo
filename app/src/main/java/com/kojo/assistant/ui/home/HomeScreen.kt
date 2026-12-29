@@ -29,7 +29,8 @@ fun HomeScreen(
     onOpenPermissions: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSpeechTest: () -> Unit,
-    onOpenCommands: () -> Unit,\n    onOpenOfflineCommands: () -> Unit,
+    onOpenCommands: () -> Unit,
+    onOpenOfflineCommands: () -> Unit,
     kojoEnabled: Boolean,
     onToggleKojo: (Boolean) -> Unit,
 ) {
