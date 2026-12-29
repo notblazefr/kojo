@@ -1,4 +1,6 @@
 package com.kojo.assistant.ui.commands
+import com.kojo.assistant.ui.v2.KOJO_V2
+import com.kojo.assistant.ui.v2.V2Command
 
 import android.Manifest
 import android.content.Intent
@@ -371,6 +373,19 @@ fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
             androidRecognizer?.destroy()
             voskModel?.close()
         }
+    }
+
+    if (KOJO_V2) {
+        V2Command(
+            listening, transcript, status, typedCommand, modelReady,
+            onTyped = { typedCommand = it },
+            onRun = { handleText(typedCommand.trim(), closeOnSuccess = true) },
+            onAndroidMic = { startAndroidVoice() },
+            onOfflineMic = { startVoice() },
+            onStop = { stopVoice() },
+            onBack = { stopVoice(); onBack() },
+        )
+        return
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
