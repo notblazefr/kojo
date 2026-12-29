@@ -122,7 +122,8 @@ fun HomeScreen(
             }
             OutlinedButton(onClick = onOpenOfflineCommands, modifier = Modifier.fillMaxWidth()) {
                 Text("Offline command guide")
-            }\n            OutlinedButton(onClick = onOpenSpeechTest, modifier = Modifier.fillMaxWidth()) {
+            }
+            OutlinedButton(onClick = onOpenSpeechTest, modifier = Modifier.fillMaxWidth()) {
                 Text("Speech engine test")
             }
             Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
