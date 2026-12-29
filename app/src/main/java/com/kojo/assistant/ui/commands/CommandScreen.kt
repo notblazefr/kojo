@@ -398,7 +398,14 @@ fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
         V2Command(
             listening, transcript, status, typedCommand, modelReady,
             onTyped = { typedCommand = it },
-            onRun = { handleText(typedCommand.trim(), closeOnSuccess = true) },
+            onRun = {
+                val command = typedCommand.trim()
+                if (command.isNotEmpty()) {
+                    transcript = command
+                    status = "Processing command…"
+                    handler.postDelayed({ handleText(command, closeOnSuccess = false) }, 220L)
+                }
+            },
             onAndroidMic = { startAndroidVoice() },
             onOfflineMic = { startVoice() },
             onStop = { stopVoice() },
