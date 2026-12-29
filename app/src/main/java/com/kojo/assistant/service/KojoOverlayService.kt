@@ -241,9 +241,9 @@ class KojoOverlayService : Service() {
     private fun kojoRender(view: TextView) {
         val state = kojoCore.state
         view.text = when {
-            kojoExpanded -> "KOJO\\n${state.label}\\n$kojoMessage".replace("\\n\\n", "\\n")
+            kojoExpanded -> "KOJO\n${state.label}\n$kojoMessage".replace("\n\n", "\n")
             state == NeuralCoreState.IDLE -> kojoMessage
-            state == NeuralCoreState.ERROR -> "${state.label}\\n$kojoMessage"
+            state == NeuralCoreState.ERROR -> "${state.label}\n$kojoMessage"
             else -> state.label
         }
         kojoPlaceCore(view)
