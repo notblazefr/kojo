@@ -120,7 +120,9 @@ fun HomeScreen(
             Button(onClick = onOpenCommands, modifier = Modifier.fillMaxWidth()) {
                 Text("Try KOJO commands")
             }
-            OutlinedButton(onClick = onOpenOfflineCommands, modifier = Modifier.fillMaxWidth()) {\n                Text("Offline command guide")\n            }\n            OutlinedButton(onClick = onOpenSpeechTest, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = onOpenOfflineCommands, modifier = Modifier.fillMaxWidth()) {
+                Text("Offline command guide")
+            }\n            OutlinedButton(onClick = onOpenSpeechTest, modifier = Modifier.fillMaxWidth()) {
                 Text("Speech engine test")
             }
             Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
