@@ -1,4 +1,5 @@
 package com.kojo.assistant.service
+import com.kojo.assistant.service.kojoOrbDrawable
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -100,6 +101,8 @@ class KojoOverlayService : Service() {
             elevation = 12f
             contentDescription = "Activate KOJO voice assistant"
         }
+        view.text = ""
+        view.background = kojoOrbDrawable(0xFF2E2350.toInt())
         val params = WindowManager.LayoutParams(
             dp(58), dp(58),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -176,7 +179,33 @@ class KojoOverlayService : Service() {
         }
     }
 
+    private var kojoPulse: android.animation.ObjectAnimator? = null
+
+    private fun kojoButtonState(message: String) {
+        val view = button ?: return
+        val listening = message.contains("listening", ignoreCase = true)
+        val processing = listOf("processing", "loading", "starting").any { message.contains(it, ignoreCase = true) }
+        val ring = when {
+            listening -> 0xFFA855F7
+            processing -> 0xFF6366F1
+            else -> 0xFF2E2350
+        }.toInt()
+        kojoPulse?.cancel()
+        kojoPulse = null
+        view.alpha = 1f
+        view.background = kojoOrbDrawable(ring)
+        if (listening || processing) {
+            kojoPulse = android.animation.ObjectAnimator.ofFloat(view, android.view.View.ALPHA, 1f, 0.65f).apply {
+                duration = 800
+                repeatCount = android.animation.ValueAnimator.INFINITE
+                repeatMode = android.animation.ValueAnimator.REVERSE
+                start()
+            }
+        }
+    }
+
     private fun showStatus(message: String) {
+        kojoButtonState(message)
         if (screenLocked || message.isBlank() || !android.provider.Settings.canDrawOverlays(this)) return
         var view = island
         if (view == null) {
@@ -222,6 +251,7 @@ class KojoOverlayService : Service() {
         }
     }
     private fun hideStatus() {
+        kojoButtonState("")
         hideStatusRunnable?.let(statusHandler::removeCallbacks)
         hideStatusRunnable = null
         island?.let { runCatching { windowManager.removeView(it) } }
