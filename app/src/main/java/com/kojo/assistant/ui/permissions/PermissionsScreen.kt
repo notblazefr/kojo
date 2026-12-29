@@ -1,4 +1,6 @@
 package com.kojo.assistant.ui.permissions
+import com.kojo.assistant.ui.v2.KOJO_V2
+import com.kojo.assistant.ui.v2.V2Permissions
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -34,6 +36,7 @@ fun PermissionsScreen(
     onBack: () -> Unit,
     onRequestOverlayPermission: () -> Unit,
 ) {
+    if (KOJO_V2) { V2Permissions(overlayPermissionGranted, onBack, onRequestOverlayPermission); return }
     val context = LocalContext.current
     var microphoneGranted by remember {
         mutableStateOf(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
