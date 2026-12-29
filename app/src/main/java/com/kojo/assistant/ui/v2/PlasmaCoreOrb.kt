@@ -96,7 +96,13 @@ fun PlasmaCoreOrb(
                 0f to Light, 0.35f to Plasma, 0.75f to Deep, 1f to Color(0xFF1E0A47),
                 center = center - Offset(base * 0.18f, base * 0.22f), radius = base * 1.25f,
             )
-            val heart = Brush.radialGradient(listOf(White, Light.copy(alpha = 0.7f), Color.Transparent), center, base * 0.5f)
+            val heart = Brush.radialGradient(
+                0f to Light.copy(alpha = 0.82f),
+                0.22f to Plasma.copy(alpha = 0.48f),
+                0.72f to Color.Transparent,
+                center = center - Offset(base * 0.12f, base * 0.14f),
+                radius = base * 0.48f,
+            )
             val path = Path()
             val dot = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                 strokeCap = android.graphics.Paint.Cap.ROUND
@@ -110,9 +116,9 @@ fun PlasmaCoreOrb(
                 drawCircle(halo, half, center)
                 scale(breathe + 0.22f * motion.loud, pivot = center) {
                     fun edge(a: Float, layer: Int): Float = base * (1f +
-                        0.045f * sin(3 * a + flow * 1.1f + layer * 2f) +
-                        0.03f * sin(5 * a - flow * 1.7f + layer) +
-                        (0.008f + 0.025f * pitch) * sin(11 * a + flow * 3.5f))
+                        0.018f * sin(3 * a + flow * 0.55f + layer * 2f) +
+                        0.012f * sin(5 * a - flow * 0.8f + layer) +
+                        (0.003f + 0.008f * pitch) * sin(9 * a + flow * 1.8f))
 
                     fun blob(layer: Int, grow: Float) {
                         path.reset()
@@ -129,8 +135,10 @@ fun PlasmaCoreOrb(
                     blob(1, 1.04f); drawPath(path, Deep, alpha = 0.45f)
                     blob(0, 0.98f); drawPath(path, body)
                     wisps(center, base, flow, pitch, path)
-                    val beat = 1f + 0.06f * sin(t * 2.3f)
-                    scale(beat, pivot = center) { drawCircle(heart, base * 0.5f, center, blendMode = BlendMode.Plus) }
+                    val beat = 1f + 0.025f * sin(t * 1.7f)
+                    scale(beat, pivot = center) {
+                        drawCircle(heart, base * 0.43f, center, alpha = 0.72f)
+                    }
 
                     if (motion.listen > 0.01f) {
                         repeat(4) { w ->
@@ -162,21 +170,33 @@ fun PlasmaCoreOrb(
 }
 
 private fun DrawScope.wisps(center: Offset, base: Float, flow: Float, pitch: Float, path: Path) {
-    repeat(12) { i ->
-        val start = i * 2.4f + flow * (if (i % 2 == 0) 0.55f else -0.4f)
+    // Three deliberate, smooth energy ribbons. Keep the core readable; avoid tangled scribbles.
+    repeat(3) { i ->
+        val phase = flow * (0.22f + i * 0.035f) + i * 2.1f
         path.reset()
-        for (s in 0..16) {
-            val f = s / 16f
-            val a = start + f * 2.6f
-            val wobble = 0.11f * sin(f * 9f + flow * 2f + i) + 0.05f * pitch * sin(f * 27f - flow * 5f)
-            val r = base * (0.18f + (i % 5) * 0.13f + 0.2f * sin(f * 3.14f) + wobble)
-            val x = center.x + cos(a) * r
-            val y = center.y + sin(a) * r * (0.72f + 0.2f * sin(i + flow * 0.3f))
+        for (s in 0..72) {
+            val f = s / 72f
+            val a = f * TAU + phase
+            val radius = base * (0.24f + i * 0.105f + 0.045f * sin(f * TAU + phase * 0.7f))
+            val x = center.x + cos(a) * radius * (1.0f + i * 0.08f)
+            val y = center.y + sin(a) * radius * (0.78f + 0.06f * i)
             if (s == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
-        val color = if (i % 3 == 0) White else Light
-        drawPath(path, Plasma, alpha = 0.2f, style = Stroke(base * 0.08f, cap = StrokeCap.Round), blendMode = BlendMode.Plus)
-        drawPath(path, color, alpha = 0.35f, style = Stroke(base * 0.012f, cap = StrokeCap.Round), blendMode = BlendMode.Plus)
+        val alpha = 0.22f + i * 0.045f
+        drawPath(
+            path,
+            Plasma,
+            alpha = alpha,
+            style = Stroke(width = base * 0.045f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+            blendMode = BlendMode.Plus,
+        )
+        drawPath(
+            path,
+            if (i == 1) Light else Plasma.copy(alpha = 0.8f),
+            alpha = 0.58f - i * 0.08f,
+            style = Stroke(width = base * 0.009f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+            blendMode = BlendMode.Plus,
+        )
     }
 }
 
