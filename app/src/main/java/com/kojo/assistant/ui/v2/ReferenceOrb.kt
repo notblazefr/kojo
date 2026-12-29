@@ -68,9 +68,18 @@ fun ReferenceOrb(
                 val processing = currentState == OrbState.PROCESSING
                 val ease = 1f - exp(-dt * 5f)
                 motion.wave += ((if (listening || processing) 1f else 0f) - motion.wave) * ease
-                motion.waveSpeed += ((if (processing) 2f else 1f) - motion.waveSpeed) * ease
+                motion.waveSpeed += ((when {
+                    processing -> 2.2f
+                    listening -> 1.6f
+                    else -> 1f
+                }) - motion.waveSpeed) * ease
                 motion.time += dt
-                motion.flow += dt * (0.8f + motion.pitch * 2.5f)
+                val flowSpeed = when {
+                    processing -> 2.4f
+                    listening -> 2f
+                    else -> 1.6f
+                }
+                motion.flow += dt * (flowSpeed + motion.pitch * 2.5f)
                 motion.phase += dt * motion.waveSpeed
                 frame = now
             }
