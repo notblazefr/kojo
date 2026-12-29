@@ -168,8 +168,20 @@ class KojoOverlayService : Service() {
                 MotionEvent.ACTION_UP -> {
                     statusHandler.removeCallbacks(longPress)
                     if (!dragged && !longPressed) {
-                        sendBroadcast(Intent(ACTION_END_TASK).setPackage(packageName))
-                        showStatus("Task cancelled.")
+                        if (island == null) {
+                            showStatus("Listening…")
+                            startActivity(
+                                Intent(this, CommandActivity::class.java)
+                                    .putExtra(CommandActivity.EXTRA_START_VOICE, true)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                            )
+                        } else {
+                            sendBroadcast(Intent(ACTION_END_TASK).setPackage(packageName))
+                            showStatus("Task cancelled.")
+                            hideStatusRunnable?.let(statusHandler::removeCallbacks)
+                            hideStatusRunnable = Runnable { hideStatus() }
+                            statusHandler.postDelayed(hideStatusRunnable!!, 2500L)
+                        }
                     }
                     true
                 }
@@ -308,8 +320,10 @@ class KojoOverlayService : Service() {
             setTextColor(Color.WHITE)
             textSize = 13f
             maxLines = 2
-            visibility = View.GONE
-            setPadding(0, 0, 0, dp(10))
+            visibility = View.VISIBLE
+            setPadding(0, 0, 0, dp(12))
+            background = rounded(Color.rgb(34, 23, 48), dp(10).toFloat())
+            setPadding(dp(10), dp(9), dp(10), dp(9))
         }
         fun actionButton(title: String, action: () -> Unit) = Button(this).apply {
             text = title
@@ -318,17 +332,16 @@ class KojoOverlayService : Service() {
         }
         panel.addView(heading)
         panel.addView(brief)
-        panel.addView(actionButton("Cancel task") {
-            sendBroadcast(Intent(ACTION_END_TASK).setPackage(packageName))
-            showStatus("Task cancelled.")
-        })
-        panel.addView(actionButton("Open KOJO app") {
+        panel.addView(actionButton("Open KOJO") {
             startActivity(Intent(this, com.kojo.assistant.MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
         })
-        panel.addView(actionButton("Brief") {
-            brief.text = currentTaskBrief
-            brief.visibility = if (brief.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        panel.addView(actionButton("Cancel task") {
+            sendBroadcast(Intent(ACTION_END_TASK).setPackage(packageName))
+            showStatus("Task cancelled.")
+            hideStatusRunnable?.let(statusHandler::removeCallbacks)
+            hideStatusRunnable = Runnable { hideStatus() }
+            statusHandler.postDelayed(hideStatusRunnable!!, 2500L)
         })
         val params = WindowManager.LayoutParams(
             dp(260), WindowManager.LayoutParams.WRAP_CONTENT,
