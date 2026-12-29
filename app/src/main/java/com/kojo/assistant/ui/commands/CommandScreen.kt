@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.kojo.assistant.SpeechEngineTestActivity
+import com.kojo.assistant.ui.activity.CommandHistory
 import com.kojo.assistant.service.KojoOverlayService
 import com.kojo.core.command.CommandParseResult
 import com.kojo.core.command.CommandParser
@@ -87,12 +88,22 @@ fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
     fun execute(command: KojoCommand, closeOnSuccess: Boolean = false) {
         when (val result = executor.execute(command)) {
             CommandResult.Success -> {
+                CommandHistory.record(context, transcript.ifBlank { command.toString() }, "Completed")
                 status = "Command completed."
                 if (closeOnSuccess) onBack()
             }
-            is CommandResult.NeedsClarification -> status = result.prompt
-            is CommandResult.Unsupported -> status = result.reason
-            is CommandResult.Failure -> status = result.message
+            is CommandResult.NeedsClarification -> {
+                CommandHistory.record(context, transcript.ifBlank { command.toString() }, "Needs clarification")
+                status = result.prompt
+            }
+            is CommandResult.Unsupported -> {
+                CommandHistory.record(context, transcript.ifBlank { command.toString() }, "Unsupported")
+                status = result.reason
+            }
+            is CommandResult.Failure -> {
+                CommandHistory.record(context, transcript.ifBlank { command.toString() }, "Failed: ${result.message}")
+                status = result.message
+            }
             is CommandResult.PermissionRequired -> {
                 pendingCommand = command
                 pendingCloseAfterPermission = closeOnSuccess
@@ -106,8 +117,14 @@ fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
         transcript = text
         when (val parsed = CommandParser.parse(text)) {
             is CommandParseResult.Parsed -> execute(parsed.command, closeOnSuccess)
-            is CommandParseResult.Unclear -> status = parsed.message
-            CommandParseResult.Unsupported -> status = "I don't recognize that command yet."
+            is CommandParseResult.Unclear -> {
+                CommandHistory.record(context, text, "Not understood")
+                status = parsed.message
+            }
+            CommandParseResult.Unsupported -> {
+                CommandHistory.record(context, text, "Unsupported")
+                status = "I don't recognize that command yet."
+            }
         }
     }
 
