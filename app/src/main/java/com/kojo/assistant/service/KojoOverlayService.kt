@@ -315,10 +315,8 @@ class KojoOverlayService : Service() {
         }
     }
     private fun toggleIslandMenu() {
-        islandMenu?.let {
-            runCatching { windowManager.removeView(it) }
-            islandMenu = null
-            restoreIslandHeight()
+        if (islandMenu != null) {
+            closeIslandMenu()
             return
         }
         if (!android.provider.Settings.canDrawOverlays(this) || screenLocked) return
@@ -329,47 +327,69 @@ class KojoOverlayService : Service() {
                 menuExpandedIsland = true
             }
         }
+
+        // Tighter top corners join the island; round bottom corners echo its pill shape.
+        fun corners(top: Int, bottom: Int) = floatArrayOf(
+            dp(top).toFloat(), dp(top).toFloat(), dp(top).toFloat(), dp(top).toFloat(),
+            dp(bottom).toFloat(), dp(bottom).toFloat(), dp(bottom).toFloat(), dp(bottom).toFloat(),
+        )
+        val glow = GradientDrawable().apply {
+            cornerRadii = corners(16, 28)
+            setStroke(dp(3), Color.argb(38, 168, 85, 247))
+        }
+        val surface = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.rgb(10, 7, 18), Color.rgb(22, 13, 40)),
+        ).apply {
+            cornerRadii = corners(14, 26)
+            setStroke(dp(1), Color.argb(170, 139, 92, 246))
+        }
         val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-            background = rounded(Color.rgb(20, 13, 32), dp(18).toFloat()).apply {
-                setStroke(dp(1), Color.rgb(125, 70, 190))
+            orientation = LinearLayout.HORIZONTAL
+            background = android.graphics.drawable.LayerDrawable(arrayOf(glow, surface)).apply {
+                setLayerInset(1, dp(2), dp(2), dp(2), dp(2))
             }
-            elevation = dp(12).toFloat()
-        }
-        val heading = TextView(this).apply {
-            text = "KOJO • TASK CONTROL"
-            setTextColor(Color.rgb(224, 190, 255))
-            textSize = 13f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setPadding(0, 0, 0, dp(8))
-        }
-        val brief = TextView(this).apply {
-            text = currentTaskBrief
-            setTextColor(Color.WHITE)
-            textSize = 13f
-            maxLines = 2
-            visibility = View.VISIBLE
-            setPadding(0, 0, 0, dp(12))
-            background = rounded(Color.rgb(34, 23, 48), dp(10).toFloat())
             setPadding(dp(12), dp(12), dp(12), dp(12))
         }
-        fun actionButton(title: String, action: () -> Unit) = TextView(this).apply {
-            text = title
+
+        fun actionButton(icon: String, title: String, action: () -> Unit) = TextView(this).apply {
+            text = "$icon  $title"
+            contentDescription = title
             textSize = 13f
-            setTextColor(Color.rgb(20, 12, 34))
+            maxLines = 1
+            setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             isClickable = true
             isFocusable = true
-            background = rounded(Color.rgb(139, 92, 246), dp(16).toFloat())
+            val fill = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.rgb(112, 70, 204), Color.rgb(68, 36, 138)),
+            ).apply {
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), Color.argb(110, 221, 214, 254))
+            }
+            background = android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(Color.argb(70, 255, 255, 255)), fill, null,
+            )
+            val view = this
+            stateListAnimator = android.animation.StateListAnimator().apply {
+                fun scaleTo(value: Float) = android.animation.ObjectAnimator.ofPropertyValuesHolder(
+                    view,
+                    android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, value),
+                    android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, value),
+                ).setDuration(100L)
+                addState(intArrayOf(android.R.attr.state_pressed), scaleTo(0.96f))
+                addState(intArrayOf(), scaleTo(1f))
+            }
             setOnClickListener { action(); closeIslandMenu() }
         }
-        val openButton = actionButton("Open KOJO") {
+
+        val openButton = actionButton("↗", "Open KOJO") {
             startActivity(Intent(this, com.kojo.assistant.MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
         }
-        val cancelButton = actionButton("Cancel task") {
+        val cancelButton = actionButton("✕", "Cancel task") {
             voiceSessionActive = false
             sendBroadcast(Intent(ACTION_END_TASK).setPackage(packageName))
             showStatus("Task cancelled.")
@@ -377,32 +397,28 @@ class KojoOverlayService : Service() {
             hideStatusRunnable = Runnable { hideStatus() }
             statusHandler.postDelayed(hideStatusRunnable!!, 2500L)
         }
-        val actionRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        }
-        actionRow.addView(openButton, LinearLayout.LayoutParams(0, dp(50), 1f).apply {
-            marginEnd = dp(5)
-        })
-        actionRow.addView(cancelButton, LinearLayout.LayoutParams(0, dp(50), 1f).apply {
-            marginStart = dp(5)
-        })
-        panel.addView(actionRow)
+        panel.addView(openButton, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(4) })
+        panel.addView(cancelButton, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginStart = dp(4) })
+
         val params = WindowManager.LayoutParams(
-            dp(260), WindowManager.LayoutParams.WRAP_CONTENT,
+            dp(250), WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = dp(82)
+            y = dp(80)
         }
         runCatching {
             windowManager.addView(panel, params)
             islandMenu = panel
+            panel.alpha = 0f
+            panel.scaleX = 0.94f
+            panel.scaleY = 0.82f
+            panel.pivotX = dp(125).toFloat()
+            panel.pivotY = 0f
+            panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(220L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
         }
     }
 
@@ -416,7 +432,12 @@ class KojoOverlayService : Service() {
     }
 
     private fun closeIslandMenu() {
-        islandMenu?.let { runCatching { windowManager.removeView(it) } }
+        islandMenu?.let { panel ->
+            for (i in 0 until panel.childCount) panel.getChildAt(i).isEnabled = false
+            panel.animate().alpha(0f).scaleX(0.96f).scaleY(0.86f).setDuration(140L)
+                .withEndAction { runCatching { windowManager.removeView(panel) } }
+                .start()
+        }
         islandMenu = null
         restoreIslandHeight()
     }
