@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,20 +14,26 @@ import com.kojo.assistant.service.KojoOverlayService
 import com.kojo.assistant.ui.home.HomeScreen
 import com.kojo.assistant.ui.permissions.PermissionsScreen
 import com.kojo.assistant.ui.settings.SettingsScreen
+import com.kojo.assistant.ui.splash.KojoSplash
 import com.kojo.assistant.ui.theme.KojoTheme
 
 class MainActivity : ComponentActivity() {
     private var overlayPermissionGranted by mutableStateOf(false)
     private var currentScreen by mutableStateOf(AppScreen.HOME)
     private var kojoEnabled by mutableStateOf(false)
+    private var showSplash by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         refreshOverlayPermission()
         refreshActivationState()
+        showSplash = savedInstanceState == null
 
         setContent {
             KojoTheme {
+                BackHandler(enabled = currentScreen != AppScreen.HOME) {
+                    currentScreen = AppScreen.HOME
+                }
                 when (currentScreen) {
                     AppScreen.HOME -> HomeScreen(
                         overlayPermissionGranted = overlayPermissionGranted,
@@ -45,6 +52,9 @@ class MainActivity : ComponentActivity() {
                     AppScreen.SETTINGS -> SettingsScreen(
                         onBack = { currentScreen = AppScreen.HOME },
                     )
+                }
+                if (showSplash) {
+                    KojoSplash(onFinished = { showSplash = false })
                 }
             }
         }
