@@ -18,8 +18,11 @@ import android.os.Looper
 import android.os.IBinder
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
 import android.view.WindowManager
 import android.widget.TextView
+import android.widget.LinearLayout
+import android.widget.Button
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.kojo.assistant.CommandActivity
@@ -28,8 +31,10 @@ import kotlin.math.abs
 class KojoOverlayService : Service() {
     private lateinit var windowManager: WindowManager
     private var button: TextView? = null
-    private var island: TextView? = null
+    private var island: KojoIslandView? = null
     private var islandParams: WindowManager.LayoutParams? = null
+    private var islandMenu: LinearLayout? = null
+    private var currentTaskBrief: String = "No task details available yet."
     private var screenLocked = false
     private val statusHandler = Handler(Looper.getMainLooper())
     private var hideStatusRunnable: Runnable? = null
@@ -58,7 +63,6 @@ class KojoOverlayService : Service() {
         screenLocked = (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification())
-        showFloatingButton()
         ContextCompat.registerReceiver(
             this,
             screenReceiver,
@@ -69,12 +73,16 @@ class KojoOverlayService : Service() {
             },
             ContextCompat.RECEIVER_EXPORTED,
         )
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, true).apply()
+        showFloatingButton()
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, button != null).apply()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_STATUS -> showStatus(intent.getStringExtra(EXTRA_STATUS).orEmpty())
+            ACTION_STATUS -> {
+                currentTaskBrief = intent.getStringExtra(EXTRA_BRIEF).orEmpty().ifBlank { currentTaskBrief }
+                showStatus(intent.getStringExtra(EXTRA_STATUS).orEmpty())
+            }
             ACTION_HIDE_STATUS -> hideStatus()
             ACTION_STOP -> {
                 stopSelf()
@@ -90,7 +98,11 @@ class KojoOverlayService : Service() {
     }
 
     private fun showFloatingButton() {
-        if (screenLocked || button != null || !android.provider.Settings.canDrawOverlays(this)) return
+        if (screenLocked || button != null) return
+        if (!android.provider.Settings.canDrawOverlays(this)) {
+            android.util.Log.w("KojoOverlayService", "Overlay permission is not granted; floating button not attached.")
+            return
+        }
         val view = TextView(this).apply {
             text = "K"
             textSize = 22f
@@ -100,6 +112,8 @@ class KojoOverlayService : Service() {
             elevation = 12f
             contentDescription = "Activate KOJO voice assistant"
         }
+        view.text = ""
+        view.background = kojoOrbDrawable(0xFF2E2350.toInt())
         val params = WindowManager.LayoutParams(
             dp(58), dp(58),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -154,11 +168,8 @@ class KojoOverlayService : Service() {
                 MotionEvent.ACTION_UP -> {
                     statusHandler.removeCallbacks(longPress)
                     if (!dragged && !longPressed) {
-                        val launch = Intent(this, CommandActivity::class.java)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                            .putExtra(CommandActivity.EXTRA_START_VOICE, true)
-                            .putExtra(CommandActivity.EXTRA_TOGGLE_LISTENING, true)
-                        startActivity(launch)
+                        sendBroadcast(Intent(ACTION_END_TASK).setPackage(packageName))
+                        showStatus("Task cancelled.")
                     }
                     true
                 }
@@ -169,31 +180,60 @@ class KojoOverlayService : Service() {
                 else -> true
             }
         }
-        runCatching {
+        try {
             windowManager.addView(view, params)
             button = view
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, true).apply()
+            android.util.Log.i("KojoOverlayService", "Floating KOJO button attached.")
+        } catch (error: Exception) {
+            button = null
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, false).apply()
+            android.util.Log.e("KojoOverlayService", "Unable to attach floating KOJO button.", error)
+            android.widget.Toast.makeText(
+                this,
+                "KOJO floating button couldn't appear: ${error.message ?: "overlay error"}",
+                android.widget.Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
 
+    private var kojoPulse: android.animation.ObjectAnimator? = null
+
+    private fun kojoButtonState(message: String) {
+        val view = button ?: return
+        val listening = message.contains("listening", ignoreCase = true)
+        val processing = listOf("processing", "loading", "starting").any { message.contains(it, ignoreCase = true) }
+        val ring = when {
+            listening -> 0xFFA855F7
+            processing -> 0xFF6366F1
+            else -> 0xFF2E2350
+        }.toInt()
+        kojoPulse?.cancel()
+        kojoPulse = null
+        view.alpha = 1f
+        view.background = kojoOrbDrawable(ring)
+        if (listening || processing) {
+            kojoPulse = android.animation.ObjectAnimator.ofFloat(view, android.view.View.ALPHA, 1f, 0.65f).apply {
+                duration = 800
+                repeatCount = android.animation.ValueAnimator.INFINITE
+                repeatMode = android.animation.ValueAnimator.REVERSE
+                start()
+            }
         }
     }
 
     private fun showStatus(message: String) {
+        kojoButtonState(message)
         if (screenLocked || message.isBlank() || !android.provider.Settings.canDrawOverlays(this)) return
         var view = island
         if (view == null) {
-            view = TextView(this).apply {
-                textSize = 14f
-                setTextColor(Color.WHITE)
-                gravity = Gravity.CENTER
-                setPadding(dp(20), dp(12), dp(20), dp(12))
-                background = rounded(Color.rgb(30, 32, 42), 40f)
-                elevation = 16f
-                isClickable = true
-                isFocusable = true
-                contentDescription = "KOJO status. Tap to end the current task."
-                setOnClickListener { sendBroadcast(Intent(ACTION_END_TASK).setPackage(packageName)) }
-            }
+            view = KojoIslandView(this)
+            view.isClickable = true
+            view.isFocusable = true
+            view.contentDescription = "KOJO command status. Tap to open task controls."
+            view.setOnClickListener { toggleIslandMenu() }
             val params = WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                dp(250), dp(48),
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT
@@ -202,16 +242,37 @@ class KojoOverlayService : Service() {
                 windowManager.addView(view, params)
                 island = view
                 islandParams = params
+                view.alpha = 0f
+                view.translationY = -dp(8).toFloat()
+                view.scaleX = 0.94f
+                view.scaleY = 0.94f
+                view.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
+                    .setDuration(260L).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
             } catch (_: RuntimeException) {
                 island = null
                 islandParams = null
                 return
             }
-        } else {
-            view.text = message
-            runCatching { windowManager.updateViewLayout(view, islandParams) }
         }
-        view.text = message
+        val activeState = listOf("listening", "processing", "starting", "loading", "speaking").any {
+            message.contains(it, ignoreCase = true)
+        }
+        val label = when {
+            message.contains("listening", ignoreCase = true) -> "Listening…"
+            message.contains("processing", ignoreCase = true) ||
+                message.contains("starting", ignoreCase = true) ||
+                message.contains("loading", ignoreCase = true) -> "Processing…"
+            message.contains("speaking", ignoreCase = true) -> "Speaking…"
+            message.startsWith("Command completed", ignoreCase = true) -> "Done"
+            else -> message.lineSequence().first().take(22)
+        }
+        val state = when {
+            label.startsWith("Listening") -> "listening"
+            label.startsWith("Processing") -> "processing"
+            label.startsWith("Speaking") -> "speaking"
+            else -> "idle"
+        }
+        view.setStatus(label, activeState, state)
         hideStatusRunnable?.let(statusHandler::removeCallbacks)
         val remainsActive = listOf("listening", "processing", "starting", "loading").any {
             message.contains(it, ignoreCase = true)
@@ -221,10 +282,85 @@ class KojoOverlayService : Service() {
             statusHandler.postDelayed(hideStatusRunnable!!, 4000L)
         }
     }
+    private fun toggleIslandMenu() {
+        islandMenu?.let {
+            runCatching { windowManager.removeView(it) }
+            islandMenu = null
+            return
+        }
+        if (!android.provider.Settings.canDrawOverlays(this) || screenLocked) return
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            background = rounded(Color.rgb(20, 13, 32), dp(18).toFloat()).apply {
+                setStroke(dp(1), Color.rgb(125, 70, 190))
+            }
+            elevation = dp(12).toFloat()
+        }
+        val heading = TextView(this).apply {
+            text = "KOJO • TASK CONTROL"
+            setTextColor(Color.rgb(205, 170, 255))
+            textSize = 11f
+            setPadding(0, 0, 0, dp(8))
+        }
+        val brief = TextView(this).apply {
+            text = currentTaskBrief
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            maxLines = 2
+            visibility = View.GONE
+            setPadding(0, 0, 0, dp(10))
+        }
+        fun actionButton(title: String, action: () -> Unit) = Button(this).apply {
+            text = title
+            isAllCaps = false
+            setOnClickListener { action(); closeIslandMenu() }
+        }
+        panel.addView(heading)
+        panel.addView(brief)
+        panel.addView(actionButton("Cancel task") {
+            sendBroadcast(Intent(ACTION_END_TASK).setPackage(packageName))
+            showStatus("Task cancelled.")
+        })
+        panel.addView(actionButton("Open KOJO app") {
+            startActivity(Intent(this, com.kojo.assistant.MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+        })
+        panel.addView(actionButton("Brief") {
+            brief.text = currentTaskBrief
+            brief.visibility = if (brief.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        })
+        val params = WindowManager.LayoutParams(
+            dp(260), WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y = dp(82)
+        }
+        runCatching {
+            windowManager.addView(panel, params)
+            islandMenu = panel
+        }
+    }
+
+    private fun closeIslandMenu() {
+        islandMenu?.let { runCatching { windowManager.removeView(it) } }
+        islandMenu = null
+    }
+
     private fun hideStatus() {
+        closeIslandMenu()
+        kojoButtonState("")
         hideStatusRunnable?.let(statusHandler::removeCallbacks)
         hideStatusRunnable = null
-        island?.let { runCatching { windowManager.removeView(it) } }
+        island?.let { view ->
+            view.animate().alpha(0f).translationY(-dp(6).toFloat()).scaleX(0.96f).scaleY(0.96f)
+                .setDuration(180L)
+                .withEndAction { runCatching { windowManager.removeView(view) } }
+                .start()
+        }
         island = null
         islandParams = null
     }
@@ -273,6 +409,7 @@ class KojoOverlayService : Service() {
         const val ACTION_END_TASK = "com.kojo.assistant.END_TASK"
         const val ACTION_TOGGLE_LISTENING = "com.kojo.assistant.TOGGLE_LISTENING"
         const val EXTRA_STATUS = "status"
+        const val EXTRA_BRIEF = "brief"
         const val PREFS = "kojo_runtime"
         const val KEY_ENABLED = "assistant_enabled"
         private const val CHANNEL_ID = "kojo_active"

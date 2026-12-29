@@ -1,5 +1,8 @@
 package com.kojo.assistant.ui.commands
 
+import com.kojo.assistant.ui.v2.KOJO_V2
+import com.kojo.assistant.ui.v2.V2Command
+
 import android.Manifest
 import android.content.Intent
 import android.content.BroadcastReceiver
@@ -39,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.kojo.assistant.SpeechEngineTestActivity
+import com.kojo.assistant.ui.activity.CommandHistory
 import com.kojo.assistant.service.KojoOverlayService
 import com.kojo.core.command.CommandParseResult
 import com.kojo.core.command.CommandParser
@@ -84,12 +88,22 @@ fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
     fun execute(command: KojoCommand, closeOnSuccess: Boolean = false) {
         when (val result = executor.execute(command)) {
             CommandResult.Success -> {
+                CommandHistory.record(context, transcript.ifBlank { command.toString() }, "Completed")
                 status = "Command completed."
                 if (closeOnSuccess) onBack()
             }
-            is CommandResult.NeedsClarification -> status = result.prompt
-            is CommandResult.Unsupported -> status = result.reason
-            is CommandResult.Failure -> status = result.message
+            is CommandResult.NeedsClarification -> {
+                CommandHistory.record(context, transcript.ifBlank { command.toString() }, "Needs clarification")
+                status = result.prompt
+            }
+            is CommandResult.Unsupported -> {
+                CommandHistory.record(context, transcript.ifBlank { command.toString() }, "Unsupported")
+                status = result.reason
+            }
+            is CommandResult.Failure -> {
+                CommandHistory.record(context, transcript.ifBlank { command.toString() }, "Failed: ${result.message}")
+                status = result.message
+            }
             is CommandResult.PermissionRequired -> {
                 pendingCommand = command
                 pendingCloseAfterPermission = closeOnSuccess
@@ -103,8 +117,14 @@ fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
         transcript = text
         when (val parsed = CommandParser.parse(text)) {
             is CommandParseResult.Parsed -> execute(parsed.command, closeOnSuccess)
-            is CommandParseResult.Unclear -> status = parsed.message
-            CommandParseResult.Unsupported -> status = "I don't recognize that command yet."
+            is CommandParseResult.Unclear -> {
+                CommandHistory.record(context, text, "Not understood")
+                status = parsed.message
+            }
+            CommandParseResult.Unsupported -> {
+                CommandHistory.record(context, text, "Unsupported")
+                status = "I don't recognize that command yet."
+            }
         }
     }
 
@@ -313,6 +333,7 @@ fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
         val closeOnSuccess = pendingCloseAfterPermission
         pendingCloseAfterPermission = false
         if (!granted) {
+            command?.let { CommandHistory.record(context, transcript.ifBlank { it.toString() }, "Permission denied") }
             status = "Permission denied. That feature can't run without it."
         } else if (command != null) {
             execute(command, closeOnSuccess)
@@ -334,6 +355,10 @@ fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
             context.startService(Intent(context, KojoOverlayService::class.java).apply {
                 action = KojoOverlayService.ACTION_STATUS
                 putExtra(KojoOverlayService.EXTRA_STATUS, status)
+                putExtra(
+                    KojoOverlayService.EXTRA_BRIEF,
+                    transcript.ifBlank { status }.lineSequence().take(2).joinToString(" ").take(150)
+                )
             })
         }
     }
@@ -371,6 +396,26 @@ fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
             androidRecognizer?.destroy()
             voskModel?.close()
         }
+    }
+
+    if (KOJO_V2) {
+        V2Command(
+            listening, transcript, status, typedCommand, modelReady,
+            onTyped = { typedCommand = it },
+            onRun = {
+                val command = typedCommand.trim()
+                if (command.isNotEmpty()) {
+                    transcript = command
+                    status = "Processing command…"
+                    handler.postDelayed({ handleText(command, closeOnSuccess = false) }, 220L)
+                }
+            },
+            onAndroidMic = { startAndroidVoice() },
+            onOfflineMic = { startVoice() },
+            onStop = { stopVoice() },
+            onBack = { stopVoice(); onBack() },
+        )
+        return
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
