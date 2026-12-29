@@ -18,9 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.kojo.assistant.ui.activity.CommandHistory
 import java.text.DateFormat
 import java.util.Date
@@ -35,19 +32,13 @@ fun V2Home(
     onOpenCommands: () -> Unit,
     kojoEnabled: Boolean,
     onToggleKojo: (Boolean) -> Unit,
+    historyRefreshToken: Int,
 ) {
     var activity by rememberSaveable { mutableStateOf(false) }
     BackHandler(activity) { activity = false }
     val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
     var history by remember { mutableStateOf(CommandHistory.read(context)) }
-    DisposableEffect(lifecycleOwner, context) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) history = CommandHistory.read(context)
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
+    LaunchedEffect(historyRefreshToken) { history = CommandHistory.read(context) }
     val mic = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     Page(bottom = {
