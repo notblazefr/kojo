@@ -40,6 +40,7 @@ class KojoIslandView(context: Context) : View(context) {
     private var active = true
     private var mode = "listening"
     private var phase = 0f
+    private val border = ElectricBorder(this)
     private val animator = ValueAnimator.ofFloat(0f, (2f * PI).toFloat()).apply {
         duration = 1250L
         repeatCount = ValueAnimator.INFINITE
@@ -56,6 +57,7 @@ class KojoIslandView(context: Context) : View(context) {
     }
 
     fun setStatus(status: String, isActive: Boolean, state: String) {
+        border.show(BorderEffect.from(status, state))
         label = status
         active = isActive
         mode = state
@@ -67,10 +69,12 @@ class KojoIslandView(context: Context) : View(context) {
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        border.start()
         if (active && !animator.isStarted) animator.start()
     }
 
     override fun onDetachedFromWindow() {
+        border.stop()
         animator.cancel()
         super.onDetachedFromWindow()
     }
@@ -129,5 +133,11 @@ class KojoIslandView(context: Context) : View(context) {
             barPaint.alpha = if (active) (175 + wave * 80).toInt() else 110
             canvas.drawLine(x, centerY - barHeight / 2f, x, centerY + barHeight / 2f, barPaint)
         }
+        border.draw(canvas, 2f * density)
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility == VISIBLE) border.start() else border.stop()
     }
 }
