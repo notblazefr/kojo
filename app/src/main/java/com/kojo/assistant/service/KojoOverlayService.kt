@@ -174,7 +174,13 @@ class KojoOverlayService : Service() {
                                 Intent(this, CommandActivity::class.java)
                                     .putExtra(CommandActivity.EXTRA_START_VOICE, true)
                                     .putExtra(CommandActivity.EXTRA_TOGGLE_LISTENING, true)
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                                    // Run the transparent recognizer host in its own task so it does not
+                                    // bring KOJO's visible MainActivity task to the foreground.
+                                    .addFlags(
+                                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                                            Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
+                                            Intent.FLAG_ACTIVITY_NO_ANIMATION
+                                    )
                             )
                         } else {
                             sendBroadcast(Intent(ACTION_END_TASK).setPackage(packageName))
