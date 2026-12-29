@@ -18,11 +18,13 @@ import android.os.Looper
 import android.os.IBinder
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.kojo.assistant.CommandActivity
+import com.kojo.assistant.MainActivity
 import kotlin.math.abs
 
 class KojoOverlayService : Service() {
@@ -31,8 +33,11 @@ class KojoOverlayService : Service() {
     private var island: TextView? = null
     private var islandParams: WindowManager.LayoutParams? = null
     private var screenLocked = false
+    private var screenReceiverRegistered = false
+    private var startupFailed = false
     private val statusHandler = Handler(Looper.getMainLooper())
     private var hideStatusRunnable: Runnable? = null
+
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
@@ -45,7 +50,7 @@ class KojoOverlayService : Service() {
                     // Some Android skins deliver USER_PRESENT before KeyguardManager updates.
                     statusHandler.postDelayed({
                         screenLocked = (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
-                        if (!screenLocked) showFloatingButton()
+                        if (!screenLocked && !showFloatingButton()) stopSelf()
                     }, 500L)
                 }
             }
@@ -58,7 +63,8 @@ class KojoOverlayService : Service() {
         screenLocked = (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification())
-        showFloatingButton()
+
+        // Register before adding the overlay so a lock event cannot race startup.
         ContextCompat.registerReceiver(
             this,
             screenReceiver,
@@ -69,10 +75,21 @@ class KojoOverlayService : Service() {
             },
             ContextCompat.RECEIVER_EXPORTED,
         )
+        screenReceiverRegistered = true
+
+        if (!showFloatingButton()) {
+            // Do not leave KOJO marked active when Android rejects the overlay.
+            startupFailed = true
+            stopSelf()
+            return
+        }
+
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, true).apply()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (startupFailed) return START_NOT_STICKY
+
         when (intent?.action) {
             ACTION_STATUS -> showStatus(intent.getStringExtra(EXTRA_STATUS).orEmpty())
             ACTION_HIDE_STATUS -> hideStatus()
@@ -89,8 +106,16 @@ class KojoOverlayService : Service() {
         button = null
     }
 
-    private fun showFloatingButton() {
-        if (screenLocked || button != null || !android.provider.Settings.canDrawOverlays(this)) return
+    /**
+     * Returns false only when an unlocked device cannot create the overlay.
+     * A locked device intentionally has no visible button but remains enabled.
+     */
+    private fun showFloatingButton(): Boolean {
+        if (screenLocked || button != null) return true
+        if (!android.provider.Settings.canDrawOverlays(this)) return false
+
+        val buttonSize = dp(58)
+        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
         val view = TextView(this).apply {
             text = "K"
             textSize = 22f
@@ -99,9 +124,10 @@ class KojoOverlayService : Service() {
             background = rounded(Color.rgb(80, 92, 190), 100f)
             elevation = 12f
             contentDescription = "Activate KOJO voice assistant"
+            isClickable = true
         }
         val params = WindowManager.LayoutParams(
-            dp(58), dp(58),
+            buttonSize, buttonSize,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
@@ -110,22 +136,32 @@ class KojoOverlayService : Service() {
             x = dp(14)
             y = dp(150)
         }
+        clampToDisplay(params, buttonSize, buttonSize)
+
         var downX = 0f
         var downY = 0f
         var startX = 0
         var startY = 0
         var dragged = false
         var longPressed = false
-        val touchSlop = android.view.ViewConfiguration.get(this).scaledTouchSlop
         val longPress = Runnable {
             if (!dragged) {
                 longPressed = true
-                val launch = Intent(this, com.kojo.assistant.MainActivity::class.java)
+                val launch = Intent(this, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 startActivity(launch)
             }
         }
-        view.setOnTouchListener { v, event ->
+
+        view.setOnClickListener {
+            val launch = Intent(this, CommandActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(CommandActivity.EXTRA_START_VOICE, true)
+                .putExtra(CommandActivity.EXTRA_TOGGLE_LISTENING, true)
+            startActivity(launch)
+        }
+
+        view.setOnTouchListener { touchedView, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = event.rawX
@@ -134,7 +170,7 @@ class KojoOverlayService : Service() {
                     startY = params.y
                     dragged = false
                     longPressed = false
-                    statusHandler.postDelayed(longPress, android.view.ViewConfiguration.getLongPressTimeout().toLong())
+                    statusHandler.postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -145,35 +181,51 @@ class KojoOverlayService : Service() {
                         statusHandler.removeCallbacks(longPress)
                     }
                     if (dragged) {
-                        params.x = (startX - dx).coerceAtLeast(0)
-                        params.y = (startY + dy).coerceAtLeast(0)
-                        runCatching { windowManager.updateViewLayout(v, params) }
+                        // END gravity reverses the horizontal offset: positive x moves left.
+                        params.x = startX - dx
+                        params.y = startY + dy
+                        clampToDisplay(params, buttonSize, buttonSize)
+                        runCatching { windowManager.updateViewLayout(touchedView, params) }
                     }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
                     statusHandler.removeCallbacks(longPress)
-                    if (!dragged && !longPressed) {
-                        val launch = Intent(this, CommandActivity::class.java)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                            .putExtra(CommandActivity.EXTRA_START_VOICE, true)
-                            .putExtra(CommandActivity.EXTRA_TOGGLE_LISTENING, true)
-                        startActivity(launch)
-                    }
+                    if (!dragged && !longPressed) touchedView.performClick()
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> {
                     statusHandler.removeCallbacks(longPress)
+                    dragged = true
                     true
                 }
                 else -> true
             }
         }
-        runCatching {
+
+        return try {
             windowManager.addView(view, params)
             button = view
-
+            true
+        } catch (_: Exception) {
+            false
         }
+    }
+
+    /**
+     * WindowManager uses an offset from the selected gravity edge. Keep both
+     * offsets within the current display so the full activation button remains reachable.
+     */
+    private fun clampToDisplay(
+        params: WindowManager.LayoutParams,
+        viewWidth: Int,
+        viewHeight: Int,
+    ) {
+        val metrics = resources.displayMetrics
+        val maxX = (metrics.widthPixels - viewWidth).coerceAtLeast(0)
+        val maxY = (metrics.heightPixels - viewHeight).coerceAtLeast(0)
+        params.x = params.x.coerceIn(0, maxX)
+        params.y = params.y.coerceIn(0, maxY)
     }
 
     private fun showStatus(message: String) {
@@ -221,6 +273,7 @@ class KojoOverlayService : Service() {
             statusHandler.postDelayed(hideStatusRunnable!!, 4000L)
         }
     }
+
     private fun hideStatus() {
         hideStatusRunnable?.let(statusHandler::removeCallbacks)
         hideStatusRunnable = null
@@ -256,7 +309,10 @@ class KojoOverlayService : Service() {
 
     override fun onDestroy() {
         statusHandler.removeCallbacksAndMessages(null)
-        runCatching { unregisterReceiver(screenReceiver) }
+        if (screenReceiverRegistered) {
+            runCatching { unregisterReceiver(screenReceiver) }
+            screenReceiverRegistered = false
+        }
         button?.let { runCatching { windowManager.removeView(it) } }
         button = null
         hideStatus()
