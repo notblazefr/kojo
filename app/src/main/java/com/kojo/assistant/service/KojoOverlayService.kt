@@ -18,6 +18,7 @@ import android.os.Looper
 import android.os.IBinder
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
 import android.view.WindowManager
 import android.widget.TextView
 import android.widget.LinearLayout
@@ -307,6 +308,7 @@ class KojoOverlayService : Service() {
             setTextColor(Color.WHITE)
             textSize = 13f
             maxLines = 2
+            visibility = View.GONE
             setPadding(0, 0, 0, dp(10))
         }
         fun actionButton(title: String, action: () -> Unit) = Button(this).apply {
@@ -324,7 +326,10 @@ class KojoOverlayService : Service() {
             startActivity(Intent(this, com.kojo.assistant.MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
         })
-        panel.addView(actionButton("Brief") { brief.text = currentTaskBrief })
+        panel.addView(actionButton("Brief") {
+            brief.text = currentTaskBrief
+            brief.visibility = if (brief.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        })
         val params = WindowManager.LayoutParams(
             dp(260), WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
