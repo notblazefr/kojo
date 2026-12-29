@@ -35,6 +35,9 @@ class KojoOverlayService : Service() {
     private var islandParams: WindowManager.LayoutParams? = null
     private var islandMenu: LinearLayout? = null
     private var currentTaskBrief: String = "No task details available yet."
+    // Tracks the active voice/task session independently from whether the island is visible.
+    private var voiceSessionActive: Boolean = false
+    private var menuExpandedIsland: Boolean = false
     private var screenLocked = false
     private val statusHandler = Handler(Looper.getMainLooper())
     private var hideStatusRunnable: Runnable? = null
@@ -81,9 +84,16 @@ class KojoOverlayService : Service() {
         when (intent?.action) {
             ACTION_STATUS -> {
                 currentTaskBrief = intent.getStringExtra(EXTRA_BRIEF).orEmpty().ifBlank { currentTaskBrief }
-                showStatus(intent.getStringExtra(EXTRA_STATUS).orEmpty())
+                val status = intent.getStringExtra(EXTRA_STATUS).orEmpty()
+                if (status.isNotBlank() && !listOf("listening", "processing", "starting", "loading", "speaking").any {
+                    status.contains(it, ignoreCase = true)
+                }) voiceSessionActive = false
+                showStatus(status)
             }
-            ACTION_HIDE_STATUS -> hideStatus()
+            ACTION_HIDE_STATUS -> {
+                voiceSessionActive = false
+                hideStatus()
+            }
             ACTION_STOP -> {
                 stopSelf()
                 return START_NOT_STICKY
@@ -168,26 +178,29 @@ class KojoOverlayService : Service() {
                 MotionEvent.ACTION_UP -> {
                     statusHandler.removeCallbacks(longPress)
                     if (!dragged && !longPressed) {
-                        if (island == null) {
+                        if (voiceSessionActive) {
+                            voiceSessionActive = false
+                            sendBroadcast(Intent(ACTION_END_TASK).setPackage(packageName))
+                            showStatus("Task cancelled.")
+                            hideStatusRunnable?.let(statusHandler::removeCallbacks)
+                            hideStatusRunnable = Runnable { hideStatus() }
+                            statusHandler.postDelayed(hideStatusRunnable!!, 2500L)
+                        } else {
+                            voiceSessionActive = true
+                            hideStatusRunnable?.let(statusHandler::removeCallbacks)
+                            hideStatusRunnable = null
                             showStatus("Listening…")
                             startActivity(
                                 Intent(this, CommandActivity::class.java)
                                     .putExtra(CommandActivity.EXTRA_START_VOICE, true)
                                     .putExtra(CommandActivity.EXTRA_TOGGLE_LISTENING, true)
-                                    // Run the transparent recognizer host in its own task so it does not
-                                    // bring KOJO's visible MainActivity task to the foreground.
+                                    // Keep the recognizer host in a separate task from the visible app.
                                     .addFlags(
                                         Intent.FLAG_ACTIVITY_NEW_TASK or
                                             Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
                                             Intent.FLAG_ACTIVITY_NO_ANIMATION
                                     )
                             )
-                        } else {
-                            sendBroadcast(Intent(ACTION_END_TASK).setPackage(packageName))
-                            showStatus("Task cancelled.")
-                            hideStatusRunnable?.let(statusHandler::removeCallbacks)
-                            hideStatusRunnable = Runnable { hideStatus() }
-                            statusHandler.postDelayed(hideStatusRunnable!!, 2500L)
                         }
                     }
                     true
@@ -305,12 +318,20 @@ class KojoOverlayService : Service() {
         islandMenu?.let {
             runCatching { windowManager.removeView(it) }
             islandMenu = null
+            restoreIslandHeight()
             return
         }
         if (!android.provider.Settings.canDrawOverlays(this) || screenLocked) return
+        island?.let { view ->
+            islandParams?.let { params ->
+                params.height = dp(56)
+                runCatching { windowManager.updateViewLayout(view, params) }
+                menuExpandedIsland = true
+            }
+        }
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(12))
+            setPadding(dp(16), dp(16), dp(16), dp(16))
             background = rounded(Color.rgb(20, 13, 32), dp(18).toFloat()).apply {
                 setStroke(dp(1), Color.rgb(125, 70, 190))
             }
@@ -319,7 +340,7 @@ class KojoOverlayService : Service() {
         val heading = TextView(this).apply {
             text = "KOJO • TASK CONTROL"
             setTextColor(Color.rgb(224, 190, 255))
-            textSize = 12f
+            textSize = 13f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setPadding(0, 0, 0, dp(8))
         }
@@ -331,42 +352,35 @@ class KojoOverlayService : Service() {
             visibility = View.VISIBLE
             setPadding(0, 0, 0, dp(12))
             background = rounded(Color.rgb(34, 23, 48), dp(10).toFloat())
-            setPadding(dp(10), dp(9), dp(10), dp(9))
+            setPadding(dp(12), dp(12), dp(12), dp(12))
         }
-        fun actionButton(title: String, action: () -> Unit) = Button(this).apply {
+        fun actionButton(title: String, action: () -> Unit) = TextView(this).apply {
             text = title
-            isAllCaps = false
-            setOnClickListener { action(); closeIslandMenu() }
-        }
-        panel.addView(heading)
-        panel.addView(brief)
-        val actionRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+            textSize = 13f
+            setTextColor(Color.rgb(20, 12, 34))
             gravity = Gravity.CENTER
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            isClickable = true
+            isFocusable = true
+            background = rounded(Color.rgb(139, 92, 246), dp(16).toFloat())
+            setOnClickListener { action(); closeIslandMenu() }
         }
         val openButton = actionButton("Open KOJO") {
             startActivity(Intent(this, com.kojo.assistant.MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
-        }.apply {
-            textSize = 12f
-            minWidth = 0
-            setPadding(dp(6), 0, dp(6), 0)
         }
         val cancelButton = actionButton("Cancel task") {
+            voiceSessionActive = false
             sendBroadcast(Intent(ACTION_END_TASK).setPackage(packageName))
             showStatus("Task cancelled.")
             hideStatusRunnable?.let(statusHandler::removeCallbacks)
             hideStatusRunnable = Runnable { hideStatus() }
             statusHandler.postDelayed(hideStatusRunnable!!, 2500L)
-        }.apply {
-            textSize = 12f
-            minWidth = 0
-            setPadding(dp(6), 0, dp(6), 0)
         }
-        actionRow.addView(openButton, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+        actionRow.addView(openButton, LinearLayout.LayoutParams(0, dp(50), 1f).apply {
             marginEnd = dp(5)
         })
-        actionRow.addView(cancelButton, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+        actionRow.addView(cancelButton, LinearLayout.LayoutParams(0, dp(50), 1f).apply {
             marginStart = dp(5)
         })
         panel.addView(actionRow)
@@ -385,12 +399,23 @@ class KojoOverlayService : Service() {
         }
     }
 
+    private fun restoreIslandHeight() {
+        if (!menuExpandedIsland) return
+        islandParams?.let { params ->
+            params.height = dp(48)
+            island?.let { view -> runCatching { windowManager.updateViewLayout(view, params) } }
+        }
+        menuExpandedIsland = false
+    }
+
     private fun closeIslandMenu() {
         islandMenu?.let { runCatching { windowManager.removeView(it) } }
         islandMenu = null
+        restoreIslandHeight()
     }
 
     private fun hideStatus() {
+        voiceSessionActive = false
         closeIslandMenu()
         kojoButtonState("")
         hideStatusRunnable?.let(statusHandler::removeCallbacks)
