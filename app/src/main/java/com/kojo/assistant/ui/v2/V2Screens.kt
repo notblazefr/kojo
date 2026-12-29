@@ -106,7 +106,7 @@ fun V2Command(
 }
 
 private fun openAppSettings(context: android.content.Context) = context.startActivity(
-    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:\${context.packageName}")),
+    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")),
 )
 
 @Composable
@@ -132,7 +132,7 @@ private fun Runtime(permission: String, title: String, why: String) {
 
 @Composable
 private fun Permission(title: String, why: String, granted: Boolean, onEnable: () -> Unit) =
-    RowCard(title, "\$why\n\${if (granted) "✓ Granted" else "○ Not granted"}") {
+    RowCard(title, "$why\n${if (granted) "✓ Granted" else "○ Not granted"}") {
         Ghost(if (granted) "On" else "Enable", !granted, onEnable)
     }
 
@@ -149,5 +149,5 @@ fun V2Settings(onBack: () -> Unit) = Page {
     RowCard("Accent and animation", "Unavailable")
     Label("APPLICATION", 12, Lavender, true)
     RowCard("Permissions", "Android app settings") { Ghost("Open") { openAppSettings(context) } }
-    RowCard("About KOJO", "Version \$version")
+    RowCard("About KOJO", "Version $version")
 }
