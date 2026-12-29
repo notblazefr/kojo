@@ -377,6 +377,13 @@ class KojoOverlayService : Service() {
             hideStatusRunnable = Runnable { hideStatus() }
             statusHandler.postDelayed(hideStatusRunnable!!, 2500L)
         }
+        val actionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
         actionRow.addView(openButton, LinearLayout.LayoutParams(0, dp(50), 1f).apply {
             marginEnd = dp(5)
         })
