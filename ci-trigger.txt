@@ -1,0 +1,1 @@
+Temporary CI trigger for KOJO activity lifecycle fix validation.
