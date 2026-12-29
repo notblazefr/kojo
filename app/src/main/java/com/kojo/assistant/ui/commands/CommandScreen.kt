@@ -355,6 +355,10 @@ fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
             context.startService(Intent(context, KojoOverlayService::class.java).apply {
                 action = KojoOverlayService.ACTION_STATUS
                 putExtra(KojoOverlayService.EXTRA_STATUS, status)
+                putExtra(
+                    KojoOverlayService.EXTRA_BRIEF,
+                    transcript.ifBlank { status }.lineSequence().take(2).joinToString(" ").take(150)
+                )
             })
         }
     }
