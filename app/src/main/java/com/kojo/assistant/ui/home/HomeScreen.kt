@@ -29,7 +29,7 @@ fun HomeScreen(
     onOpenPermissions: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSpeechTest: () -> Unit,
-    onOpenCommands: () -> Unit,
+    onOpenCommands: () -> Unit,\n    onOpenOfflineCommands: () -> Unit,
     kojoEnabled: Boolean,
     onToggleKojo: (Boolean) -> Unit,
 ) {
@@ -119,7 +119,7 @@ fun HomeScreen(
             Button(onClick = onOpenCommands, modifier = Modifier.fillMaxWidth()) {
                 Text("Try KOJO commands")
             }
-            OutlinedButton(onClick = onOpenSpeechTest, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = onOpenOfflineCommands, modifier = Modifier.fillMaxWidth()) {\n                Text("Offline command guide")\n            }\n            OutlinedButton(onClick = onOpenSpeechTest, modifier = Modifier.fillMaxWidth()) {
                 Text("Speech engine test")
             }
             Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
