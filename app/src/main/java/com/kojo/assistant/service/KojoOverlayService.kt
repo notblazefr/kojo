@@ -173,6 +173,7 @@ class KojoOverlayService : Service() {
                             startActivity(
                                 Intent(this, CommandActivity::class.java)
                                     .putExtra(CommandActivity.EXTRA_START_VOICE, true)
+                                    .putExtra(CommandActivity.EXTRA_TOGGLE_LISTENING, true)
                                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                             )
                         } else {
