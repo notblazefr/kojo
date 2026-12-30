@@ -1,5 +1,24 @@
 package com.kojo.assistant.ui.v2
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import com.kojo.assistant.ui.commands.CommandScreen
+import com.kojo.assistant.ui.theme.LocalKojoAnimationsEnabled
+import com.kojo.assistant.ui.theme.LocalKojoMotionSpeed
+import com.kojo.assistant.ui.theme.ThemedPanel
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -27,6 +46,160 @@ import java.util.Calendar
 
 @Composable
 fun V2Home(
+    overlayPermissionGranted: Boolean,
+    onOpenPermissions: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenSpeechTest: () -> Unit,
+    onOpenCommands: () -> Unit,
+    kojoEnabled: Boolean,
+    onToggleKojo: (Boolean) -> Unit,
+    historyRefreshToken: Int,
+) = CommandScreen(onBack = {}) { assistant ->
+    var activity by rememberSaveable { mutableStateOf(false) }
+    var voice by rememberSaveable { mutableStateOf(false) }
+    var message by rememberSaveable { mutableStateOf("") }
+    val context = LocalContext.current
+    var history by remember { mutableStateOf(CommandHistory.read(context)) }
+    LaunchedEffect(historyRefreshToken, assistant.status, activity) { history = CommandHistory.read(context) }
+
+    val status = assistant.status
+    val processing = !assistant.listening &&
+        listOf("Processing", "Starting", "Loading").any { status.startsWith(it) }
+    val idle = status.startsWith("Type a command")
+    fun leaveVoice() {
+        assistant.endVoice()
+        voice = false
+    }
+    BackHandler(voice || activity) { if (voice) leaveVoice() else activity = false }
+
+    fun send() {
+        val text = message.trim()
+        if (text.isEmpty() || processing) return
+        message = ""
+        assistant.send(text)
+    }
+
+    val millis = if (LocalKojoAnimationsEnabled.current) (320 / LocalKojoMotionSpeed.current).toInt() else 0
+    val width = LocalConfiguration.current.screenWidthDp
+    val orbSize by animateDpAsState(
+        minOf(if (voice) 340 else 240, width - 48).dp, tween(millis), label = "orbSize",
+    )
+    val enter = fadeIn(tween(millis)) + expandVertically(tween(millis))
+    val exit = fadeOut(tween(millis)) + shrinkVertically(tween(millis))
+    val orbState = when {
+        assistant.listening -> OrbState.LISTENING
+        processing -> OrbState.PROCESSING
+        else -> OrbState.IDLE
+    }
+
+    Page(bottom = {
+        AnimatedVisibility(!voice, enter = enter, exit = exit) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+                Ghost(if (!activity) "● Home" else "Home") { activity = false }
+                Ghost(if (activity) "● Activity" else "Activity") { activity = true }
+                Ghost("Settings", onClick = onOpenSettings)
+            }
+        }
+    }) {
+        if (activity) {
+            Label("Activity", 30, MaterialTheme.colorScheme.onBackground, true)
+            if (history.isEmpty()) Label("No commands yet.")
+            history.forEach { entry ->
+                RowCard(
+                    entry.command,
+                    "${entry.outcome} • ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(entry.timestamp))}",
+                )
+            }
+        } else {
+            if (voice) {
+                Box(Modifier.fillMaxWidth()) {
+                    IconButton(onClick = { leaveVoice() }) {
+                        Text("←", fontSize = 28.sp, modifier = Modifier.semantics { contentDescription = "Back" })
+                    }
+                }
+                Spacer(Modifier.height(48.dp))
+            }
+            AnimatedVisibility(!voice, enter = enter, exit = exit) {
+                val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Label(when { hour < 12 -> "Good morning."; hour < 17 -> "Good afternoon."; else -> "Good evening." })
+                    Label("I'm KOJO.", 32, MaterialTheme.colorScheme.onBackground, true)
+                }
+            }
+
+            Orb(orbSize, orbState)
+
+            if (voice) {
+                Label(
+                    when {
+                        assistant.listening -> "Listening..."
+                        processing -> "Processing..."
+                        else -> status
+                    },
+                    18, MaterialTheme.colorScheme.onBackground, true,
+                )
+                if (assistant.transcript.isNotBlank()) Label(assistant.transcript, 16)
+                if (!assistant.listening && !processing) Ghost("Speak again") { assistant.startVoice() }
+            }
+
+            AnimatedVisibility(!voice, enter = enter, exit = exit) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    ThemedPanel {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            BasicTextField(
+                                value = message,
+                                onValueChange = { message = it },
+                                modifier = Modifier.weight(1f).semantics { contentDescription = "Message" },
+                                textStyle = LocalTextStyle.current.copy(color = LocalContentColor.current, fontSize = 16.sp),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                                keyboardActions = KeyboardActions(onSend = { send() }),
+                                decorationBox = { field ->
+                                    if (message.isEmpty()) {
+                                        Text("Ask KOJO anything...", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    field()
+                                },
+                            )
+                            IconButton(onClick = { voice = true; assistant.startVoice() }, enabled = !processing) {
+                                Text("🎙", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Speak" })
+                            }
+                            IconButton(onClick = { send() }, enabled = message.isNotBlank() && !processing) {
+                                Text("➤", fontSize = 20.sp, color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.semantics { contentDescription = "Send" })
+                            }
+                        }
+                    }
+                    if (processing) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    else if (!idle) RowCard(assistant.transcript.ifBlank { "KOJO" }, status)
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Open Apps" to "Open ", "Make a Call" to "Call ", "Set an Alarm" to "Set an alarm for ")
+                            .forEach { (name, start) ->
+                                OutlinedButton({ message = start }, Modifier.weight(1f).heightIn(min = 64.dp)) {
+                                    Label(name, 12, MaterialTheme.colorScheme.onSurface)
+                                }
+                            }
+                    }
+                    RowCard("Floating assistant", if (kojoEnabled) "Active" else "Disabled") {
+                        Switch(kojoEnabled, onToggleKojo)
+                    }
+                    RowCard("Permissions", if (overlayPermissionGranted) "Overlay allowed" else "Overlay not allowed") {
+                        Ghost("Manage", onClick = onOpenPermissions)
+                    }
+                    Ghost("Speech engine test", onClick = onOpenSpeechTest)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LegacyV2Home(
     overlayPermissionGranted: Boolean,
     onOpenPermissions: () -> Unit,
     onOpenSettings: () -> Unit,
