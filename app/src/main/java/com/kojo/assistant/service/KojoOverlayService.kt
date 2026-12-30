@@ -194,6 +194,7 @@ class KojoOverlayService : Service() {
                                 Intent(this, CommandActivity::class.java)
                                     .putExtra(CommandActivity.EXTRA_START_VOICE, true)
                                     .putExtra(CommandActivity.EXTRA_TOGGLE_LISTENING, true)
+                                    .putExtra(CommandActivity.EXTRA_OVERLAY_SESSION, true)
                                     // Keep the recognizer host in a separate task from the visible app.
                                     .addFlags(
                                         Intent.FLAG_ACTIVITY_NEW_TASK or
