@@ -191,6 +191,7 @@ fun V2Home(
                         }
                         if (voicePermissionMessage.isNotBlank()) {
                             Text(voicePermissionMessage, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                            Ghost("Open app permission settings") { openAppSettings(context) }
                         }
                         if (processing) LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
