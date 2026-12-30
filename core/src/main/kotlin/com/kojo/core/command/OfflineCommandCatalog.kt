@@ -32,20 +32,20 @@ object OfflineCommandCatalog {
         OfflineCommandCategory("Flashlight", "Switch the phone flashlight on or off.", listOf(
             OfflineCommandEntry("Turn on flashlight", "Enable the flashlight.", listOf(
                 "Turn flashlight on", "Turn on flashlight", "Switch flashlight on",
-                "Switch on flashlight", "Flashlight on", "Turn the torch on", "Switch the torch on"
+                "Switch on flashlight", "Flashlight on", "Turn the torch on", "Switch the torch on", "Enable flashlight"
             )),
             OfflineCommandEntry("Turn off flashlight", "Disable the flashlight.", listOf(
                 "Turn flashlight off", "Turn off flashlight", "Switch flashlight off",
-                "Switch off flashlight", "Flashlight off", "Turn the torch off", "Switch the torch off"
+                "Switch off flashlight", "Flashlight off", "Turn the torch off", "Switch the torch off", "Disable flashlight"
             ))
         )),
         OfflineCommandCategory("Media volume", "Control media playback volume.", listOf(
             OfflineCommandEntry("Increase volume", "Raise media volume.", listOf(
-                "Increase media volume", "Increase volume", "Volume up", "Turn volume up", "Media volume up"
+                "Increase media volume", "Increase volume", "Volume up", "Turn volume up", "Media volume up", "Raise volume", "Make volume louder"
             )),
             OfflineCommandEntry("Decrease volume", "Lower media volume.", listOf(
                 "Decrease media volume", "Lower media volume", "Decrease volume",
-                "Volume down", "Turn volume down", "Media volume down"
+                "Volume down", "Turn volume down", "Media volume down", "Lower the volume", "Make volume quieter"
             )),
             OfflineCommandEntry("Set volume level", "Set media volume to a percentage.",
                 listOf("Set volume to 50 percent", "Set media volume to 50%"),

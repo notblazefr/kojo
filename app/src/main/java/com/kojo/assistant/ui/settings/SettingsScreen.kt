@@ -1,5 +1,8 @@
 package com.kojo.assistant.ui.settings
 
+import com.kojo.assistant.ui.v2.KOJO_V2
+import com.kojo.assistant.ui.v2.V2Settings
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +17,7 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
+    if (KOJO_V2) { V2Settings(onBack); return }
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,

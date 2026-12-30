@@ -2,9 +2,9 @@ name: Android CI
 
 on:
   push:
-    branches: [main, "phase-0/**", "phase-1/**", "kojo/**"]
+    branches: [main, "phase-0/**", "phase-1/**", "kojo/**", "feat/**", "integration/**"]
   pull_request:
-    branches: [main, "phase-0/**", "kojo/**"]
+    branches: [main, "phase-0/**", "kojo/**", "feat/**", "integration/**"]
 
 concurrency:
   group: kojo-android-${{ github.event.pull_request.number || github.ref }}

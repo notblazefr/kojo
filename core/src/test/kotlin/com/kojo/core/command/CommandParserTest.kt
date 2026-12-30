@@ -55,6 +55,13 @@ class CommandParserTest {
         assertTrue(CommandParser.parse("set volume to 120") is CommandParseResult.Unclear)
     }
 
+    @Test fun parsesExpandedFlashlightAndVolumeVariants() {
+        assertEquals(CommandParseResult.Parsed(KojoCommand.SetFlashlight(true)), CommandParser.parse("enable flashlight"))
+        assertEquals(CommandParseResult.Parsed(KojoCommand.SetFlashlight(false)), CommandParser.parse("disable flashlight"))
+        assertEquals(CommandParseResult.Parsed(KojoCommand.SetMediaVolume(increase = true)), CommandParser.parse("raise volume"))
+        assertEquals(CommandParseResult.Parsed(KojoCommand.SetMediaVolume(increase = false)), CommandParser.parse("make volume quieter"))
+    }
+
     @Test fun everyPublishedOfflineCatalogueVariantParses() {
         OfflineCommandCatalog.categories
             .flatMap { it.commands }
