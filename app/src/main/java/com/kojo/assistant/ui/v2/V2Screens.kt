@@ -155,7 +155,10 @@ private fun Permission(title: String, why: String, granted: Boolean, onEnable: (
     }
 
 @Composable
-fun V2Settings(onBack: () -> Unit) = Page {
+fun V2Settings(onBack: () -> Unit) = com.kojo.assistant.ui.theme.KojoThemeSettings(onBack)
+
+@Composable
+private fun LegacyV2Settings(onBack: () -> Unit) = Page {
     val context = LocalContext.current
     val preferences = remember(context) {
         context.getSharedPreferences(KojoAppearance.PREFS, android.content.Context.MODE_PRIVATE)
