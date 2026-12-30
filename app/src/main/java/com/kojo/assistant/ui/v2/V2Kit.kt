@@ -194,6 +194,7 @@ fun Orb(size: Dp, state: OrbState = OrbState.IDLE, modifier: Modifier = Modifier
 
 @Composable
 fun Page(bottom: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
+    com.kojo.assistant.ui.theme.ThemedPage(bottom, content); return
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
         Column(Modifier.safeDrawingPadding().padding(horizontal = 24.dp, vertical = 16.dp)) {
             Column(
@@ -215,6 +216,7 @@ fun Label(text: String, size: Int = 14, color: Color = Soft, bold: Boolean = fal
 
 @Composable
 fun RowCard(title: String, detail: String, end: @Composable () -> Unit = {}) {
+    com.kojo.assistant.ui.theme.ThemedRow(title, detail, end); return
     Surface(
         Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
@@ -231,11 +233,14 @@ fun RowCard(title: String, detail: String, end: @Composable () -> Unit = {}) {
 }
 
 @Composable
-fun Primary(text: String, enabled: Boolean = true, onClick: () -> Unit) = Button(
+fun Primary(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+    com.kojo.assistant.ui.theme.ThemedButton(text, enabled, onClick); return
+    Button(
     onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled,
     shape = RoundedCornerShape(16.dp),
     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
 ) { Text(text, fontWeight = FontWeight.Bold) }
+}
 
 @Composable
 fun Ghost(text: String, enabled: Boolean = true, onClick: () -> Unit) =
