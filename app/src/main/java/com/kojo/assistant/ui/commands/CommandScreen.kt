@@ -368,7 +368,7 @@ fun CommandScreen(
         }
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(overlaySession) {
         val endTaskReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: android.content.Context?, intent: Intent?) {
                 when (intent?.action) {
