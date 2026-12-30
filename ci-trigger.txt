@@ -1,1 +1,1 @@
-Temporary CI trigger for KOJO activation and appearance validation.
+Temporary CI trigger for six-theme validation.
