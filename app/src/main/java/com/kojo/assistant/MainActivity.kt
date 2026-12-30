@@ -20,6 +20,7 @@ import com.kojo.assistant.ui.theme.KojoTheme
 class MainActivity : ComponentActivity() {
     private var overlayPermissionGranted by mutableStateOf(false)
     private var currentScreen by mutableStateOf(AppScreen.HOME)
+    private var permissionsReturnScreen by mutableStateOf(AppScreen.HOME)
     private var kojoEnabled by mutableStateOf(false)
     private var showSplash by mutableStateOf(false)
     private var historyRefreshToken by mutableStateOf(0)
@@ -38,7 +39,7 @@ class MainActivity : ComponentActivity() {
                 when (currentScreen) {
                     AppScreen.HOME -> HomeScreen(
                         overlayPermissionGranted = overlayPermissionGranted,
-                        onOpenPermissions = { currentScreen = AppScreen.PERMISSIONS },
+                        onOpenPermissions = { permissionsReturnScreen = AppScreen.HOME; currentScreen = AppScreen.PERMISSIONS },
                         onOpenSettings = { currentScreen = AppScreen.SETTINGS },
                         onOpenSpeechTest = { startActivity(Intent(this, SpeechEngineTestActivity::class.java)) },
                         onOpenCommands = { startActivity(Intent(this, CommandActivity::class.java)) },
@@ -48,11 +49,12 @@ class MainActivity : ComponentActivity() {
                     )
                     AppScreen.PERMISSIONS -> PermissionsScreen(
                         overlayPermissionGranted = overlayPermissionGranted,
-                        onBack = { currentScreen = AppScreen.HOME },
+                        onBack = { currentScreen = permissionsReturnScreen },
                         onRequestOverlayPermission = ::openOverlayPermissionSettings,
                     )
                     AppScreen.SETTINGS -> SettingsScreen(
                         onBack = { currentScreen = AppScreen.HOME },
+                        onOpenPermissions = { permissionsReturnScreen = AppScreen.SETTINGS; currentScreen = AppScreen.PERMISSIONS },
                     )
                 }
                 if (showSplash) {
