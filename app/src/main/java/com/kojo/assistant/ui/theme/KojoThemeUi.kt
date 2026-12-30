@@ -237,7 +237,7 @@ fun ThemedButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
 }
 
 @Composable
-fun KojoThemeSettings(onBack: () -> Unit) = ThemedPage(bottom = {}) {
+fun KojoThemeSettings(onBack: () -> Unit, onOpenPermissions: () -> Unit) = ThemedPage(bottom = {}) {
     val context = LocalContext.current
     val (prefs, version) = rememberPrefs()
     val current = LocalKojoSpec.current
@@ -293,11 +293,8 @@ fun KojoThemeSettings(onBack: () -> Unit) = ThemedPage(bottom = {}) {
     toggle("Animations", "Orb and interface motion", KojoAppearance.KEY_ANIMATIONS)
     toggle("Ambient motion", "Background movement", KojoThemes.KEY_AMBIENT)
     toggle("Visual effects", "Textures and glow", KojoThemes.KEY_EFFECTS)
-    ThemedRow("Permissions", "Android app settings") {
-        TextButton({
-            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.parse("package:${context.packageName}")))
-        }) { Text("Open") }
+    ThemedRow("Permissions", "Microphone, contacts, calls and floating assistant") {
+        TextButton(onOpenPermissions) { Text("Manage") }
     }
     ThemedRow("About KOJO", "Version " +
         (context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "Unknown"))
