@@ -101,12 +101,12 @@ fun V2Command(
             Label("KOJO IS LISTENING", 13, MaterialTheme.colorScheme.primary, true)
             Orb(330.dp, OrbState.LISTENING)
             Label("Tell me what you need.", 24, androidx.compose.ui.graphics.Color.White, true)
-            if (transcript.isNotBlank()) Label("“$transcript”", 20, Pale)
-            Label("● Microphone on", 13, Lavender)
+            if (transcript.isNotBlank()) Label("“$transcript”", 20, MaterialTheme.colorScheme.onSurface)
+            Label("● Microphone on", 13, MaterialTheme.colorScheme.primary)
             Primary("■ Stop", onClick = onStop)
         }
         processing -> {
-            Label("PROCESSING", 13, Lavender, true)
+            Label("PROCESSING", 13, MaterialTheme.colorScheme.primary, true)
             Orb(330.dp, OrbState.PROCESSING)
             Label(status, 18)
         }
