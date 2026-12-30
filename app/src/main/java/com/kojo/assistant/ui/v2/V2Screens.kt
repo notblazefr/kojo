@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.kojo.assistant.ui.activity.CommandHistory
+import com.kojo.assistant.ui.theme.KojoAppearance
 import java.text.DateFormat
 import java.util.Date
 import java.util.Calendar
@@ -72,11 +73,11 @@ fun V2Home(
             Label("Tap the orb to speak to KOJO.", 13)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Open Apps", "Make a Call", "Set an Alarm").forEach { name ->
-                    OutlinedButton(onOpenCommands, Modifier.weight(1f).heightIn(min = 64.dp)) { Label(name, 12, Pale) }
+                    OutlinedButton(onOpenCommands, Modifier.weight(1f).heightIn(min = 64.dp)) { Label(name, 12, MaterialTheme.colorScheme.onSurface) }
                 }
             }
             RowCard("Floating assistant", if (kojoEnabled) "Active" else "Disabled") {
-                Switch(kojoEnabled, onToggleKojo, colors = SwitchDefaults.colors(checkedTrackColor = Violet))
+                Switch(kojoEnabled, onToggleKojo, colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary))
             }
             RowCard("Permissions", if (overlayPermissionGranted) "Overlay allowed" else "Overlay not allowed") {
                 Ghost("Manage", onClick = onOpenPermissions)
@@ -97,7 +98,7 @@ fun V2Command(
     val done = !listening && status.startsWith("Command completed")
     when {
         listening -> {
-            Label("KOJO IS LISTENING", 13, Lavender, true)
+            Label("KOJO IS LISTENING", 13, MaterialTheme.colorScheme.primary, true)
             Orb(330.dp, OrbState.LISTENING)
             Label("Tell me what you need.", 24, androidx.compose.ui.graphics.Color.White, true)
             if (transcript.isNotBlank()) Label("“$transcript”", 20, Pale)
@@ -155,15 +156,76 @@ private fun Permission(title: String, why: String, granted: Boolean, onEnable: (
 @Composable
 fun V2Settings(onBack: () -> Unit) = Page {
     val context = LocalContext.current
+    val preferences = remember(context) {
+        context.getSharedPreferences(KojoAppearance.PREFS, android.content.Context.MODE_PRIVATE)
+    }
+    var accent by remember(preferences) {
+        mutableStateOf(preferences.getString(KojoAppearance.KEY_ACCENT, KojoAppearance.DEFAULT_ACCENT) ?: KojoAppearance.DEFAULT_ACCENT)
+    }
+    var animations by remember(preferences) {
+        mutableStateOf(preferences.getBoolean(KojoAppearance.KEY_ANIMATIONS, true))
+    }
+    var motion by remember(preferences) {
+        mutableStateOf(preferences.getString(KojoAppearance.KEY_MOTION, KojoAppearance.DEFAULT_MOTION) ?: KojoAppearance.DEFAULT_MOTION)
+    }
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "Unknown" }
+
     Ghost("‹ Back", onClick = onBack)
     Label("Settings", 30, androidx.compose.ui.graphics.Color.White, true)
-    Label("ASSISTANT", 12, Lavender, true)
+    Label("ASSISTANT", 12, MaterialTheme.colorScheme.primary, true)
     listOf("Voice preferences", "Language", "Assistant behaviour").forEach { RowCard(it, "Unavailable") }
-    Label("APPEARANCE", 12, Lavender, true)
-    RowCard("Dark theme", "Always on")
-    RowCard("Accent and animation", "Unavailable")
-    Label("APPLICATION", 12, Lavender, true)
+
+    Label("APPEARANCE", 12, MaterialTheme.colorScheme.primary, true)
+    Label("Accent colour", 14, MaterialTheme.colorScheme.onSurfaceVariant, true)
+    listOf(
+        "violet" to "Cyber Violet",
+        "cyan" to "Cyber Cyan",
+        "rose" to "Neon Rose",
+        "gold" to "Solar Gold",
+    ).forEach { (key, name) ->
+        RowCard(name, if (accent == key) "Selected" else "Apply $name") {
+            RadioButton(
+                selected = accent == key,
+                onClick = {
+                    accent = key
+                    preferences.edit().putString(KojoAppearance.KEY_ACCENT, key).apply()
+                },
+                colors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colorScheme.primary),
+            )
+        }
+    }
+
+    RowCard("Orb animation", if (animations) "Motion enabled" else "Static orb") {
+        Switch(
+            checked = animations,
+            onCheckedChange = {
+                animations = it
+                preferences.edit().putBoolean(KojoAppearance.KEY_ANIMATIONS, it).apply()
+            },
+            colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary),
+        )
+    }
+
+    Label("MOTION INTENSITY", 12, MaterialTheme.colorScheme.primary, true)
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+        listOf("subtle" to "Subtle", "normal" to "Normal", "energetic" to "Energetic").forEach { (key, name) ->
+            OutlinedButton(
+                onClick = {
+                    motion = key
+                    preferences.edit().putString(KojoAppearance.KEY_MOTION, key).apply()
+                },
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(
+                    name,
+                    color = if (motion == key) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.sp,
+                )
+            }
+        }
+    }
+
+    Label("APPLICATION", 12, MaterialTheme.colorScheme.primary, true)
     RowCard("Permissions", "Android app settings") { Ghost("Open") { openAppSettings(context) } }
     RowCard("About KOJO", "Version $version")
 }
