@@ -16,8 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onOpenPermissions: () -> Unit) {
-    if (KOJO_V2) { V2Settings(onBack, onOpenPermissions); return }
+fun SettingsScreen(onBack: () -> Unit, onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKojo: (Boolean) -> Unit) {
+    if (KOJO_V2) { V2Settings(onBack, onOpenPermissions, kojoEnabled, onToggleKojo); return }
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
