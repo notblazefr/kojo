@@ -2,7 +2,7 @@ name: KOJO V2 Android CI
 
 on:
   push:
-    branches: ["feat/kojo-v2-ui", "feat/kojo-electric-border", "feat/kojo-plasma-orb", "feat/kojo-reference-orb", "feat/kojo-activation-themes"]
+    branches: ["feat/kojo-v2-ui", "feat/kojo-electric-border", "feat/kojo-plasma-orb", "feat/kojo-reference-orb", "feat/kojo-activation-themes", "feat/kojo-home-interaction"]
   workflow_dispatch:
 
 concurrency:
