@@ -1,5 +1,8 @@
 package com.kojo.assistant.ui.home
 
+import com.kojo.assistant.ui.v2.KOJO_V2
+import com.kojo.assistant.ui.v2.V2Home
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,9 +33,17 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenSpeechTest: () -> Unit,
     onOpenCommands: () -> Unit,
+    onOpenOfflineCommands: () -> Unit,
     kojoEnabled: Boolean,
     onToggleKojo: (Boolean) -> Unit,
+    historyRefreshToken: Int,
 ) {
+    if (KOJO_V2) {
+        V2Home(overlayPermissionGranted, onOpenPermissions, onOpenSettings,
+            onOpenSpeechTest, onOpenCommands, onOpenOfflineCommands, kojoEnabled, onToggleKojo, historyRefreshToken)
+        return
+    }
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
@@ -118,6 +129,9 @@ fun HomeScreen(
             Spacer(Modifier.height(4.dp))
             Button(onClick = onOpenCommands, modifier = Modifier.fillMaxWidth()) {
                 Text("Try KOJO commands")
+            }
+            OutlinedButton(onClick = onOpenOfflineCommands, modifier = Modifier.fillMaxWidth()) {
+                Text("Offline command guide")
             }
             OutlinedButton(onClick = onOpenSpeechTest, modifier = Modifier.fillMaxWidth()) {
                 Text("Speech engine test")
