@@ -330,7 +330,7 @@ private fun Permission(title: String, why: String, granted: Boolean, onEnable: (
     }
 
 @Composable
-fun V2Settings(onBack: () -> Unit, onOpenPermissions: () -> Unit) = com.kojo.assistant.ui.theme.KojoThemeSettings(onBack, onOpenPermissions)
+fun V2Settings(onBack: () -> Unit, onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKojo: (Boolean) -> Unit) = com.kojo.assistant.ui.theme.KojoThemeSettings(onBack, onOpenPermissions, kojoEnabled, onToggleKojo)
 
 @Composable
 private fun LegacyV2Settings(onBack: () -> Unit) = Page {
