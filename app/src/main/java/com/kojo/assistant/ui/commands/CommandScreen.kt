@@ -57,7 +57,11 @@ import org.vosk.android.SpeechService
 import java.io.File
 
 @Composable
-fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
+fun CommandScreen(
+    onBack: () -> Unit,
+    autoStartVoice: Boolean = false,
+    overlaySession: Boolean = false,
+) {
     val context = LocalContext.current
     val handler = remember { Handler(Looper.getMainLooper()) }
     val executor = remember(context) { AndroidCommandExecutor(context) }
@@ -348,7 +352,8 @@ fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
         if (autoStartVoice) startAndroidVoice()
     }
 
-    LaunchedEffect(status) {
+    LaunchedEffect(status, overlaySession) {
+        if (!overlaySession) return@LaunchedEffect
         val active = context.getSharedPreferences(KojoOverlayService.PREFS, android.content.Context.MODE_PRIVATE)
             .getBoolean(KojoOverlayService.KEY_ENABLED, false)
         if (active) {
@@ -389,7 +394,9 @@ fun CommandScreen(onBack: () -> Unit, autoStartVoice: Boolean = false) {
         onDispose {
             context.unregisterReceiver(endTaskReceiver)
             followUpStop[0]?.let(handler::removeCallbacks)
-            context.startService(Intent(context, KojoOverlayService::class.java).apply { action = KojoOverlayService.ACTION_HIDE_STATUS })
+            if (overlaySession) {
+                context.startService(Intent(context, KojoOverlayService::class.java).apply { action = KojoOverlayService.ACTION_HIDE_STATUS })
+            }
             voskService?.stop()
             voskService?.shutdown()
             androidRecognizer?.cancel()
