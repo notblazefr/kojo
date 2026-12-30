@@ -390,8 +390,8 @@ fun CommandScreen(
                         stopVoice()
                         status = "Task cancelled."
                     }
-                    // The floating button belongs to CommandActivity, never to Home.
-                    KojoOverlayService.ACTION_TOGGLE_LISTENING -> if (home == null) toggleVoice()
+                    // Keep floating-button activation available even while Home is visible.
+                    KojoOverlayService.ACTION_TOGGLE_LISTENING -> toggleVoice()
                 }
             }
         }
