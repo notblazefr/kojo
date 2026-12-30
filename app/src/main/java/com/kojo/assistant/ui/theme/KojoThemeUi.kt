@@ -1,5 +1,13 @@
 package com.kojo.assistant.ui.theme
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.Role
+import com.kojo.assistant.ui.v2.KojoOrb
+import com.kojo.assistant.ui.v2.OrbStyle
+import com.kojo.assistant.ui.v2.rememberOrbStyle
+import com.kojo.assistant.ui.v2.saveOrbStyle
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -246,9 +254,46 @@ fun KojoThemeSettings(onBack: () -> Unit, onOpenPermissions: () -> Unit, kojoEna
     val motion = remember(version) {
         prefs.getString(KojoAppearance.KEY_MOTION, KojoAppearance.DEFAULT_MOTION) ?: KojoAppearance.DEFAULT_MOTION
     }
-    TextButton(onBack) { Text("‹ Back") }
-    Text("Appearance", fontSize = 30.sp)
+    val orbStyle = rememberOrbStyle()
+    var choosingOrb by rememberSaveable { mutableStateOf(false) }
+    BackHandler(choosingOrb) { choosingOrb = false }
 
+    if (choosingOrb) {
+        TextButton({ choosingOrb = false }) { Text("‹ Back") }
+        Text("Orb", fontSize = 30.sp)
+        OrbStyle.entries.forEach { style ->
+            val selected = style == orbStyle
+            ThemedPanel(
+                Modifier
+                    .border(if (selected) 2.dp else 0.dp,
+                        if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                        RoundedCornerShape(16.dp))
+                    .selectable(selected, role = Role.RadioButton) { saveOrbStyle(context, style) },
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    KojoOrb(style, 96.dp)
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text(style.title, fontSize = 17.sp)
+                        Text(style.description, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (selected) "● Selected" else "○ Select", fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
+    } else {
+    TextButton(onBack) { Text("‹ Back") }
+    Text("Settings", fontSize = 30.sp)
+    Text("CUSTOMISATION", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+    ThemedPanel(Modifier.clickable { choosingOrb = true }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Orb", fontSize = 16.sp)
+                Text(orbStyle.title, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text("›", fontSize = 22.sp)
+        }
+    }
     CompositionLocalProvider(LocalKojoSpec provides preview, LocalContentColor provides Color(preview.ink)) {
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(preview.background))
@@ -293,12 +338,15 @@ fun KojoThemeSettings(onBack: () -> Unit, onOpenPermissions: () -> Unit, kojoEna
     toggle("Animations", "Orb and interface motion", KojoAppearance.KEY_ANIMATIONS)
     toggle("Ambient motion", "Background movement", KojoThemes.KEY_AMBIENT)
     toggle("Visual effects", "Textures and glow", KojoThemes.KEY_EFFECTS)
+    Text("ASSISTANT", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
     ThemedRow("Floating assistant", if (kojoEnabled) "Enabled" else "Disabled") {
         Switch(kojoEnabled, onToggleKojo)
     }
+    Text("APPLICATION", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
     ThemedRow("Permissions", "Microphone, contacts, calls and floating assistant") {
         TextButton(onOpenPermissions) { Text("Manage") }
     }
     ThemedRow("About KOJO", "Version " +
         (context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "Unknown"))
+    }
 }

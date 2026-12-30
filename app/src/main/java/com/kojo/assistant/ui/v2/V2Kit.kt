@@ -38,7 +38,7 @@ enum class OrbState { IDLE, LISTENING, PROCESSING, RESPONDING }
 
 @Composable
 fun Orb(size: Dp, state: OrbState = OrbState.IDLE, modifier: Modifier = Modifier) {
-    ReferenceOrb(size, state, modifier)
+    KojoOrb(rememberOrbStyle(), size, state, modifier)
     return
     PlasmaCoreOrb(
         size = size,
