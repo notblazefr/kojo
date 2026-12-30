@@ -194,7 +194,7 @@ fun Orb(size: Dp, state: OrbState = OrbState.IDLE, modifier: Modifier = Modifier
 
 @Composable
 fun Page(bottom: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
-    Surface(Modifier.fillMaxSize(), color = Black, contentColor = Color.White) {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
         Column(Modifier.safeDrawingPadding().padding(horizontal = 24.dp, vertical = 16.dp)) {
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -209,21 +209,21 @@ fun Page(bottom: @Composable () -> Unit = {}, content: @Composable ColumnScope.(
 
 @Composable
 fun Label(text: String, size: Int = 14, color: Color = Soft, bold: Boolean = false) = Text(
-    text, color = color, fontSize = size.sp, textAlign = TextAlign.Center,
+    text, color = if (color == Soft) MaterialTheme.colorScheme.onSurfaceVariant else color, fontSize = size.sp, textAlign = TextAlign.Center,
     fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
 )
 
 @Composable
 fun RowCard(title: String, detail: String, end: @Composable () -> Unit = {}) {
     Surface(
-        Modifier.fillMaxWidth(), color = CardBg, contentColor = Color.White,
-        shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, Lavender.copy(alpha = 0.14f)),
+        Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).background(Violet, RoundedCornerShape(4.dp)))
+            Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp)))
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(title, fontWeight = FontWeight.Bold)
-                Text(detail, color = Soft, fontSize = 13.sp)
+                Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
             }
             end()
         }
@@ -234,9 +234,9 @@ fun RowCard(title: String, detail: String, end: @Composable () -> Unit = {}) {
 fun Primary(text: String, enabled: Boolean = true, onClick: () -> Unit) = Button(
     onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled,
     shape = RoundedCornerShape(16.dp),
-    colors = ButtonDefaults.buttonColors(containerColor = Violet, contentColor = Black),
+    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
 ) { Text(text, fontWeight = FontWeight.Bold) }
 
 @Composable
 fun Ghost(text: String, enabled: Boolean = true, onClick: () -> Unit) =
-    TextButton(onClick, enabled = enabled) { Text(text, color = if (enabled) Pale else Soft) }
+    TextButton(onClick, enabled = enabled) { Text(text, color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant) }
