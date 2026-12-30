@@ -37,6 +37,7 @@ data class BorderStyle(
     val violet: Int = 0xFFA855F7.toInt(),
     val blue: Int = 0xFF3B82F6.toInt(),
     val red: Int = 0xFFF87171.toInt(),
+    val corner: Float = 0.5f,
 )
 
 class ElectricBorder(private val view: View, private val style: BorderStyle = BorderStyle()) :
@@ -126,7 +127,8 @@ class ElectricBorder(private val view: View, private val style: BorderStyle = Bo
         builtH = view.height
         rect.set(inset, inset, view.width - inset, view.height - inset)
         outline.reset()
-        outline.addRoundRect(rect, rect.height() / 2f, rect.height() / 2f, Path.Direction.CW)
+        val r = rect.height() * style.corner
+        outline.addRoundRect(rect, r, r, Path.Direction.CW)
         measure.setPath(outline, true)
         aurora = SweepGradient(
             rect.centerX(), rect.centerY(),
