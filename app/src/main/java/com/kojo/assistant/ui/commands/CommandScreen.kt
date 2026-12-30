@@ -1,5 +1,6 @@
 package com.kojo.assistant.ui.commands
 
+import androidx.compose.runtime.rememberUpdatedState
 import com.kojo.assistant.ui.v2.KOJO_V2
 import com.kojo.assistant.ui.v2.V2Command
 
@@ -56,11 +57,22 @@ import org.vosk.Recognizer
 import org.vosk.android.SpeechService
 import java.io.File
 
+class HomeAssistant(
+    val listening: Boolean,
+    val transcript: String,
+    val status: String,
+    val send: (String) -> Unit,
+    val startVoice: () -> Unit,
+    val endVoice: () -> Unit,
+)
+
 @Composable
 fun CommandScreen(
     onBack: () -> Unit,
     autoStartVoice: Boolean = false,
     overlaySession: Boolean = false,
+    // When set, this screen's logic drives the given UI (used by Home) instead of its own.
+    home: (@Composable (HomeAssistant) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val handler = remember { Handler(Looper.getMainLooper()) }
@@ -378,7 +390,8 @@ fun CommandScreen(
                         stopVoice()
                         status = "Task cancelled."
                     }
-                    KojoOverlayService.ACTION_TOGGLE_LISTENING -> toggleVoice()
+                    // The floating button belongs to CommandActivity, never to Home.
+                    KojoOverlayService.ACTION_TOGGLE_LISTENING -> if (home == null) toggleVoice()
                 }
             }
         }
@@ -394,6 +407,7 @@ fun CommandScreen(
         onDispose {
             context.unregisterReceiver(endTaskReceiver)
             followUpStop[0]?.let(handler::removeCallbacks)
+            if (home != null) handler.removeCallbacksAndMessages(null)
             if (overlaySession) {
                 context.startService(Intent(context, KojoOverlayService::class.java).apply { action = KojoOverlayService.ACTION_HIDE_STATUS })
             }
@@ -403,6 +417,45 @@ fun CommandScreen(
             androidRecognizer?.destroy()
             voskModel?.close()
         }
+    }
+
+    if (home != null) {
+        // Also cancels a queued follow-up, which would otherwise reopen the microphone.
+        fun endSession() {
+            val active = listening || status.contains("follow-up") ||
+                status.startsWith("Starting") || status.startsWith("Loading") || status.startsWith("Processing")
+            if (!active) return
+            handler.removeCallbacksAndMessages(null)
+            followUpStop[0] = null
+            pendingListen = false
+            stopVoice()
+            status = if (status.startsWith("Command completed")) "Command completed." else "Listening stopped."
+        }
+        val lifecycle = (context as? androidx.lifecycle.LifecycleOwner)?.lifecycle
+        val latestEndSession by rememberUpdatedState(::endSession)
+        DisposableEffect(lifecycle) {
+            val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) latestEndSession()
+            }
+            lifecycle?.addObserver(observer)
+            onDispose { lifecycle?.removeObserver(observer) }
+        }
+        home(
+            HomeAssistant(
+                listening = listening,
+                transcript = transcript,
+                status = status,
+                send = { text ->
+                    endSession()
+                    transcript = text
+                    status = "Processing command…"
+                    handler.postDelayed({ handleText(text) }, 220L)
+                },
+                startVoice = { startAndroidVoice() },
+                endVoice = { endSession() },
+            )
+        )
+        return
     }
 
     if (KOJO_V2) {
