@@ -40,7 +40,11 @@ class KojoIslandView(context: Context) : View(context) {
     private var active = true
     private var mode = "listening"
     private var phase = 0f
-    private val border = ElectricBorder(this)
+    private val theme = com.kojo.assistant.ui.theme.KojoThemes.current(context)
+    private val border = ElectricBorder(this, BorderStyle(
+        cyan = theme.accent.toInt(), violet = theme.accent2.toInt(),
+        blue = theme.accent2.toInt(), corner = theme.islandCorner,
+    ))
     private val animator = ValueAnimator.ofFloat(0f, (2f * PI).toFloat()).apply {
         duration = 1250L
         repeatCount = ValueAnimator.INFINITE
@@ -90,6 +94,8 @@ class KojoIslandView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        drawThemed(canvas)
+        return
         val w = width.toFloat()
         val h = height.toFloat()
         val radius = h / 2f
@@ -134,6 +140,31 @@ class KojoIslandView(context: Context) : View(context) {
             canvas.drawLine(x, centerY - barHeight / 2f, x, centerY + barHeight / 2f, barPaint)
         }
         border.draw(canvas, 2f * density)
+    }
+
+    private fun drawThemed(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val d = density
+        val r = (h - 4 * d) * theme.islandCorner
+        pill.shader = null
+        pill.color = theme.background.toInt()
+        canvas.drawRoundRect(2 * d, 2 * d, w - 2 * d, h - 2 * d, r, r, pill)
+        dot.shader = null
+        dot.color = theme.accent.toInt()
+        canvas.drawCircle(22 * d, h / 2, 4 * d, dot)
+        textPaint.color = theme.ink.toInt()
+        textPaint.typeface = android.graphics.Typeface.create(theme.font, android.graphics.Typeface.BOLD)
+        canvas.drawText(label, 38 * d, h / 2 - (textPaint.ascent() + textPaint.descent()) / 2, textPaint)
+        barPaint.color = theme.accent.toInt()
+        barPaint.strokeWidth = 3 * d
+        for (i in 0..3) {
+            val level = if (active) kotlin.math.abs(kotlin.math.sin(phase + i)) else 0.2f
+            val x = w - 42 * d + i * 7 * d
+            val half = (3 + 8 * level) * d
+            canvas.drawLine(x, h / 2 - half, x, h / 2 + half, barPaint)
+        }
+        border.draw(canvas, 2 * d)
     }
 
     override fun onWindowVisibilityChanged(visibility: Int) {
