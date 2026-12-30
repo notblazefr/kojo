@@ -59,15 +59,28 @@ fun V2Home(
     var voice by rememberSaveable { mutableStateOf(false) }
     var message by rememberSaveable { mutableStateOf("") }
     var submitting by remember { mutableStateOf(false) }
+    var voicePermissionMessage by remember { mutableStateOf("") }
     val context = LocalContext.current
     var history by remember { mutableStateOf(CommandHistory.read(context)) }
     LaunchedEffect(historyRefreshToken, assistant.status, activity) { history = CommandHistory.read(context) }
+
+    val microphoneLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            voicePermissionMessage = ""
+            voice = true
+            assistant.startVoice()
+        } else {
+            voice = false
+            voicePermissionMessage = "Microphone access is needed for voice commands. You can enable it in Settings → Permissions."
+        }
+    }
 
     val status = assistant.status
     val processing = !assistant.listening &&
         listOf("Processing", "Starting", "Loading").any { status.startsWith(it) }
     LaunchedEffect(status) { if (!processing) submitting = false }
-    val idle = status.startsWith("Type a command")
     fun leaveVoice() {
         assistant.endVoice()
         voice = false
@@ -97,15 +110,15 @@ fun V2Home(
 
     Page(bottom = {
         AnimatedVisibility(!voice, enter = enter, exit = exit) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 Ghost(if (!activity) "● Home" else "Home") { activity = false }
-                Ghost(if (activity) "● Activity" else "Activity") { activity = true }
+                Ghost(if (activity) "● History" else "History") { activity = true }
                 Ghost("Settings", onClick = onOpenSettings)
             }
         }
     }) {
         if (activity) {
-            Label("Activity", 30, MaterialTheme.colorScheme.onBackground, true)
+            Label("History", 26, MaterialTheme.colorScheme.onBackground, true)
             if (history.isEmpty()) Label("No commands yet.")
             history.forEach { entry ->
                 RowCard(
@@ -120,81 +133,67 @@ fun V2Home(
                         Text("←", fontSize = 28.sp, modifier = Modifier.semantics { contentDescription = "Back" })
                     }
                 }
-                Spacer(Modifier.height(48.dp))
+                Spacer(Modifier.height(32.dp))
             }
-            AnimatedVisibility(!voice, enter = enter, exit = exit) {
-                val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Label(when { hour < 12 -> "Good morning."; hour < 17 -> "Good afternoon."; else -> "Good evening." })
-                    Label("I'm KOJO.", 32, MaterialTheme.colorScheme.onBackground, true)
-                }
-            }
-
-            Orb(orbSize, orbState)
-
-            if (voice) {
-                Label(
-                    when {
-                        assistant.listening -> "Listening..."
-                        processing -> "Processing..."
-                        else -> status
-                    },
-                    18, MaterialTheme.colorScheme.onBackground, true,
-                )
-                if (assistant.transcript.isNotBlank()) Label(assistant.transcript, 16)
-                if (!assistant.listening && !processing) Ghost("Speak again") { assistant.startVoice() }
-            }
-
-            AnimatedVisibility(!voice, enter = enter, exit = exit) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    ThemedPanel {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            BasicTextField(
-                                value = message,
-                                onValueChange = { message = it },
-                                modifier = Modifier.weight(1f).semantics { contentDescription = "Message" },
-                                textStyle = LocalTextStyle.current.copy(color = LocalContentColor.current, fontSize = 16.sp),
-                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                                keyboardActions = KeyboardActions(onSend = { send() }),
-                                decorationBox = { field ->
-                                    if (message.isEmpty()) {
-                                        Text("Ask KOJO anything...", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    field()
-                                },
-                            )
-                            IconButton(onClick = { voice = true; assistant.startVoice() }, enabled = !processing) {
-                                Text("🎙", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Speak" })
-                            }
-                            IconButton(onClick = { send() }, enabled = message.isNotBlank() && !processing) {
-                                Text("➤", fontSize = 20.sp, color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.semantics { contentDescription = "Send" })
-                            }
-                        }
-                    }
-                    if (processing) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    else if (!idle) RowCard(assistant.transcript.ifBlank { "KOJO" }, status)
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("Open Apps" to "Open ", "Make a Call" to "Call ", "Set an Alarm" to "Set an alarm for ")
-                            .forEach { (name, start) ->
-                                OutlinedButton({ message = start }, Modifier.weight(1f).heightIn(min = 64.dp)) {
-                                    Label(name, 12, MaterialTheme.colorScheme.onSurface)
+            Box(
+                Modifier.fillMaxWidth().weight(1f, fill = true),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Orb(orbSize, orbState)
+                    if (voice) {
+                        Label(
+                            when {
+                                assistant.listening -> "Listening..."
+                                processing -> "Processing..."
+                                else -> status
+                            },
+                            18, MaterialTheme.colorScheme.onBackground, true,
+                        )
+                        if (assistant.transcript.isNotBlank()) Label(assistant.transcript, 16)
+                        if (!assistant.listening && !processing) Ghost("Speak again") { assistant.startVoice() }
+                    } else {
+                        ThemedPanel {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                BasicTextField(
+                                    value = message,
+                                    onValueChange = { message = it },
+                                    modifier = Modifier.weight(1f).semantics { contentDescription = "Message" },
+                                    textStyle = LocalTextStyle.current.copy(color = LocalContentColor.current, fontSize = 16.sp),
+                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                                    keyboardActions = KeyboardActions(onSend = { send() }),
+                                    decorationBox = { field ->
+                                        if (message.isEmpty()) Text("Message KOJO...", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        field()
+                                    },
+                                )
+                                IconButton(
+                                    onClick = {
+                                        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                            voicePermissionMessage = ""
+                                            voice = true
+                                            assistant.startVoice()
+                                        } else {
+                                            microphoneLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                        }
+                                    },
+                                    enabled = !processing,
+                                ) {
+                                    Text("🎙", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Speak" })
+                                }
+                                IconButton(onClick = { send() }, enabled = message.isNotBlank() && !processing && !submitting) {
+                                    Text("➤", fontSize = 20.sp, color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.semantics { contentDescription = "Send" })
                                 }
                             }
+                        }
+                        if (voicePermissionMessage.isNotBlank()) {
+                            Text(voicePermissionMessage, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                        }
+                        if (processing) LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
-                    RowCard("Floating assistant", if (kojoEnabled) "Active" else "Disabled") {
-                        Switch(kojoEnabled, onToggleKojo)
-                    }
-                    RowCard("Permissions", if (overlayPermissionGranted) "Overlay allowed" else "Overlay not allowed") {
-                        Ghost("Manage", onClick = onOpenPermissions)
-                    }
-                    Ghost("Speech engine test", onClick = onOpenSpeechTest)
                 }
             }
         }
