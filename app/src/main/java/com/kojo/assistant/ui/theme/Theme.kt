@@ -47,6 +47,8 @@ val LocalKojoMotionSpeed = staticCompositionLocalOf { 1f }
 
 @Composable
 fun KojoTheme(content: @Composable () -> Unit) {
+    KojoThemedRoot(content)
+    return
     val context = LocalContext.current
     val preferences = remember(context) {
         context.getSharedPreferences(KojoAppearance.PREFS, android.content.Context.MODE_PRIVATE)
