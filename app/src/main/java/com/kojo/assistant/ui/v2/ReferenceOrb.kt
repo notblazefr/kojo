@@ -15,6 +15,8 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.Dp
 import com.kojo.assistant.R
+import com.kojo.assistant.ui.theme.LocalKojoAnimationsEnabled
+import com.kojo.assistant.ui.theme.LocalKojoMotionSpeed
 import kotlin.math.*
 
 private const val CELLS = 32
@@ -48,10 +50,12 @@ fun ReferenceOrb(
     val path = remember { Path() }
     var frame by remember { mutableLongStateOf(0L) }
     val currentState by rememberUpdatedState(state)
+    val animationsEnabled = LocalKojoAnimationsEnabled.current
+    val motionSpeed = LocalKojoMotionSpeed.current
     val currentAmplitude by rememberUpdatedState(amplitude)
     val currentPitch by rememberUpdatedState(pitchHz)
     val isSpeaking by rememberUpdatedState(speaking)
-    val animate = remember { ValueAnimator.areAnimatorsEnabled() }
+    val animate = remember(animationsEnabled) { animationsEnabled && ValueAnimator.areAnimatorsEnabled() }
 
     LaunchedEffect(animate) {
         var last = 0L
@@ -79,7 +83,7 @@ fun ReferenceOrb(
                     listening -> 2f
                     else -> 1.6f
                 }
-                motion.flow += dt * (flowSpeed + motion.pitch * 2.5f)
+                motion.flow += dt * (flowSpeed * motionSpeed + motion.pitch * 2.5f)
                 motion.phase += dt * motion.waveSpeed
                 frame = now
             }
