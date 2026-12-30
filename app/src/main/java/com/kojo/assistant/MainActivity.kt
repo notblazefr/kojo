@@ -55,6 +55,8 @@ class MainActivity : ComponentActivity() {
                     AppScreen.SETTINGS -> SettingsScreen(
                         onBack = { currentScreen = AppScreen.HOME },
                         onOpenPermissions = { permissionsReturnScreen = AppScreen.SETTINGS; currentScreen = AppScreen.PERMISSIONS },
+                        kojoEnabled = kojoEnabled,
+                        onToggleKojo = ::handleKojoToggle,
                     )
                 }
                 if (showSplash) {
@@ -78,6 +80,7 @@ class MainActivity : ComponentActivity() {
 
     private fun handleKojoToggle(enabled: Boolean) {
         if (enabled && !Settings.canDrawOverlays(this)) {
+            permissionsReturnScreen = currentScreen
             currentScreen = AppScreen.PERMISSIONS
             return
         }
