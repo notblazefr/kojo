@@ -237,7 +237,7 @@ fun ThemedButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
 }
 
 @Composable
-fun KojoThemeSettings(onBack: () -> Unit, onOpenPermissions: () -> Unit) = ThemedPage(bottom = {}) {
+fun KojoThemeSettings(onBack: () -> Unit, onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKojo: (Boolean) -> Unit) = ThemedPage(bottom = {}) {
     val context = LocalContext.current
     val (prefs, version) = rememberPrefs()
     val current = LocalKojoSpec.current
@@ -293,6 +293,9 @@ fun KojoThemeSettings(onBack: () -> Unit, onOpenPermissions: () -> Unit) = Theme
     toggle("Animations", "Orb and interface motion", KojoAppearance.KEY_ANIMATIONS)
     toggle("Ambient motion", "Background movement", KojoThemes.KEY_AMBIENT)
     toggle("Visual effects", "Textures and glow", KojoThemes.KEY_EFFECTS)
+    ThemedRow("Floating assistant", if (kojoEnabled) "Enabled" else "Disabled") {
+        Switch(kojoEnabled, onToggleKojo)
+    }
     ThemedRow("Permissions", "Microphone, contacts, calls and floating assistant") {
         TextButton(onOpenPermissions) { Text("Manage") }
     }
