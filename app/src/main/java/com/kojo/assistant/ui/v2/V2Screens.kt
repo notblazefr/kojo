@@ -58,6 +58,7 @@ fun V2Home(
     var activity by rememberSaveable { mutableStateOf(false) }
     var voice by rememberSaveable { mutableStateOf(false) }
     var message by rememberSaveable { mutableStateOf("") }
+    var submitting by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var history by remember { mutableStateOf(CommandHistory.read(context)) }
     LaunchedEffect(historyRefreshToken, assistant.status, activity) { history = CommandHistory.read(context) }
@@ -65,6 +66,7 @@ fun V2Home(
     val status = assistant.status
     val processing = !assistant.listening &&
         listOf("Processing", "Starting", "Loading").any { status.startsWith(it) }
+    LaunchedEffect(status) { if (!processing) submitting = false }
     val idle = status.startsWith("Type a command")
     fun leaveVoice() {
         assistant.endVoice()
@@ -74,7 +76,8 @@ fun V2Home(
 
     fun send() {
         val text = message.trim()
-        if (text.isEmpty() || processing) return
+        if (text.isEmpty() || processing || submitting) return
+        submitting = true
         message = ""
         assistant.send(text)
     }
