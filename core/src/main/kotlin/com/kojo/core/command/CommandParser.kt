@@ -32,15 +32,15 @@ object CommandParser {
             }
         }
 
-        val flashlightOn = Regex("^(?:(?:please )?(?:turn|switch) (?:the )?(?:flashlight|torch) on|(?:please )?(?:turn on|switch on) (?:the )?(?:flashlight|torch)|(?:please )?(?:flashlight|torch) on)$").matches(text)
+        val flashlightOn = Regex("^(?:(?:please )?(?:turn|switch) (?:the )?(?:flashlight|torch) on|(?:please )?(?:turn on|switch on) (?:the )?(?:flashlight|torch)|(?:please )?(?:flashlight|torch) on|(?:please )?enable (?:the )?(?:flashlight|torch))$").matches(text)
         if (flashlightOn) return CommandParseResult.Parsed(KojoCommand.SetFlashlight(true))
-        val flashlightOff = Regex("^(?:(?:please )?(?:turn|switch) (?:the )?(?:flashlight|torch) off|(?:please )?(?:turn off|switch off) (?:the )?(?:flashlight|torch)|(?:please )?(?:flashlight|torch) off)$").matches(text)
+        val flashlightOff = Regex("^(?:(?:please )?(?:turn|switch) (?:the )?(?:flashlight|torch) off|(?:please )?(?:turn off|switch off) (?:the )?(?:flashlight|torch)|(?:please )?(?:flashlight|torch) off|(?:please )?disable (?:the )?(?:flashlight|torch))$").matches(text)
         if (flashlightOff) return CommandParseResult.Parsed(KojoCommand.SetFlashlight(false))
 
-        if (text in setOf("increase media volume", "increase volume", "volume up", "turn volume up", "media volume up")) {
+        if (text in setOf("increase media volume", "increase volume", "volume up", "turn volume up", "media volume up", "raise volume", "make volume louder")) {
             return CommandParseResult.Parsed(KojoCommand.SetMediaVolume(increase = true))
         }
-        if (text in setOf("decrease media volume", "lower media volume", "decrease volume", "volume down", "turn volume down", "media volume down")) {
+        if (text in setOf("decrease media volume", "lower media volume", "decrease volume", "volume down", "turn volume down", "media volume down", "lower the volume", "make volume quieter")) {
             return CommandParseResult.Parsed(KojoCommand.SetMediaVolume(increase = false))
         }
         val volume = Regex("^(?:set )?(?:the )?(?:media )?volume to (\\d{1,3})(?: percent|%)?$").matchEntire(text)
