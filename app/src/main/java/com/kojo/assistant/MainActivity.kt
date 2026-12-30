@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             KojoTheme {
                 BackHandler(enabled = currentScreen != AppScreen.HOME) {
-                    currentScreen = AppScreen.HOME
+                    currentScreen = if (currentScreen == AppScreen.PERMISSIONS) permissionsReturnScreen else AppScreen.HOME
                 }
                 when (currentScreen) {
                     AppScreen.HOME -> HomeScreen(
