@@ -104,6 +104,7 @@ fun CommandScreen(
     var typedCommand by remember { mutableStateOf("") }
     var transcript by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Type a command or use offline voice input.") }
+    var displayedStatus by remember { mutableStateOf("Type a command or use offline voice input.") }
     var listening by remember { mutableStateOf(false) }
     var pendingCommand by remember { mutableStateOf<KojoCommand?>(null) }
     var pendingListen by remember { mutableStateOf(false) }
@@ -264,10 +265,18 @@ fun CommandScreen(
         autoSpeakEnabled = settings.autoSpeak
         if (response.startsWith("Processing", ignoreCase = true)) {
             lastSpokenResponse = ""
+            if (!speechSequenceActive) displayedStatus = status
         } else if (!transient && response != lastSpokenResponse) {
             lastSpokenResponse = response
             if (settings.enabled && settings.autoSpeak) playResponse(response)
+            else if (!speechSequenceActive) displayedStatus = status
+        } else if (!speechSequenceActive) {
+            displayedStatus = status
         }
+    }
+
+    LaunchedEffect(speechSequenceActive) {
+        if (!speechSequenceActive) displayedStatus = status
     }
 
     fun handleText(text: String, closeOnSuccess: Boolean = false) {
@@ -508,7 +517,7 @@ fun CommandScreen(
     // snapshotFlow keeps reporting while this host is stopped and recomposition is paused.
     LaunchedEffect(overlaySession) {
         if (!overlaySession) return@LaunchedEffect
-        snapshotFlow { status to speechSequenceActive }.collect { (current, speechActive) ->
+        snapshotFlow { displayedStatus to speechSequenceActive }.collect { (current, speechActive) ->
             // Do not let live command/listening status overwrite text being spoken.
             if (speechActive) return@collect
             val active = context.getSharedPreferences(KojoOverlayService.PREFS, android.content.Context.MODE_PRIVATE)
@@ -605,7 +614,7 @@ fun CommandScreen(
             HomeAssistant(
                 listening = listening,
                 transcript = transcript,
-                status = status,
+                status = displayedStatus,
                 send = { text ->
                     endSession()
                     transcript = text
@@ -631,7 +640,7 @@ fun CommandScreen(
 
     if (KOJO_V2) {
         V2Command(
-            listening, transcript, status, typedCommand, modelReady,
+            listening, transcript, displayedStatus, typedCommand, modelReady,
             onTyped = { typedCommand = it },
             onRun = {
                 val command = typedCommand.trim()
@@ -701,7 +710,7 @@ fun CommandScreen(
             }
 
             Text("Status", style = MaterialTheme.typography.titleSmall)
-            Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(displayedStatus, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             Text("Try: Open YouTube • Call [contact] • Increase media volume • Turn on flashlight • Set an alarm for 7 AM",
                 style = MaterialTheme.typography.bodySmall,
