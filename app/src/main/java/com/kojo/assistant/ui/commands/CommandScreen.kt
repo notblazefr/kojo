@@ -391,12 +391,19 @@ fun CommandScreen(
             override fun onReceive(context: android.content.Context?, intent: Intent?) {
                 when (intent?.action) {
                     KojoOverlayService.ACTION_END_TASK -> {
+                        // Ignore termination broadcasts belonging to another overlay session.
+                        val endedSessionId = intent.getLongExtra(
+                            KojoOverlayService.EXTRA_SESSION_ID,
+                            Long.MIN_VALUE
+                        )
+                        if (!overlaySession || endedSessionId != sessionId) return
                         // Also drops a queued follow-up that would reopen the microphone.
                         handler.removeCallbacksAndMessages(null)
                         pendingListen = false
                         followUpStop[0] = null
                         stopVoice()
                         status = "Task cancelled."
+                        onBack()
                     }
                     // Keep floating-button activation available even while Home is visible.
                     KojoOverlayService.ACTION_TOGGLE_LISTENING -> toggleVoice()

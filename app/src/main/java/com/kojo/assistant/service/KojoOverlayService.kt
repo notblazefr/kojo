@@ -118,7 +118,7 @@ class KojoOverlayService : Service() {
         val current = reportId == sessionId
         when (SessionAction.from(current, voiceSessionActive, OverlayStatus.from(message))) {
             SessionAction.IGNORE -> Unit
-            SessionAction.STOP_HOST -> sendEndTask()
+            SessionAction.STOP_HOST -> sendEndTask(reportId)
             SessionAction.UPDATE -> {
                 if (OverlayStatus.from(message).isActive) clearStartTimeout()
                 showStatus(message)
@@ -134,6 +134,8 @@ class KojoOverlayService : Service() {
     private fun finishSession() {
         voiceSessionActive = false
         clearStartTimeout()
+        // End the matching hidden recognizer host as well as restoring the floating orb.
+        sendEndTask(sessionId)
         returnAndShrink()
     }
 
@@ -313,7 +315,13 @@ class KojoOverlayService : Service() {
         startTimeout = null
     }
 
-    private fun sendEndTask() = sendBroadcast(Intent(ACTION_END_TASK).setPackage(packageName))
+    private fun sendEndTask(targetSessionId: Long = sessionId) {
+        sendBroadcast(
+            Intent(ACTION_END_TASK)
+                .setPackage(packageName)
+                .putExtra(EXTRA_SESSION_ID, targetSessionId)
+        )
+    }
 
     private fun endVoiceSession() {
         if (voiceSessionActive) sendEndTask()
