@@ -2,9 +2,9 @@ package com.kojo.assistant.service
 
 /** Classifies the status strings CommandScreen already sends to the overlay. */
 enum class OverlayStatus {
-    LISTENING, PROCESSING, SPEAKING, AWAITING_PERMISSION, PLACEHOLDER, FINISHED;
+    LISTENING, PROCESSING, SPEAKING, PAUSED, AWAITING_PERMISSION, PLACEHOLDER, FINISHED;
 
-    val isActive get() = this == LISTENING || this == PROCESSING || this == SPEAKING
+    val isActive get() = this == LISTENING || this == PROCESSING || this == SPEAKING || this == PAUSED
 
     companion object {
         fun from(message: String): OverlayStatus {
@@ -16,6 +16,7 @@ enum class OverlayStatus {
                 has("listening stopped") -> FINISHED
                 has("listening") -> LISTENING
                 has("processing") || has("starting") || has("loading") -> PROCESSING
+                has("speech paused") || has("paused") -> PAUSED
                 has("speaking") -> SPEAKING
                 else -> FINISHED
             }
