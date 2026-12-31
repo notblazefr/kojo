@@ -17,4 +17,20 @@ class VoicePolicyTest {
     @Test fun cloudBackendIsNotReportedAvailableWithoutConfiguration() {
         assertEquals(false, CloudTtsProvider(null).isAvailable())
     }
+
+    @Test fun hybridPrefersConfiguredCloudProvider() {
+        assertEquals(VoiceProvider.CLOUD, HybridProviderPolicy.choose(true, true, true))
+    }
+
+    @Test fun hybridFallsBackToAndroidWhenCloudIsUnavailable() {
+        assertEquals(VoiceProvider.ANDROID, HybridProviderPolicy.choose(false, true, true))
+    }
+
+    @Test fun hybridDoesNotSelectOfflineWhenFallbackIsDisabled() {
+        assertEquals(null, HybridProviderPolicy.choose(false, true, false))
+    }
+
+    @Test fun hybridReportsUnavailableWhenNoProviderCanRun() {
+        assertEquals(null, HybridProviderPolicy.choose(false, false, true))
+    }
 }
