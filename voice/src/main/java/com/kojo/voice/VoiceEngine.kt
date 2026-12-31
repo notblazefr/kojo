@@ -6,6 +6,7 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import java.util.ArrayDeque
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ExecutorService
@@ -22,11 +23,7 @@ data class VoiceSettings(
     val pitch: Float = 1f,
 )
 
-data class SpeechRequest(
-    val text: String,
-    val speechRate: Float = 1f,
-    val pitch: Float = 1f,
-)
+data class SpeechRequest(val text: String, val speechRate: Float = 1f, val pitch: Float = 1f)
 
 interface SpeechOutputProvider {
     val provider: VoiceProvider
@@ -37,9 +34,8 @@ interface SpeechOutputProvider {
 }
 
 /**
- * Contract for a secure backend adapter. Audio must be signed 16-bit little-endian,
- * mono PCM at the sample rate returned with the payload. Credentials and HTTP calls
- * belong in the backend implementation, never in this Android library.
+ * Secure backend adapter contract. Audio is signed 16-bit little-endian mono PCM.
+ * Authentication and network requests belong in the backend, never in the APK.
  */
 interface CloudSpeechBackend {
     fun isConfigured(): Boolean
@@ -72,10 +68,13 @@ class CloudTtsProvider(private val backend: CloudSpeechBackend?) : SpeechOutputP
                     executor.execute {
                         try {
                             require(audio.sampleRateHz in 8_000..96_000) { "Unsupported cloud audio sample rate." }
+                            require(audio.pcm16.isNotEmpty() && audio.pcm16.size % 2 == 0) {
+                                "Cloud speech returned empty or invalid PCM audio."
+                            }
                             val minBuffer = AudioTrack.getMinBufferSize(
                                 audio.sampleRateHz, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT,
                             )
-                            require(minBuffer > 0 && audio.pcm16.isNotEmpty()) { "Cloud speech returned empty or invalid audio." }
+                            require(minBuffer > 0) { "Cloud audio output is not supported on this device." }
                             val output = AudioTrack.Builder()
                                 .setAudioAttributes(
                                     AudioAttributes.Builder()
@@ -94,10 +93,11 @@ class CloudTtsProvider(private val backend: CloudSpeechBackend?) : SpeechOutputP
                                 .setTransferMode(AudioTrack.MODE_STATIC)
                                 .build()
                             track = output
-                            output.write(audio.pcm16, 0, audio.pcm16.size)
+                            val written = output.write(audio.pcm16, 0, audio.pcm16.size)
+                            check(written == audio.pcm16.size) { "Cloud audio could not be queued completely." }
                             output.setPlaybackPositionUpdateListener(object : AudioTrack.OnPlaybackPositionUpdateListener {
                                 override fun onMarkerReached(track: AudioTrack) {
-                                    track.stop()
+                                    runCatching { track.stop() }
                                     track.release()
                                     this@CloudTtsProvider.track = null
                                     onFinished()
@@ -108,7 +108,7 @@ class CloudTtsProvider(private val backend: CloudSpeechBackend?) : SpeechOutputP
                             onStarted()
                             output.play()
                         } catch (error: Throwable) {
-                            track?.runCatching { release() }
+                            track?.let { runCatching { it.release() } }
                             track = null
                             onError(error)
                         }
@@ -120,7 +120,7 @@ class CloudTtsProvider(private val backend: CloudSpeechBackend?) : SpeechOutputP
     }
 
     override fun stop() {
-        track?.runCatching { stop(); release() }
+        track?.let { runCatching { it.stop() }; runCatching { it.release() } }
         track = null
     }
 
@@ -134,7 +134,14 @@ class AndroidTtsProvider(context: Context) : SpeechOutputProvider {
     override val provider = VoiceProvider.ANDROID
     @Volatile private var engine: TextToSpeech? = null
     @Volatile private var ready = false
-    @Volatile private var initError: Throwable? = null
+    @Volatile private var initFailed = false
+    private data class Pending(
+        val request: SpeechRequest,
+        val started: () -> Unit,
+        val finished: () -> Unit,
+        val error: (Throwable) -> Unit,
+    )
+    @Volatile private var pending: Pending? = null
 
     init {
         engine = TextToSpeech(context.applicationContext) { result ->
@@ -143,14 +150,21 @@ class AndroidTtsProvider(context: Context) : SpeechOutputProvider {
                 val language = tts.setLanguage(Locale("en", "IN"))
                 ready = language != TextToSpeech.LANG_MISSING_DATA &&
                     language != TextToSpeech.LANG_NOT_SUPPORTED
-                if (!ready) initError = IllegalStateException("An English (India) TTS voice is not installed.")
+                if (!ready) initFailed = true
             } else {
-                initError = IllegalStateException("Android TextToSpeech initialisation failed.")
+                initFailed = true
+            }
+            val waiting = pending
+            pending = null
+            if (waiting != null) {
+                if (ready) speakReady(waiting) else waiting.error(
+                    IllegalStateException("Android English (India) voice data is unavailable or failed to initialise.")
+                )
             }
         }
     }
 
-    override fun isAvailable(): Boolean = ready
+    override fun isAvailable(): Boolean = engine != null && !initFailed
 
     override fun speak(
         request: SpeechRequest,
@@ -158,31 +172,45 @@ class AndroidTtsProvider(context: Context) : SpeechOutputProvider {
         onFinished: () -> Unit,
         onError: (Throwable) -> Unit,
     ) {
-        val tts = engine
-        if (!ready || tts == null) {
-            onError(initError ?: IllegalStateException("Android TextToSpeech is not ready."))
-            return
-        }
-        tts.setSpeechRate(request.speechRate.coerceIn(0.7f, 1.3f))
-        tts.setPitch(request.pitch.coerceIn(0.8f, 1.2f))
-        val id = UUID.randomUUID().toString()
-        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) { onStarted() }
-            override fun onDone(utteranceId: String?) { onFinished() }
-            @Deprecated("Deprecated by Android")
-            override fun onError(utteranceId: String?) { onError(IllegalStateException("Android speech synthesis failed.")) }
-            override fun onError(utteranceId: String?, errorCode: Int) {
-                onError(IllegalStateException("Android speech synthesis failed (error $errorCode)."))
-            }
-        })
-        val result = tts.speak(request.text, TextToSpeech.QUEUE_FLUSH, null, id)
-        if (result == TextToSpeech.ERROR) onError(IllegalStateException("Android rejected the speech request."))
+        val waiting = Pending(request, onStarted, onFinished, onError)
+        if (ready) speakReady(waiting)
+        else if (engine != null && !initFailed) pending = waiting
+        else onError(IllegalStateException("Android TextToSpeech is unavailable. Check installed voice data."))
     }
 
-    override fun stop() { engine?.stop() }
+    private fun speakReady(waiting: Pending) {
+        val tts = engine
+        if (tts == null || !ready) {
+            waiting.error(IllegalStateException("Android TextToSpeech is not ready."))
+            return
+        }
+        tts.setSpeechRate(waiting.request.speechRate.coerceIn(0.7f, 1.3f))
+        tts.setPitch(waiting.request.pitch.coerceIn(0.8f, 1.2f))
+        val id = UUID.randomUUID().toString()
+        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) { waiting.started() }
+            override fun onDone(utteranceId: String?) { waiting.finished() }
+            @Deprecated("Deprecated by Android")
+            override fun onError(utteranceId: String?) {
+                waiting.error(IllegalStateException("Android speech synthesis failed."))
+            }
+            override fun onError(utteranceId: String?, errorCode: Int) {
+                waiting.error(IllegalStateException("Android speech synthesis failed (error $errorCode)."))
+            }
+        })
+        if (tts.speak(waiting.request.text, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.ERROR) {
+            waiting.error(IllegalStateException("Android rejected the speech request."))
+        }
+    }
+
+    override fun stop() {
+        pending = null
+        engine?.stop()
+    }
 
     override fun close() {
         ready = false
+        pending = null
         engine?.stop()
         engine?.shutdown()
         engine = null
@@ -190,78 +218,134 @@ class AndroidTtsProvider(context: Context) : SpeechOutputProvider {
 }
 
 /**
- * Hybrid selector: use a configured cloud backend first, then Android TTS.
- * A cloud failure disables further cloud attempts for this engine session.
+ * Serial playback controller. Pause stops the current utterance and resumes from
+ * the beginning of its current sentence; Android TTS does not expose a portable
+ * sample-accurate pause/resume API.
  */
-class KojoVoiceEngine(
-    context: Context,
-    cloudBackend: CloudSpeechBackend? = null,
-) : AutoCloseable {
+class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null) : AutoCloseable {
     private val cloud = CloudTtsProvider(cloudBackend)
     private val android = AndroidTtsProvider(context)
-    @Volatile private var cloudFailedForSession = false
+    private val queue = ArrayDeque<SpeechRequest>()
+    private var current: SpeechRequest? = null
+    private var paused = false
+    private var stopped = false
+    private var cloudFailedForSession = false
+    private var settings = VoiceSettings()
+    private var stateCallback: (VoicePlaybackState) -> Unit = {}
+    private var providerCallback: (VoiceProvider) -> Unit = {}
     @Volatile var activeProvider: VoiceProvider? = null
         private set
 
+    @Synchronized
     fun speak(
         text: String,
         settings: VoiceSettings = VoiceSettings(),
         onState: (VoicePlaybackState) -> Unit = {},
         onProvider: (VoiceProvider) -> Unit = {},
+        replaceQueue: Boolean = true,
     ) {
         if (!settings.enabled) return
-        val cleaned = SpeechText.prepare(text)
-        if (cleaned.isBlank()) return
-        val request = SpeechRequest(cleaned, settings.speechRate, settings.pitch)
-        onState(VoicePlaybackState.PROCESSING)
-
-        fun localFallback(cloudError: Throwable? = null) {
-            if (!settings.offlineFallback) {
-                onState(VoicePlaybackState.ERROR)
-                return
-            }
-            if (!android.isAvailable()) {
-                onState(VoicePlaybackState.ERROR)
-                return
-            }
-            activeProvider = VoiceProvider.ANDROID
-            onProvider(VoiceProvider.ANDROID)
-            android.speak(
-                request,
-                onStarted = { onState(VoicePlaybackState.SPEAKING) },
-                onFinished = { onState(VoicePlaybackState.IDLE) },
-                onError = { onState(VoicePlaybackState.ERROR) },
-            )
+        val chunks = SpeechText.chunks(text)
+        if (chunks.isEmpty()) return
+        this.settings = settings
+        stateCallback = onState
+        providerCallback = onProvider
+        if (replaceQueue) {
+            cloud.stop()
+            android.stop()
+            queue.clear()
+            current = null
+            paused = false
         }
+        stopped = false
+        chunks.forEach { queue.addLast(SpeechRequest(it, settings.speechRate, settings.pitch)) }
+        stateCallback(VoicePlaybackState.PROCESSING)
+        startNext()
+    }
 
+    @Synchronized
+    fun pause() {
+        if (current == null || paused) return
+        paused = true
+        current?.let(queue::addFirst)
+        current = null
+        cloud.stop()
+        android.stop()
+        stateCallback(VoicePlaybackState.PAUSED)
+    }
+
+    @Synchronized
+    fun resume() {
+        if (!paused) return
+        paused = false
+        startNext()
+    }
+
+    @Synchronized
+    fun stop() {
+        stopped = true
+        paused = false
+        queue.clear()
+        current = null
+        cloud.stop()
+        android.stop()
+        stateCallback(VoicePlaybackState.IDLE)
+    }
+
+    private fun startNext() {
+        if (paused || stopped || current != null) return
+        val next = queue.pollFirst()
+        if (next == null) {
+            stateCallback(VoicePlaybackState.IDLE)
+            return
+        }
+        current = next
+        val fallback = {
+            if (settings.offlineFallback && android.isAvailable()) {
+                useAndroid(next)
+            } else {
+                finishCurrent(VoicePlaybackState.ERROR)
+            }
+        }
         if (!cloudFailedForSession && cloud.isAvailable()) {
             cloud.speak(
-                request,
+                next,
                 onStarted = {
                     activeProvider = VoiceProvider.CLOUD
-                    onProvider(VoiceProvider.CLOUD)
-                    onState(VoicePlaybackState.SPEAKING)
+                    providerCallback(VoiceProvider.CLOUD)
+                    stateCallback(VoicePlaybackState.SPEAKING)
                 },
-                onFinished = { onState(VoicePlaybackState.IDLE) },
+                onFinished = { finishCurrent(VoicePlaybackState.IDLE) },
                 onError = {
                     cloudFailedForSession = true
-                    localFallback(it)
+                    fallback()
                 },
             )
         } else {
-            localFallback()
+            fallback()
         }
     }
 
-    fun stop() {
-        cloud.stop()
-        android.stop()
-        onStopped?.invoke()
+    private fun useAndroid(request: SpeechRequest) {
+        activeProvider = VoiceProvider.ANDROID
+        providerCallback(VoiceProvider.ANDROID)
+        android.speak(
+            request,
+            onStarted = { stateCallback(VoicePlaybackState.SPEAKING) },
+            onFinished = { finishCurrent(VoicePlaybackState.IDLE) },
+            onError = { finishCurrent(VoicePlaybackState.ERROR) },
+        )
     }
 
-    @Volatile var onStopped: (() -> Unit)? = null
+    @Synchronized
+    private fun finishCurrent(result: VoicePlaybackState) {
+        current = null
+        if (result == VoicePlaybackState.ERROR) stateCallback(result)
+        startNext()
+    }
 
     override fun close() {
+        stop()
         cloud.close()
         android.close()
     }
@@ -271,7 +355,7 @@ object SpeechText {
     fun prepare(input: String): String {
         if (input.isBlank()) return ""
         return input
-            .replace(Regex("(?s)\`\`\`.*?\`\`\`"), " ")
+            .replace(Regex("(?s)\u0060\u0060\u0060.*?\u0060\u0060\u0060"), " ")
             .replace(Regex("(?m)^\\s{0,3}#{1,6}\\s*"), "")
             .replace(Regex("!?\\[([^]]*)]\\([^)]*\\)"), "$1")
             .replace(Regex("<[^>]+>"), " ")
