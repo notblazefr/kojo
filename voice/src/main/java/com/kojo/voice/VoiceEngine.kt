@@ -382,15 +382,14 @@ class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null
             return
         }
         current = next
-        val fallback = {
-            if (settings.offlineFallback && android.isAvailable()) {
-                useAndroid(next)
-            } else {
-                finishCurrent(VoicePlaybackState.ERROR)
-            }
-        }
-        if (!cloudFailedForSession && cloud.isAvailable()) {
-            cloud.speak(
+        when (
+            HybridProviderPolicy.choose(
+                cloudConfigured = !cloudFailedForSession && cloud.isAvailable(),
+                androidAvailable = android.isAvailable(),
+                offlineFallback = settings.offlineFallback,
+            )
+        ) {
+            VoiceProvider.CLOUD -> cloud.speak(
                 next,
                 onStarted = {
                     activeProvider = VoiceProvider.CLOUD
@@ -400,11 +399,13 @@ class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null
                 onFinished = { finishCurrent(VoicePlaybackState.IDLE) },
                 onError = {
                     cloudFailedForSession = true
-                    fallback()
+                    if (HybridProviderPolicy.choose(false, android.isAvailable(), settings.offlineFallback) ==
+                        VoiceProvider.ANDROID
+                    ) useAndroid(next) else finishCurrent(VoicePlaybackState.ERROR)
                 },
             )
-        } else {
-            fallback()
+            VoiceProvider.ANDROID -> useAndroid(next)
+            null -> finishCurrent(VoicePlaybackState.ERROR)
         }
     }
 
