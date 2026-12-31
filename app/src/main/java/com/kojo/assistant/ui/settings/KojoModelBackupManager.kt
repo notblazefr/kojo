@@ -61,7 +61,7 @@ internal object KojoModelBackupManager {
                     val entry = zip.nextEntry ?: break
                     entryCount++
                     require(entryCount <= MAX_ENTRIES) { "Backup contains too many files." }
-                    val name = entry.name.replace('\\\\', '/')
+                    val name = entry.name.replace('\\', '/')
                     require(!name.startsWith("/") && !name.split('/').any { it == ".." }) {
                         "Backup contains an unsafe file path."
                     }
