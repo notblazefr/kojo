@@ -68,8 +68,11 @@ interface CloudSpeechBackend {
 
 data class CloudAudio(val pcm16: ByteArray, val sampleRateHz: Int)
 
-class CloudTtsProvider(private val backend: CloudSpeechBackend?) : SpeechOutputProvider {
+class CloudTtsProvider(context: Context, private val backend: CloudSpeechBackend?) : SpeechOutputProvider {
     override val provider = VoiceProvider.CLOUD
+    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private var focusRequest: AudioFocusRequest? = null
+    @Volatile private var focusError: ((Throwable) -> Unit)? = null
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
     private val scheduler = Executors.newSingleThreadScheduledExecutor()
     @Volatile private var track: AudioTrack? = null
@@ -111,6 +114,28 @@ class CloudTtsProvider(private val backend: CloudSpeechBackend?) : SpeechOutputP
                                 audio.sampleRateHz, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT,
                             )
                             require(minBuffer > 0) { "Cloud audio output is not supported on this device." }
+                            val attributes = AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                .build()
+                            val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                                .setAudioAttributes(attributes)
+                                .setOnAudioFocusChangeListener { change ->
+                                    if (change == AudioManager.AUDIOFOCUS_LOSS ||
+                                        change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
+                                    ) {
+                                        val interrupted = focusError
+                                        stop()
+                                        interrupted?.invoke(IllegalStateException("Cloud speech was interrupted by another audio session."))
+                                    }
+                                }
+                                .setAcceptsDelayedFocusGain(false)
+                                .build()
+                            focusRequest = focus
+                            if (audioManager.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+                                throw IllegalStateException("Audio focus is currently unavailable.")
+                            }
+                            focusError = onError
                             val output = AudioTrack.Builder()
                                 .setAudioAttributes(
                                     AudioAttributes.Builder()
@@ -136,6 +161,7 @@ class CloudTtsProvider(private val backend: CloudSpeechBackend?) : SpeechOutputP
                                     runCatching { track.stop() }
                                     track.release()
                                     this@CloudTtsProvider.track = null
+                                    abandonAudioFocus()
                                     onFinished()
                                 }
                                 override fun onPeriodicNotification(track: AudioTrack) = Unit
@@ -146,6 +172,7 @@ class CloudTtsProvider(private val backend: CloudSpeechBackend?) : SpeechOutputP
                         } catch (error: Throwable) {
                             track?.let { runCatching { it.release() } }
                             track = null
+                            abandonAudioFocus()
                             onError(error)
                         }
                     }
@@ -155,6 +182,12 @@ class CloudTtsProvider(private val backend: CloudSpeechBackend?) : SpeechOutputP
         }
     }
 
+    private fun abandonAudioFocus() {
+        focusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+        focusRequest = null
+        focusError = null
+    }
+
     override fun stop() {
         activeRequest?.set(true)
         activeRequest = null
@@ -162,6 +195,7 @@ class CloudTtsProvider(private val backend: CloudSpeechBackend?) : SpeechOutputP
         timeoutTask = null
         track?.let { runCatching { it.stop() }; runCatching { it.release() } }
         track = null
+        abandonAudioFocus()
     }
 
     override fun close() {
@@ -314,7 +348,7 @@ class AndroidTtsProvider(context: Context) : SpeechOutputProvider {
  * sample-accurate pause/resume API.
  */
 class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null) : AutoCloseable {
-    private val cloud = CloudTtsProvider(cloudBackend)
+    private val cloud = CloudTtsProvider(context, cloudBackend)
     private val android = AndroidTtsProvider(context)
     private val queue = SpeechRequestQueue()
     private var current: SpeechRequest? = null
