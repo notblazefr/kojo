@@ -648,12 +648,9 @@ class KojoOverlayService : Service() {
         val theme = com.kojo.assistant.ui.theme.KojoThemes.current(this)
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(theme.surface.toInt(), theme.background.toInt()),
-            ).apply {
+            background = GradientDrawable().apply {
+                setColor(theme.surface.toInt())
                 cornerRadius = dp(20).toFloat()
-                setStroke(dp(1), theme.accent2.toInt())
             }
             setPadding(dp(14), dp(12), dp(14), dp(14))
             elevation = dp(12).toFloat()
@@ -682,13 +679,10 @@ class KojoOverlayService : Service() {
             isClickable = true
             isFocusable = true
             background = android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(Color.argb(65, 255, 255, 255)),
-                GradientDrawable(
-                    GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(theme.accent.toInt(), theme.accent2.toInt()),
-                ).apply {
+                android.content.res.ColorStateList.valueOf(Color.argb(48, 255, 255, 255)),
+                GradientDrawable().apply {
+                    setColor(theme.accent.toInt())
                     cornerRadius = dp(14).toFloat()
-                    setStroke(dp(1), theme.onAccent.toInt())
                 },
                 null,
             )
