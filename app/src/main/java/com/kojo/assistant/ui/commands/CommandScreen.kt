@@ -57,6 +57,9 @@ import org.vosk.Model
 import org.vosk.Recognizer
 import org.vosk.android.SpeechService
 import java.io.File
+import com.kojo.voice.KojoVoiceEngine
+import com.kojo.voice.VoicePlaybackState
+import com.kojo.voice.VoicePreferences
 
 class HomeAssistant(
     val listening: Boolean,
@@ -65,6 +68,13 @@ class HomeAssistant(
     val send: (String) -> Unit,
     val startVoice: () -> Unit,
     val endVoice: () -> Unit,
+    val speechState: VoicePlaybackState,
+    val hasSpokenResponse: Boolean,
+    val replayResponse: () -> Unit,
+    val pauseResumeSpeech: () -> Unit,
+    val stopSpeech: () -> Unit,
+    val autoSpeakEnabled: Boolean,
+    val toggleAutoSpeak: () -> Unit,
 )
 
 @Composable
@@ -80,6 +90,16 @@ fun CommandScreen(
     val context = LocalContext.current
     val handler = remember { Handler(Looper.getMainLooper()) }
     val executor = remember(context) { AndroidCommandExecutor(context) }
+    val voicePreferences = remember(context) {
+        context.getSharedPreferences(com.kojo.assistant.ui.theme.KojoAppearance.PREFS, android.content.Context.MODE_PRIVATE)
+    }
+    val voiceEngine = remember(context) { KojoVoiceEngine(context) }
+    var speechState by remember { mutableStateOf(VoicePlaybackState.IDLE) }
+    var lastSpokenResponse by remember { mutableStateOf("") }
+    var autoSpeakEnabled by remember {
+        mutableStateOf(voicePreferences.getBoolean(VoicePreferences.KEY_AUTO_SPEAK, true))
+    }
+    DisposableEffect(voiceEngine) { onDispose { voiceEngine.close() } }
 
     var typedCommand by remember { mutableStateOf("") }
     var transcript by remember { mutableStateOf("") }
@@ -103,6 +123,51 @@ fun CommandScreen(
     }
 
     LaunchedEffect(Unit) { refreshModelState() }
+
+    fun playResponse(text: String, replaceQueue: Boolean = true) {
+        val settings = VoicePreferences.read(voicePreferences)
+        if (!settings.enabled || text.isBlank()) return
+        lastSpokenResponse = text
+        voiceEngine.speak(
+            text = text,
+            settings = settings,
+            onState = { next ->
+                handler.post {
+                    speechState = next
+                    if (overlaySession) {
+                        val overlayText = when (next) {
+                            VoicePlaybackState.SPEAKING -> "Speaking…"
+                            VoicePlaybackState.PAUSED -> "Speech paused"
+                            VoicePlaybackState.PROCESSING -> "Processing speech…"
+                            VoicePlaybackState.ERROR -> "Voice output unavailable."
+                            VoicePlaybackState.IDLE -> text
+                        }
+                        context.startService(Intent(context, KojoOverlayService::class.java).apply {
+                            action = KojoOverlayService.ACTION_STATUS
+                            putExtra(KojoOverlayService.EXTRA_STATUS, overlayText)
+                            putExtra(KojoOverlayService.EXTRA_SESSION_ID, sessionId)
+                            putExtra(KojoOverlayService.EXTRA_BRIEF, text.take(150))
+                        })
+                    }
+                }
+            },
+            replaceQueue = replaceQueue,
+        )
+    }
+
+    fun replayResponse() {
+        if (lastSpokenResponse.isNotBlank()) playResponse(lastSpokenResponse)
+    }
+
+    fun stopSpeech() {
+        voiceEngine.stop()
+        speechState = VoicePlaybackState.IDLE
+    }
+
+    fun pauseResumeSpeech() {
+        if (speechState == VoicePlaybackState.PAUSED) voiceEngine.resume()
+        else if (speechState == VoicePlaybackState.SPEAKING) voiceEngine.pause()
+    }
 
     fun execute(command: KojoCommand, closeOnSuccess: Boolean = false) {
         when (val result = executor.execute(command)) {
@@ -129,6 +194,20 @@ fun CommandScreen(
                 status = result.explanation
                 requestPermission?.invoke(result.permission)
             }
+        }
+    }
+
+    LaunchedEffect(status) {
+        val response = status.substringBefore(" Listening for a follow-up").trim()
+        val transient = response.isBlank() || listOf(
+            "Type a command", "Listening", "Processing", "Starting", "Loading",
+            "Speaking", "Speech paused", "Ready for your next", "Allow microphone",
+            "Download the Vosk", "I didn't hear a command",
+        ).any { response.startsWith(it, ignoreCase = true) }
+        val settings = VoicePreferences.read(voicePreferences)
+        autoSpeakEnabled = settings.autoSpeak
+        if (!transient && settings.enabled && settings.autoSpeak && response != lastSpokenResponse) {
+            playResponse(response)
         }
     }
 
@@ -474,6 +553,16 @@ fun CommandScreen(
                 },
                 startVoice = { startAndroidVoice() },
                 endVoice = { endSession() },
+                speechState = speechState,
+                hasSpokenResponse = lastSpokenResponse.isNotBlank(),
+                replayResponse = { replayResponse() },
+                pauseResumeSpeech = { pauseResumeSpeech() },
+                stopSpeech = { stopSpeech() },
+                autoSpeakEnabled = autoSpeakEnabled,
+                toggleAutoSpeak = {
+                    autoSpeakEnabled = !autoSpeakEnabled
+                    voicePreferences.edit().putBoolean(VoicePreferences.KEY_AUTO_SPEAK, autoSpeakEnabled).apply()
+                },
             )
         )
         return
