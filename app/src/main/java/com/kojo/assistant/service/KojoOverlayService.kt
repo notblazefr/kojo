@@ -38,6 +38,8 @@ class KojoOverlayService : Service() {
     /** Set after a cancel so a recognizer host that starts late is stopped too. */
     private var sessionCancelled = false
     private var startTimeout: Runnable? = null
+    private var phase = OrbPhase.COLLAPSED
+    private var moveAnimator: android.animation.ValueAnimator? = null
     private var island: KojoIslandView? = null
     private var islandParams: WindowManager.LayoutParams? = null
     private var islandMenu: LinearLayout? = null
@@ -96,7 +98,7 @@ class KojoOverlayService : Service() {
             }
             ACTION_HIDE_STATUS -> {
                 // An earlier host closing must not interrupt a new expansion.
-                if (expanding) return START_STICKY
+                if (phase == OrbPhase.EXPANDING) return START_STICKY
                 voiceSessionActive = false
                 hideStatus()
             }
@@ -116,26 +118,163 @@ class KojoOverlayService : Service() {
             return
         }
         // Until the host is launched, any report is left over from an earlier session.
-        if (expanding) return
+        if (phase == OrbPhase.EXPANDING) return
         if (kind != OverlayStatus.AWAITING_PERMISSION) clearStartTimeout()
         voiceSessionActive = kind.isActive || kind == OverlayStatus.AWAITING_PERMISSION
         showStatus(message)
     }
 
-    private var expanding = false
-
     private fun beginVoiceSession() {
         val view = button ?: return
+        if (phase != OrbPhase.COLLAPSED) return
         sessionCancelled = false
         voiceSessionActive = true
-        expanding = true
+        phase = OrbPhase.EXPANDING
         hideStatus(keepSession = true)
         resizeButton(expanded = true)
         view.expand {
-            expanding = false
-            if (!voiceSessionActive || screenLocked) return@expand
+            if (phase != OrbPhase.EXPANDING || !voiceSessionActive || screenLocked) return@expand
+            dock()
             showStatus("Listening…")
             launchVoiceHost()
+        }
+    }
+
+    private fun dock() {
+        phase = OrbPhase.MOVING_TO_DOCK
+        positionIsland()
+        moveButton(dockRect()) { phase = OrbPhase.DOCKED_ACTIVE }
+    }
+
+    /** Back to the original spot first, and only then shrink. */
+    private fun returnAndShrink() {
+        val view = button ?: return
+        if (phase == OrbPhase.COLLAPSED || phase == OrbPhase.MOVING_BACK || phase == OrbPhase.SHRINKING) return
+        phase = OrbPhase.MOVING_BACK
+        val target = expandedRect()
+        val half = (target.width() - dp(KojoParticleOrbView.COLLAPSED_DP)) / 2
+        // Where the collapsed orb sits relative to the expanded window's centre.
+        view.setOrigin(
+            (target.left - (anchorX - half)).toFloat(),
+            ((anchorY - half) - target.top).toFloat(),
+        )
+        moveButton(target) {
+            phase = OrbPhase.SHRINKING
+            positionIsland()
+            view.collapse {
+                resizeButton(expanded = false)
+                phase = OrbPhase.COLLAPSED
+            }
+        }
+    }
+
+    private fun screenWidth(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            windowManager.currentWindowMetrics.bounds.width()
+        } else {
+            resources.displayMetrics.widthPixels
+        }
+
+    private fun screenWidthDp() = (screenWidth() / resources.displayMetrics.density).toInt()
+
+    // Rects here use left = distance from the right edge, matching Gravity.END.
+    private fun expandedRect(): android.graphics.Rect {
+        val small = dp(KojoParticleOrbView.COLLAPSED_DP)
+        val size = dp(KojoParticleOrbView.EXPANDED_DP)
+        val half = (size - small) / 2
+        val x = (anchorX - half).coerceIn(0, (screenWidth() - size).coerceAtLeast(0))
+        val y = (anchorY - half).coerceIn(0, (resources.displayMetrics.heightPixels - size).coerceAtLeast(0))
+        return android.graphics.Rect(x, y, x + size, y + size)
+    }
+
+    private fun dockRect(): android.graphics.Rect {
+        val size = dp(OrbDock.orbSize(screenWidthDp()))
+        val id = resources.getIdentifier("status_bar_height", "dimen", "android")
+        val statusBar = if (id > 0) resources.getDimensionPixelSize(id) else dp(24)
+        // Centred on the island, but never under the status bar.
+        val y = (dp(28) + dp(24) - size / 2).coerceAtLeast(statusBar)
+        val x = screenWidth() - dp(OrbDock.MARGIN) - size
+        return android.graphics.Rect(x, y, x + size, y + size)
+    }
+
+    private fun applyRect(rect: android.graphics.Rect) {
+        val view = button ?: return
+        val params = buttonParams ?: return
+        params.x = rect.left
+        params.y = rect.top
+        params.width = rect.width()
+        params.height = rect.height()
+        runCatching { windowManager.updateViewLayout(view, params) }
+    }
+
+    private fun stopMoving() {
+        moveAnimator?.removeAllListeners()
+        moveAnimator?.removeAllUpdateListeners()
+        moveAnimator?.cancel()
+        moveAnimator = null
+    }
+
+    private fun moveButton(target: android.graphics.Rect, onArrived: () -> Unit) {
+        val params = buttonParams ?: return
+        stopMoving()
+        val from = android.graphics.Rect(params.x, params.y, params.x + params.width, params.y + params.height)
+        val evaluator = android.animation.RectEvaluator(android.graphics.Rect())
+        moveAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = MOVE_MS
+            interpolator = android.view.animation.PathInterpolator(0.4f, 0f, 0.2f, 1f)
+            addUpdateListener { applyRect(evaluator.evaluate(it.animatedValue as Float, from, target)) }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    applyRect(target)
+                    onArrived()
+                }
+            })
+            start()
+        }
+    }
+
+    private fun isDocking() =
+        phase == OrbPhase.MOVING_TO_DOCK || phase == OrbPhase.DOCKED_ACTIVE || phase == OrbPhase.MOVING_BACK
+
+    /** Makes room for the docked orb; the island is centred again once it leaves. */
+    private fun positionIsland() {
+        val width = screenWidthDp()
+        val docked = isDocking()
+        val shift = if (docked) dp(OrbDock.islandShift(width)) else 0
+        val islandWidth = dp(if (docked) OrbDock.islandWidth(width) else OrbDock.ISLAND_WIDTH)
+        islandParams?.let { params ->
+            params.x = shift
+            params.width = islandWidth
+            island?.let { runCatching { windowManager.updateViewLayout(it, params) } }
+        }
+        islandMenu?.let { menu ->
+            (menu.layoutParams as? WindowManager.LayoutParams)?.let { params ->
+                params.x = shift
+                params.width = islandWidth
+                runCatching { windowManager.updateViewLayout(menu, params) }
+            }
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (button == null) return
+        // Settle any movement immediately in the new screen geometry.
+        stopMoving()
+        when (phase) {
+            OrbPhase.MOVING_TO_DOCK, OrbPhase.DOCKED_ACTIVE -> {
+                phase = OrbPhase.DOCKED_ACTIVE
+                applyRect(dockRect())
+                positionIsland()
+            }
+            OrbPhase.MOVING_BACK, OrbPhase.SHRINKING -> {
+                button?.reset()
+                phase = OrbPhase.COLLAPSED
+                resizeButton(expanded = false)
+                positionIsland()
+            }
+            OrbPhase.EXPANDING -> applyRect(expandedRect())
+            OrbPhase.COLLAPSED -> resizeButton(expanded = false)
         }
     }
 
@@ -156,10 +295,14 @@ class KojoOverlayService : Service() {
         }.isSuccess
         if (!launched) {
             cancelVoiceSession("Couldn't start voice.")
+            returnAndShrink()
             return
         }
         clearStartTimeout()
-        startTimeout = Runnable { cancelVoiceSession("Voice didn't start.") }
+        startTimeout = Runnable {
+            cancelVoiceSession("Voice didn't start.")
+            returnAndShrink()
+        }
             .also { statusHandler.postDelayed(it, START_TIMEOUT_MS) }
     }
 
@@ -176,7 +319,6 @@ class KojoOverlayService : Service() {
             sendEndTask()
         }
         voiceSessionActive = false
-        expanding = false
         clearStartTimeout()
     }
 
@@ -186,12 +328,6 @@ class KojoOverlayService : Service() {
         sessionCancelled = true
         sendEndTask()
         showStatus(message)
-    }
-
-    private fun collapseButton() {
-        val view = button ?: return
-        expanding = false
-        view.collapse { resizeButton(expanded = false) }
     }
 
     /** Grows or shrinks the window around the orb, keeping the formation on screen. */
@@ -218,6 +354,8 @@ class KojoOverlayService : Service() {
     }
 
     private fun hideFloatingButton() {
+        stopMoving()
+        phase = OrbPhase.COLLAPSED
         button?.let { view ->
             view.reset()
             runCatching { windowManager.removeView(view) }
@@ -281,22 +419,26 @@ class KojoOverlayService : Service() {
                         dragged = true
                         statusHandler.removeCallbacks(longPress)
                     }
-                    if (dragged) {
+                    if (dragged && phase == OrbPhase.COLLAPSED) {
                         val screen = resources.displayMetrics
                         val small = dp(KojoParticleOrbView.COLLAPSED_DP)
                         anchorX = (startX - dx).coerceIn(0, (screen.widthPixels - small).coerceAtLeast(0))
                         anchorY = (startY + dy).coerceIn(0, (screen.heightPixels - small).coerceAtLeast(0))
-                        resizeButton(expanded = params.width > small)
+                        resizeButton(expanded = false)
                     }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
                     statusHandler.removeCallbacks(longPress)
                     if (!dragged && !longPressed) {
-                        if (voiceSessionActive) {
-                            cancelVoiceSession()
-                        } else {
-                            beginVoiceSession()
+                        // Taps during a transition are ignored, so animations never overlap.
+                        when (phase) {
+                            OrbPhase.COLLAPSED -> beginVoiceSession()
+                            OrbPhase.DOCKED_ACTIVE -> {
+                                if (voiceSessionActive) cancelVoiceSession()
+                                returnAndShrink()
+                            }
+                            else -> Unit
                         }
                     }
                     true
@@ -330,10 +472,10 @@ class KojoOverlayService : Service() {
         val view = button ?: return
         val kind = OverlayStatus.from(message)
         view.setState(kind)
-        if (!kind.isActive && kind != OverlayStatus.AWAITING_PERMISSION && !expanding) collapseButton()
     }
 
     private fun showStatus(message: String) {
+        // Status changes only restyle the orb; it stays docked until tapped.
         kojoButtonState(message)
         if (screenLocked || message.isBlank() || !android.provider.Settings.canDrawOverlays(this)) return
         var view = island
@@ -353,6 +495,7 @@ class KojoOverlayService : Service() {
                 windowManager.addView(view, params)
                 island = view
                 islandParams = params
+                positionIsland()
                 view.alpha = 0f
                 view.translationY = -dp(8).toFloat()
                 view.scaleX = 0.94f
@@ -468,7 +611,10 @@ class KojoOverlayService : Service() {
             startActivity(Intent(this, com.kojo.assistant.MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
         }
-        val cancelButton = actionButton("✕", "Cancel task") { cancelVoiceSession() }
+        val cancelButton = actionButton("✕", "Cancel task") {
+            cancelVoiceSession()
+            returnAndShrink()
+        }
         panel.addView(openButton, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(4) })
         panel.addView(cancelButton, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginStart = dp(4) })
 
@@ -484,6 +630,7 @@ class KojoOverlayService : Service() {
         runCatching {
             windowManager.addView(panel, params)
             islandMenu = panel
+            positionIsland()
             panel.alpha = 0f
             panel.scaleX = 0.94f
             panel.scaleY = 0.82f
@@ -517,7 +664,6 @@ class KojoOverlayService : Service() {
     private fun hideStatus(keepSession: Boolean = false) {
         if (!keepSession) {
             voiceSessionActive = false
-            expanding = false
             clearStartTimeout()
         }
         closeIslandMenu()
@@ -584,5 +730,6 @@ class KojoOverlayService : Service() {
         private const val CHANNEL_ID = "kojo_active"
         private const val NOTIFICATION_ID = 4101
         private const val START_TIMEOUT_MS = 8_000L
+        private const val MOVE_MS = 480L
     }
 }

@@ -26,4 +26,11 @@ class ParticleOrbTest {
         check(OverlayStatus.FINISHED, "Listening stopped.")
         check(OverlayStatus.FINISHED, "Permission denied. That feature can't run without it.")
     }
+
+    @Test fun dockedOrbNeverOverlapsIsland() {
+        for (screen in listOf(320, 360, 393, 412, 600, 900)) {
+            val left = (screen - OrbDock.islandWidth(screen)) / 2 + OrbDock.islandShift(screen)
+            assertTrue(left >= OrbDock.MARGIN + OrbDock.orbSize(screen))
+        }
+    }
 }
