@@ -1,0 +1,208 @@
+package com.kojo.assistant.ui.settings
+
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.kojo.assistant.SpeechEngineTestActivity
+import com.kojo.assistant.service.IslandAnimation
+import com.kojo.assistant.service.KojoIslandView
+import com.kojo.assistant.ui.navigation.KojoBottomBar
+import com.kojo.assistant.ui.navigation.KojoTab
+import com.kojo.assistant.ui.theme.*
+import com.kojo.assistant.ui.v2.*
+
+private enum class Section(val title: String, val parent: String?) {
+    HUB("Settings", null), CUSTOM("Customisation", "HUB"), THEMES("Themes", "CUSTOM"),
+    ORB("Orb", "CUSTOM"), ISLAND("Island animation", "CUSTOM"), ASSISTANT("Assistant", "HUB"),
+    GENERAL("General", "HUB"), ABOUT("About KOJO", "HUB")
+}
+
+@Composable
+fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKojo: (Boolean) -> Unit) {
+    var section by rememberSaveable { mutableStateOf(Section.HUB) }
+    fun up() { section = section.parent?.let(Section::valueOf) ?: Section.HUB }
+    BackHandler(section != Section.HUB) { up() }
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences(KojoAppearance.PREFS, Context.MODE_PRIVATE) }
+    var version by remember { mutableIntStateOf(0) }
+    DisposableEffect(prefs) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> version++ }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    ThemedPage(bottom = { if (section == Section.HUB) KojoBottomBar(KojoTab.SETTINGS) }) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (section != Section.HUB) TextButton({ up() }) { Text("‹ Back") }
+            Text(section.title, fontSize = 30.sp)
+            when (section) {
+                Section.HUB -> {
+                    Link("Customisation", "Themes, orb, island and motion") { section = Section.CUSTOM }
+                    Link("Assistant", "Voice, speech engines, floating button") { section = Section.ASSISTANT }
+                    Link("Permissions", "Microphone, overlay, contacts, phone", onOpenPermissions)
+                    Link("General", "Notifications and app settings") { section = Section.GENERAL }
+                    Link("About KOJO", "Version and credits") { section = Section.ABOUT }
+                }
+                Section.CUSTOM -> {
+                    Link("Theme", LocalKojoSpec.current.name) { section = Section.THEMES }
+                    Link("Orb", rememberOrbStyle().title) { section = Section.ORB }
+                    val island = remember(version) { IslandAnimation.current(context) }
+                    Link("Island animation", island.title) { section = Section.ISLAND }
+                    val motion = remember(version) {
+                        prefs.getString(KojoAppearance.KEY_MOTION, null) ?: KojoAppearance.DEFAULT_MOTION
+                    }
+                    Text("Animation intensity")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("subtle" to "Calm", "normal" to "Balanced", "energetic" to "Lively").forEach { (key, label) ->
+                            FilterChip(motion == key,
+                                { prefs.edit().putString(KojoAppearance.KEY_MOTION, key).apply() }, { Text(label) })
+                        }
+                    }
+                    listOf(
+                        Triple("Animations", "Orb, island and interface motion", KojoAppearance.KEY_ANIMATIONS),
+                        Triple("Ambient motion", "Background movement", KojoThemes.KEY_AMBIENT),
+                        Triple("Visual effects", "Textures and glow", KojoThemes.KEY_EFFECTS),
+                    ).forEach { (title, detail, key) ->
+                        val on = remember(version) { prefs.getBoolean(key, true) }
+                        ThemedRow(title, detail) { Switch(on, { prefs.edit().putBoolean(key, it).apply() }) }
+                    }
+                }
+                Section.THEMES -> ThemePicker(prefs)
+                Section.ORB -> {
+                    val current = rememberOrbStyle()
+                    OrbStyle.entries.forEach { style ->
+                        Choice(style.title, style.description, style == current, { saveOrbStyle(context, style) }) {
+                            KojoOrb(style, 96.dp)
+                        }
+                    }
+                }
+                Section.ISLAND -> {
+                    val current = remember(version) { IslandAnimation.current(context) }
+                    Text("Applies the next time the island appears.", fontSize = 13.sp)
+                    IslandAnimation.entries.forEach { kind ->
+                        Choice(kind.title, kind.detail, kind == current,
+                            { prefs.edit().putString(IslandAnimation.KEY, kind.name).apply() }) {}
+                        key(kind, version) {
+                            AndroidView(
+                                factory = { KojoIslandView(it, kind).apply { setStatus("Listening…", true, "listening") } },
+                                modifier = Modifier.size(250.dp, 48.dp).align(Alignment.CenterHorizontally),
+                            )
+                        }
+                    }
+                }
+                Section.ASSISTANT -> {
+                    ThemedRow("Floating assistant", if (kojoEnabled) "Active" else "Disabled") {
+                        Switch(kojoEnabled, onToggleKojo)
+                    }
+                    Link("Speech engine evaluation", "Compare Android and Vosk; runs no commands") {
+                        context.startActivity(Intent(context, SpeechEngineTestActivity::class.java))
+                    }
+                    ThemedRow("Voice recognition", "Home uses Android speech recognition")
+                    ThemedRow("Wake word", "Unavailable")
+                    ThemedRow("Assistant behaviour", "Unavailable")
+                }
+                Section.GENERAL -> {
+                    Link("Notifications", "Open Android notification settings") {
+                        context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                    }
+                    ThemedRow("Language", "Unavailable")
+                    ThemedRow("Default behaviour", "Unavailable")
+                    ThemedRow("Start at boot", "Unavailable")
+                }
+                Section.ABOUT -> {
+                    val info = remember { context.packageManager.getPackageInfo(context.packageName, 0) }
+                    ThemedRow("Version", info.versionName ?: "Unknown")
+                    ThemedRow("Build", info.longVersionCode.toString())
+                    ThemedRow("Project", "github.com/notblazefr/kojo")
+                    ThemedRow("Speech technology", "Android SpeechRecognizer and Vosk")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Link(title: String, detail: String, onClick: () -> Unit) {
+    Box(Modifier.clickable(role = Role.Button, onClick = onClick)) {
+        ThemedRow(title, detail) { Text("›", fontSize = 22.sp) }
+    }
+}
+
+@Composable
+private fun Choice(title: String, detail: String, selected: Boolean, onSelect: () -> Unit, preview: @Composable () -> Unit) {
+    ThemedPanel(Modifier.selectable(selected, role = Role.RadioButton, onClick = onSelect)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            preview()
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(title, fontSize = 16.sp)
+                Text(detail, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(if (selected) "✓" else "○", fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.ThemePicker(prefs: SharedPreferences) {
+    val current = LocalKojoSpec.current
+    var previewId by rememberSaveable { mutableStateOf(current.id) }
+    val preview = KojoThemes.byId(previewId)
+    CompositionLocalProvider(LocalKojoSpec provides preview, LocalContentColor provides Color(preview.ink)) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(preview.background))
+                .border(1.dp, Color(preview.accent).copy(alpha = 0.5f), RoundedCornerShape(24.dp)).padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Orb(150.dp)
+            Text(preview.name, fontSize = 22.sp)
+            Text(preview.note, fontSize = 13.sp, color = Color(preview.sub))
+            Button(
+                { prefs.edit().putString(KojoThemes.KEY_THEME, preview.id).apply() },
+                Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                enabled = preview.id != current.id,
+                colors = ButtonDefaults.buttonColors(Color(preview.accent), Color(preview.onAccent)),
+            ) { Text(if (preview.id == current.id) "✓ Applied" else "Apply ${preview.name}") }
+        }
+    }
+    KojoThemes.all.chunked(2).forEach { pair ->
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            pair.forEach { item ->
+                val selected = item.id == previewId
+                Column(
+                    Modifier.weight(1f).height(88.dp).clip(RoundedCornerShape(16.dp))
+                        .background(Color(item.surface))
+                        .border(if (selected) 3.dp else 1.dp, Color(item.accent).copy(alpha = if (selected) 1f else 0.4f),
+                            RoundedCornerShape(16.dp))
+                        .selectable(selected, role = Role.RadioButton) { previewId = item.id }
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(if (item.id == current.id) "● ● ✓" else "● ●", color = Color(item.accent))
+                    Text(item.name, color = Color(item.ink), fontSize = 13.sp, maxLines = 1)
+                }
+            }
+        }
+    }
+}

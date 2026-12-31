@@ -1,5 +1,9 @@
 package com.kojo.assistant
 
+import androidx.compose.runtime.CompositionLocalProvider
+import com.kojo.assistant.ui.activity.KojoHistory
+import com.kojo.assistant.ui.navigation.KojoTab
+import com.kojo.assistant.ui.navigation.LocalKojoNav
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -36,6 +40,13 @@ class MainActivity : ComponentActivity() {
                 BackHandler(enabled = currentScreen != AppScreen.HOME) {
                     currentScreen = if (currentScreen == AppScreen.PERMISSIONS) permissionsReturnScreen else AppScreen.HOME
                 }
+                CompositionLocalProvider(LocalKojoNav provides { tab ->
+                    currentScreen = when (tab) {
+                        KojoTab.HOME -> AppScreen.HOME
+                        KojoTab.HISTORY -> AppScreen.HISTORY
+                        KojoTab.SETTINGS -> AppScreen.SETTINGS
+                    }
+                }) {
                 when (currentScreen) {
                     AppScreen.HOME -> HomeScreen(
                         overlayPermissionGranted = overlayPermissionGranted,
@@ -58,6 +69,8 @@ class MainActivity : ComponentActivity() {
                         kojoEnabled = kojoEnabled,
                         onToggleKojo = ::handleKojoToggle,
                     )
+                    AppScreen.HISTORY -> KojoHistory(historyRefreshToken)
+                }
                 }
                 if (showSplash) {
                     KojoSplash(onFinished = { showSplash = false })
@@ -108,4 +121,5 @@ private enum class AppScreen {
     HOME,
     PERMISSIONS,
     SETTINGS,
+    HISTORY,
 }

@@ -90,6 +90,9 @@ fun KojoThemedRoot(content: @Composable () -> Unit) {
         primary = accent, onPrimary = Color(spec.onAccent), secondary = Color(spec.accent2),
         background = background, onBackground = Color(spec.ink), surface = surface,
         onSurface = Color(spec.ink), surfaceVariant = surface, onSurfaceVariant = Color(spec.sub),
+        surfaceContainer = surface, surfaceContainerHigh = surface, surfaceContainerHighest = surface,
+        primaryContainer = surface, onPrimaryContainer = Color(spec.ink),
+        secondaryContainer = surface, onSecondaryContainer = Color(spec.ink), outline = Color(spec.sub),
     )
     CompositionLocalProvider(
         LocalKojoSpec provides spec,

@@ -38,6 +38,7 @@ data class BorderStyle(
     val blue: Int = 0xFF3B82F6.toInt(),
     val red: Int = 0xFFF87171.toInt(),
     val corner: Float = 0.5f,
+    val kind: IslandAnimation = IslandAnimation.ELECTRIC,
 )
 
 class ElectricBorder(private val view: View, private val style: BorderStyle = BorderStyle()) :
@@ -82,7 +83,8 @@ class ElectricBorder(private val view: View, private val style: BorderStyle = Bo
     }
 
     fun start() {
-        if (running || !style.enabled || still) return
+        if (running || !style.enabled || still ||
+            style.kind == IslandAnimation.GLOW || style.kind == IslandAnimation.NONE) return
         running = true
         last = 0L
         Choreographer.getInstance().postFrameCallback(this)
@@ -113,6 +115,17 @@ class ElectricBorder(private val view: View, private val style: BorderStyle = Bo
     fun draw(canvas: Canvas, inset: Float) {
         if (!style.enabled) return
         build(inset)
+        when (style.kind) {
+            IslandAnimation.NONE -> return
+            IslandAnimation.GLOW -> { stroke(canvas, outline, style.cyan, 0.45f); return }
+            IslandAnimation.PULSE -> {
+                val level = if (still) 0.5f else 0.25f + 0.65f * (0.5f + 0.5f * sin(time * 2.6f * style.speed))
+                stroke(canvas, outline, style.cyan, level)
+                return
+            }
+            IslandAnimation.FLOW -> if (!still) { render(canvas, BorderEffect.LISTENING, 1f); return }
+            IslandAnimation.ELECTRIC -> Unit
+        }
         if (still) {
             stroke(canvas, outline, if (effect == BorderEffect.ERROR) style.red else style.cyan, 0.6f)
             return

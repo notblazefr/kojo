@@ -17,7 +17,17 @@ import kotlin.math.sin
  * KOJO's compact neural status island. The equalizer is intentionally an ambient
  * animation; it is not presented as a microphone FFT visualizer.
  */
-class KojoIslandView(context: Context) : View(context) {
+class KojoIslandView(context: Context, previewKind: IslandAnimation? = null) : View(context) {
+    private val prefs = context.getSharedPreferences(
+        com.kojo.assistant.ui.theme.KojoAppearance.PREFS, Context.MODE_PRIVATE,
+    )
+    private val kind = previewKind ?: IslandAnimation.current(context)
+    private val animationsOn = prefs.getBoolean(com.kojo.assistant.ui.theme.KojoAppearance.KEY_ANIMATIONS, true)
+    private val motionSpeed = com.kojo.assistant.ui.theme.KojoAppearance.motionSpeed(
+        prefs.getString(com.kojo.assistant.ui.theme.KojoAppearance.KEY_MOTION, null)
+            ?: com.kojo.assistant.ui.theme.KojoAppearance.DEFAULT_MOTION,
+    )
+    private val moving get() = animationsOn && kind != IslandAnimation.NONE && ValueAnimator.areAnimatorsEnabled()
     private val density = resources.displayMetrics.density
     private val pill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -44,9 +54,10 @@ class KojoIslandView(context: Context) : View(context) {
     private val border = ElectricBorder(this, BorderStyle(
         cyan = theme.accent.toInt(), violet = theme.accent2.toInt(),
         blue = theme.accent2.toInt(), corner = theme.islandCorner,
+        kind = kind, speed = motionSpeed, reducedMotion = !animationsOn,
     ))
     private val animator = ValueAnimator.ofFloat(0f, (2f * PI).toFloat()).apply {
-        duration = 1250L
+        duration = (1250L / motionSpeed).toLong()
         repeatCount = ValueAnimator.INFINITE
         interpolator = LinearInterpolator()
         addUpdateListener {
@@ -67,14 +78,14 @@ class KojoIslandView(context: Context) : View(context) {
         mode = state
         contentDescription = "KOJO $status"
         invalidate()
-        if (isActive && !animator.isStarted) animator.start()
+        if (isActive && moving && !animator.isStarted) animator.start()
         if (!isActive && animator.isStarted) animator.cancel()
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         border.start()
-        if (active && !animator.isStarted) animator.start()
+        if (active && moving && !animator.isStarted) animator.start()
     }
 
     override fun onDetachedFromWindow() {

@@ -38,8 +38,7 @@ fun HomeScreen(
     historyRefreshToken: Int,
 ) {
     if (KOJO_V2) {
-        V2Home(overlayPermissionGranted, onOpenPermissions, onOpenSettings,
-            onOpenSpeechTest, onOpenCommands, kojoEnabled, onToggleKojo, historyRefreshToken)
+        KojoHome(overlayPermissionGranted, onOpenPermissions, kojoEnabled, onToggleKojo, historyRefreshToken)
         return
     }
 
