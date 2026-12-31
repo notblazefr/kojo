@@ -146,8 +146,12 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     val autoSpeak = remember(version) {
                         prefs.getBoolean(VoicePreferences.KEY_AUTO_SPEAK, true)
                     }
-                    val offlineFallback = remember(version) {
-                        prefs.getBoolean(VoicePreferences.KEY_OFFLINE_FALLBACK, true)
+                    var voiceMode by remember(version) {
+                        mutableStateOf(
+                            runCatching {
+                                VoiceMode.valueOf(prefs.getString(VoicePreferences.KEY_MODE, VoiceMode.DEVICE.name) ?: VoiceMode.DEVICE.name)
+                            }.getOrDefault(VoiceMode.DEVICE)
+                        )
                     }
                     val piperModels = remember(context) { PiperVoiceModelManager(context) }
                     var modelRevision by remember { mutableIntStateOf(0) }
@@ -166,10 +170,19 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     ThemedRow("Auto-speak responses", "Speak completed responses automatically") {
                         Switch(autoSpeak, { prefs.edit().putBoolean(VoicePreferences.KEY_AUTO_SPEAK, it).apply() })
                     }
-                    ThemedRow("Offline fallback", "Use Android Text-to-Speech when cloud speech is unavailable") {
-                        Switch(offlineFallback, { prefs.edit().putBoolean(VoicePreferences.KEY_OFFLINE_FALLBACK, it).apply() })
-                    }
-                    Text("Offline Piper voice", style = MaterialTheme.typography.titleMedium)
+                    Text("Voice engine", style = MaterialTheme.typography.titleMedium)
+                    Choice("Device voice", "Use the voice installed on this Android device",
+                        voiceMode == VoiceMode.DEVICE, {
+                            voiceMode = VoiceMode.DEVICE
+                            prefs.edit().putString(VoicePreferences.KEY_MODE, VoiceMode.DEVICE.name).apply()
+                        }) {}
+                    Choice("Downloaded Piper voice",
+                        "Use KOJO's downloaded neural voice; device voice is used automatically if Piper fails",
+                        voiceMode == VoiceMode.PIPER, {
+                            voiceMode = VoiceMode.PIPER
+                            prefs.edit().putString(VoicePreferences.KEY_MODE, VoiceMode.PIPER.name).apply()
+                        }) {}
+                    Text("Piper voice models", style = MaterialTheme.typography.titleMedium)
                     Text(
                         "Download a neural voice directly into KOJO. It works offline and is selected automatically after installation. Only one quality is needed.",
                         fontSize = 13.sp,
@@ -222,6 +235,8 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                                                 android.os.Handler(android.os.Looper.getMainLooper()).post {
                                                     downloadingQuality = null
                                                     result.onSuccess {
+                                                        prefs.edit().putString(VoicePreferences.KEY_MODE, VoiceMode.PIPER.name).apply()
+                                                        voiceMode = VoiceMode.PIPER
                                                         modelRevision++
                                                     }.onFailure { error ->
                                                         downloadError = error.message ?: "Voice download failed."
@@ -236,6 +251,8 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                                     OutlinedButton(
                                         onClick = {
                                             piperModels.activate(quality)
+                                            prefs.edit().putString(VoicePreferences.KEY_MODE, VoiceMode.PIPER.name).apply()
+                                            voiceMode = VoiceMode.PIPER
                                             modelRevision++
                                         },
                                         enabled = downloadingQuality == null,
@@ -259,13 +276,14 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     }
                     Text(
                         piperModels.selectedQuality()?.let { "Active offline voice: Lessac · ${it.label}" }
-                            ?: "No Piper voice installed. Android TTS remains the offline fallback.",
+                            ?: "No Piper voice installed. Download a model to use Piper.",
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    ThemedRow("Voice identity", "Lessac · American English (when Piper is active)")
-                    ThemedRow("Speaking personality", "Natural")
-                    ThemedRow("Engine", "Hybrid · Cloud preferred, Piper offline, Android fallback")
+                    ThemedRow("Active voice",
+                        if (voiceMode == VoiceMode.PIPER && piperModels.selectedQuality() != null)
+                            "Piper · Lessac · " + piperModels.selectedQuality()!!.label
+                        else "Android device voice")
                     Text("Speech speed · ${"%.1f".format(speed)}×")
                     Slider(
                         value = speed,
@@ -281,7 +299,7 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                         valueRange = 0.8f..1.2f,
                     )
                     Text(
-                        "Cloud speech needs a secure backend adapter. KOJO uses your downloaded Piper voice offline when available, then falls back to Android TTS. No cloud credentials are stored in the APK.",
+                        "Piper models run locally on your phone. If the selected model fails, KOJO automatically switches that response to the Android device voice.",
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -292,7 +310,7 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                                 VoiceSettings(
                                     enabled = outputEnabled,
                                     autoSpeak = autoSpeak,
-                                    offlineFallback = offlineFallback,
+                                    voiceMode = voiceMode,
                                     speechRate = speed,
                                     pitch = pitch,
                                 ),
