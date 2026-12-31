@@ -321,6 +321,7 @@ class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null
     private var paused = false
     private var stopped = false
     private var cloudFailedForSession = false
+    private var generation = 0
     private var settings = VoiceSettings()
     private var stateCallback: (VoicePlaybackState) -> Unit = {}
     private var providerCallback: (VoiceProvider) -> Unit = {}
@@ -342,6 +343,7 @@ class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null
         stateCallback = onState
         providerCallback = onProvider
         if (replaceQueue) {
+            generation++
             cloud.stop()
             android.stop()
             queue.clear()
@@ -360,6 +362,7 @@ class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null
         paused = true
         current?.let(queue::requeueCurrent)
         current = null
+        generation++
         cloud.stop()
         android.stop()
         stateCallback(VoicePlaybackState.PAUSED)
@@ -376,6 +379,7 @@ class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null
     fun stop() {
         stopped = true
         paused = false
+        generation++
         queue.clear()
         current = null
         cloud.stop()
@@ -391,6 +395,7 @@ class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null
             return
         }
         current = next
+        val token = generation
         when (
             HybridProviderPolicy.choose(
                 cloudConfigured = !cloudFailedForSession && cloud.isAvailable(),
@@ -401,36 +406,42 @@ class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null
             VoiceProvider.CLOUD -> cloud.speak(
                 next,
                 onStarted = {
-                    activeProvider = VoiceProvider.CLOUD
-                    providerCallback(VoiceProvider.CLOUD)
-                    stateCallback(VoicePlaybackState.SPEAKING)
+                    if (token == generation) {
+                        activeProvider = VoiceProvider.CLOUD
+                        providerCallback(VoiceProvider.CLOUD)
+                        stateCallback(VoicePlaybackState.SPEAKING)
+                    }
                 },
-                onFinished = { finishCurrent(VoicePlaybackState.IDLE) },
+                onFinished = { finishCurrent(VoicePlaybackState.IDLE, token) },
                 onError = {
-                    cloudFailedForSession = true
-                    if (HybridProviderPolicy.choose(false, android.isAvailable(), settings.offlineFallback) ==
-                        VoiceProvider.ANDROID
-                    ) useAndroid(next) else finishCurrent(VoicePlaybackState.ERROR)
+                    if (token == generation) {
+                        cloudFailedForSession = true
+                        if (HybridProviderPolicy.choose(false, android.isAvailable(), settings.offlineFallback) ==
+                            VoiceProvider.ANDROID
+                        ) useAndroid(next, token) else finishCurrent(VoicePlaybackState.ERROR, token)
+                    }
                 },
             )
-            VoiceProvider.ANDROID -> useAndroid(next)
-            null -> finishCurrent(VoicePlaybackState.ERROR)
+            VoiceProvider.ANDROID -> useAndroid(next, token)
+            null -> finishCurrent(VoicePlaybackState.ERROR, token)
         }
     }
 
-    private fun useAndroid(request: SpeechRequest) {
+    private fun useAndroid(request: SpeechRequest, token: Int) {
+        if (token != generation) return
         activeProvider = VoiceProvider.ANDROID
         providerCallback(VoiceProvider.ANDROID)
         android.speak(
             request,
-            onStarted = { stateCallback(VoicePlaybackState.SPEAKING) },
-            onFinished = { finishCurrent(VoicePlaybackState.IDLE) },
-            onError = { finishCurrent(VoicePlaybackState.ERROR) },
+            onStarted = { if (token == generation) stateCallback(VoicePlaybackState.SPEAKING) },
+            onFinished = { finishCurrent(VoicePlaybackState.IDLE, token) },
+            onError = { finishCurrent(VoicePlaybackState.ERROR, token) },
         )
     }
 
     @Synchronized
-    private fun finishCurrent(result: VoicePlaybackState) {
+    private fun finishCurrent(result: VoicePlaybackState, token: Int) {
+        if (token != generation) return
         current = null
         if (result == VoicePlaybackState.ERROR) {
             stateCallback(result)
