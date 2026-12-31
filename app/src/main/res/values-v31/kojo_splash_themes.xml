@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.Kojo.Splash" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0C0717</item>
+        <item name="android:statusBarColor">#0C0717</item>
+        <item name="android:navigationBarColor">#0C0717</item>
+        <item name="android:windowSplashScreenBackground">#0C0717</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+</resources>
