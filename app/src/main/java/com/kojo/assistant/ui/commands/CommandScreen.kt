@@ -128,6 +128,15 @@ fun CommandScreen(
         val settings = VoicePreferences.read(voicePreferences)
         if (!settings.enabled || text.isBlank()) return
         lastSpokenResponse = text
+        if (overlaySession) {
+            // Claim the overlay before Android TTS initialization can emit SPEAKING.
+            context.startService(Intent(context, KojoOverlayService::class.java).apply {
+                action = KojoOverlayService.ACTION_STATUS
+                putExtra(KojoOverlayService.EXTRA_STATUS, "Processing speech…")
+                putExtra(KojoOverlayService.EXTRA_SESSION_ID, sessionId)
+                putExtra(KojoOverlayService.EXTRA_BRIEF, text.take(150))
+            })
+        }
         voiceEngine.speak(
             text = text,
             settings = settings,
@@ -140,7 +149,7 @@ fun CommandScreen(
                             VoicePlaybackState.PAUSED -> "Speech paused"
                             VoicePlaybackState.PROCESSING -> "Processing speech…"
                             VoicePlaybackState.ERROR -> "Voice output unavailable."
-                            VoicePlaybackState.IDLE -> text
+                            VoicePlaybackState.IDLE -> if (listening) "Listening…" else text
                         }
                         context.startService(Intent(context, KojoOverlayService::class.java).apply {
                             action = KojoOverlayService.ACTION_STATUS
