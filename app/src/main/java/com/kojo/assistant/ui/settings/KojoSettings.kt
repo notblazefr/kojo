@@ -4,6 +4,7 @@ import com.kojo.assistant.service.FloatingButtonType
 import com.kojo.voice.KojoVoiceEngine
 import com.kojo.voice.VoicePreferences
 import com.kojo.voice.VoiceSettings
+import com.kojo.voice.VoiceMode
 import com.kojo.voice.PiperVoiceModelManager
 import com.kojo.voice.PiperVoiceQuality
 import android.content.Context
