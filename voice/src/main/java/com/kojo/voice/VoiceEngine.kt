@@ -19,15 +19,20 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 enum class VoicePlaybackState { IDLE, PROCESSING, SPEAKING, PAUSED, ERROR }
-enum class VoiceProvider { CLOUD, ANDROID }
+enum class VoiceProvider { CLOUD, PIPER, ANDROID }
 
 object HybridProviderPolicy {
-    fun choose(cloudConfigured: Boolean, androidAvailable: Boolean, offlineFallback: Boolean): VoiceProvider? =
-        when {
-            cloudConfigured -> VoiceProvider.CLOUD
-            offlineFallback && androidAvailable -> VoiceProvider.ANDROID
-            else -> null
-        }
+    fun choose(
+        cloudConfigured: Boolean,
+        androidAvailable: Boolean,
+        offlineFallback: Boolean,
+        piperAvailable: Boolean = false,
+    ): VoiceProvider? = when {
+        cloudConfigured -> VoiceProvider.CLOUD
+        offlineFallback && piperAvailable -> VoiceProvider.PIPER
+        offlineFallback && androidAvailable -> VoiceProvider.ANDROID
+        else -> null
+    }
 }
 
 data class VoiceSettings(
@@ -356,6 +361,7 @@ class AndroidTtsProvider(context: Context) : SpeechOutputProvider {
  */
 class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null) : AutoCloseable {
     private val cloud = CloudTtsProvider(context, cloudBackend)
+    private val piper = PiperTtsProvider(context)
     private val android = AndroidTtsProvider(context)
     private val queue = SpeechRequestQueue()
     private var current: SpeechRequest? = null
@@ -386,6 +392,7 @@ class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null
         if (replaceQueue) {
             generation++
             cloud.stop()
+            piper.stop()
             android.stop()
             queue.clear()
             current = null
@@ -406,6 +413,7 @@ class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null
         current = null
         generation++
         cloud.stop()
+        piper.stop()
         android.stop()
         stateCallback(VoicePlaybackState.PAUSED)
     }
@@ -425,6 +433,7 @@ class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null
         queue.clear()
         current = null
         cloud.stop()
+        piper.stop()
         android.stop()
         stateCallback(VoicePlaybackState.IDLE)
     }
@@ -443,6 +452,7 @@ class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null
                 cloudConfigured = !cloudFailedForSession && cloud.isAvailable(),
                 androidAvailable = android.isAvailable(),
                 offlineFallback = settings.offlineFallback,
+                piperAvailable = piper.isAvailable(),
             )
         ) {
             VoiceProvider.CLOUD -> cloud.speak(
@@ -458,15 +468,35 @@ class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null
                 onError = {
                     if (token == generation) {
                         cloudFailedForSession = true
-                        if (HybridProviderPolicy.choose(false, android.isAvailable(), settings.offlineFallback) ==
-                            VoiceProvider.ANDROID
-                        ) useAndroid(next, token) else finishCurrent(VoicePlaybackState.ERROR, token)
+                        when (HybridProviderPolicy.choose(
+                            false, android.isAvailable(), settings.offlineFallback, piper.isAvailable()
+                        )) {
+                            VoiceProvider.PIPER -> usePiper(next, token)
+                            VoiceProvider.ANDROID -> useAndroid(next, token)
+                            else -> finishCurrent(VoicePlaybackState.ERROR, token)
+                        }
                     }
                 },
             )
+            VoiceProvider.PIPER -> usePiper(next, token)
             VoiceProvider.ANDROID -> useAndroid(next, token)
             null -> finishCurrent(VoicePlaybackState.ERROR, token)
         }
+    }
+
+    private fun usePiper(request: SpeechRequest, token: Int) {
+        if (token != generation) return
+        activeProvider = VoiceProvider.PIPER
+        providerCallback(VoiceProvider.PIPER)
+        piper.speak(
+            request,
+            onStarted = { if (token == generation) stateCallback(VoicePlaybackState.SPEAKING) },
+            onFinished = { finishCurrent(VoicePlaybackState.IDLE, token) },
+            onError = {
+                if (token == generation && android.isAvailable()) useAndroid(request, token)
+                else finishCurrent(VoicePlaybackState.ERROR, token)
+            },
+        )
     }
 
     private fun useAndroid(request: SpeechRequest, token: Int) {
@@ -495,6 +525,7 @@ class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null
     override fun close() {
         stop()
         cloud.close()
+        piper.close()
         android.close()
     }
 }
