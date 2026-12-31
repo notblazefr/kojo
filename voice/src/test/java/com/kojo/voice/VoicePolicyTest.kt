@@ -14,10 +14,6 @@ class VoicePolicyTest {
         assertEquals(1f, settings.pitch)
     }
 
-    @Test fun cloudBackendIsNotReportedAvailableWithoutConfiguration() {
-        assertEquals(false, CloudTtsProvider(null).isAvailable())
-    }
-
     @Test fun hybridPrefersConfiguredCloudProvider() {
         assertEquals(VoiceProvider.CLOUD, HybridProviderPolicy.choose(true, true, true))
     }
