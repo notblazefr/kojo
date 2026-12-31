@@ -1,0 +1,137 @@
+package com.kojo.assistant.ui.settings
+
+import android.content.Context
+import android.net.Uri
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+
+/** Portable backup of all models KOJO currently downloads, using the Storage Access Framework. */
+internal object KojoModelBackupManager {
+    private const val PIPER_ROOT = "piper-voices"
+    private const val SPEECH_ROOT = "speech-models"
+    private const val MANIFEST = "kojo-model-backup.txt"
+    private const val MAX_ENTRIES = 20_000
+
+    fun exportAll(context: Context, destination: Uri): Int {
+        val roots = listOf(
+            PIPER_ROOT to File(context.filesDir, PIPER_ROOT),
+            SPEECH_ROOT to File(context.filesDir, SPEECH_ROOT),
+        ).filter { (_, dir) -> dir.isDirectory && dir.walkTopDown().any { it.isFile } }
+        require(roots.isNotEmpty()) { "There are no downloaded models to export." }
+        val output = context.contentResolver.openOutputStream(destination, "wt")
+            ?: error("Couldn't open the selected export destination.")
+        var exportedFiles = 0
+        ZipOutputStream(BufferedOutputStream(output)).use { zip ->
+            zip.putNextEntry(ZipEntry(MANIFEST))
+            zip.write("KOJO model backup v1\\n".toByteArray(Charsets.UTF_8))
+            zip.closeEntry()
+            roots.forEach { (archiveRoot, directory) ->
+                val base = directory.canonicalFile
+                directory.walkTopDown().forEach { file ->
+                    if (file.isFile) {
+                        val relative = file.relativeTo(base).invariantSeparatorsPath
+                        zip.putNextEntry(ZipEntry("$archiveRoot/$relative"))
+                        file.inputStream().buffered().use { it.copyTo(zip) }
+                        zip.closeEntry()
+                        exportedFiles++
+                    }
+                }
+            }
+        }
+        return exportedFiles
+    }
+
+    fun importAll(context: Context, source: Uri): Int {
+        val stagingRoot = File(context.cacheDir, "kojo-model-import-${System.nanoTime()}")
+        val piperStage = File(stagingRoot, PIPER_ROOT)
+        val speechStage = File(stagingRoot, SPEECH_ROOT)
+        var importedFiles = 0
+        var hasManifest = false
+        try {
+            stagingRoot.mkdirs()
+            val input = context.contentResolver.openInputStream(source)
+                ?: error("Couldn't open the selected backup file.")
+            ZipInputStream(BufferedInputStream(input)).use { zip ->
+                var entryCount = 0
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    entryCount++
+                    require(entryCount <= MAX_ENTRIES) { "Backup contains too many files." }
+                    val name = entry.name.replace('\\\\', '/')
+                    require(!name.startsWith("/") && !name.split('/').any { it == ".." }) {
+                        "Backup contains an unsafe file path."
+                    }
+                    if (name == MANIFEST) {
+                        hasManifest = true
+                        zip.closeEntry()
+                        continue
+                    }
+                    val rootName = name.substringBefore('/')
+                    require(rootName == PIPER_ROOT || rootName == SPEECH_ROOT) {
+                        "This ZIP is not a KOJO model backup."
+                    }
+                    val relative = name.substringAfter('/', "")
+                    if (relative.isNotBlank() && !entry.isDirectory) {
+                        val root = if (rootName == PIPER_ROOT) piperStage else speechStage
+                        val target = File(root, relative)
+                        require(target.canonicalPath.startsWith(root.canonicalPath + File.separator)) {
+                            "Backup contains an unsafe file path."
+                        }
+                        target.parentFile?.mkdirs()
+                        target.outputStream().buffered().use { zip.copyTo(it) }
+                        importedFiles++
+                    }
+                    zip.closeEntry()
+                }
+            }
+            require(hasManifest) { "This file isn't a KOJO model backup." }
+            require(importedFiles > 0) { "The backup doesn't contain any model files." }
+            val piperValid = listOf("low", "medium", "high").any { quality ->
+                val modelDir = File(piperStage, "vits-piper-en_US-lessac-$quality")
+                File(modelDir, "en_US-lessac-$quality.onnx").isFile &&
+                    File(modelDir, "tokens.txt").isFile && File(modelDir, "espeak-ng-data").isDirectory
+            }
+            val speechValid = File(speechStage, "vosk-model-small-en-in-0.4/am/final.mdl").isFile
+            require(piperValid || speechValid) {
+                "No supported Piper or Vosk model was found in this backup."
+            }
+            if (piperValid) {
+                val destination = File(context.filesDir, PIPER_ROOT)
+                replaceDirectory(piperStage, destination)
+                val selected = listOf("low", "medium", "high").firstOrNull { quality ->
+                    File(destination, "vits-piper-en_US-lessac-$quality/en_US-lessac-$quality.onnx").isFile
+                }
+                if (selected != null) {
+                    context.getSharedPreferences("kojo_piper_voice", Context.MODE_PRIVATE)
+                        .edit().putString("selected_quality", selected).apply()
+                }
+            }
+            if (speechValid) {
+                replaceDirectory(speechStage, File(context.filesDir, SPEECH_ROOT))
+                context.getSharedPreferences("speech_engine_evaluation", Context.MODE_PRIVATE)
+                    .edit().putString("vosk_model_download_state", "installed")
+                    .remove("vosk_model_download_error").apply()
+            }
+            return importedFiles
+        } finally {
+            stagingRoot.deleteRecursively()
+        }
+    }
+
+    private fun replaceDirectory(staged: File, destination: File) {
+        val backup = File(destination.parentFile, destination.name + ".import-backup")
+        backup.deleteRecursively()
+        if (destination.exists() && !destination.renameTo(backup)) {
+            error("Couldn't safely replace existing ${destination.name} files.")
+        }
+        if (!staged.renameTo(destination)) {
+            if (backup.exists()) backup.renameTo(destination)
+            error("Couldn't install imported ${destination.name} files.")
+        }
+        backup.deleteRecursively()
+    }
+}
