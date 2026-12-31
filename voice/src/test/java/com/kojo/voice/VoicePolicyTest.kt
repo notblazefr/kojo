@@ -18,7 +18,11 @@ class VoicePolicyTest {
         assertEquals(VoiceProvider.CLOUD, HybridProviderPolicy.choose(true, true, true))
     }
 
-    @Test fun hybridFallsBackToAndroidWhenCloudIsUnavailable() {
+    @Test fun hybridPrefersInstalledPiperBeforeAndroidWhenCloudIsUnavailable() {
+        assertEquals(VoiceProvider.PIPER, HybridProviderPolicy.choose(false, true, true, piperAvailable = true))
+    }
+
+    @Test fun hybridFallsBackToAndroidWhenPiperIsNotInstalled() {
         assertEquals(VoiceProvider.ANDROID, HybridProviderPolicy.choose(false, true, true))
     }
 
