@@ -99,13 +99,7 @@ fun CommandScreen(
     var autoSpeakEnabled by remember {
         mutableStateOf(voicePreferences.getBoolean(VoicePreferences.KEY_AUTO_SPEAK, true))
     }
-    DisposableEffect(voiceEngine) {
-        onDispose {
-            speechAdvance[0]?.let(handler::removeCallbacks)
-            pendingSpeechResponses.clear()
-            voiceEngine.close()
-        }
-    }
+    DisposableEffect(voiceEngine) { onDispose { voiceEngine.close() } }
 
     var typedCommand by remember { mutableStateOf("") }
     var transcript by remember { mutableStateOf("") }
