@@ -244,7 +244,7 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                             modifier = Modifier.weight(1f),
                         ) { Text("Export models") }
                         Button(
-                            onClick = { importBackup.launch(arrayOf("application/zip", "application/octet-stream")) },
+                            onClick = { importBackup.launch(arrayOf("application/zip", "application/x-tar", "application/x-bzip2", "application/x-bzip", "application/octet-stream")) },
                             enabled = !backupBusy,
                             modifier = Modifier.weight(1f),
                         ) { Text("Import models") }
