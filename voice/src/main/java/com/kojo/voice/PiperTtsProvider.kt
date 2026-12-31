@@ -77,22 +77,21 @@ class PiperTtsProvider(context: Context) : SpeechOutputProvider {
                             .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                             .build()
                     )
-                    .setBufferSizeInBytes(maxOf(minBuffer, pcm.size * 2))
-                    .setTransferMode(AudioTrack.MODE_STATIC)
+                    // STREAM avoids the small static-buffer limit on longer responses.
+                    .setBufferSizeInBytes(maxOf(minBuffer, 64 * 1024))
+                    .setTransferMode(AudioTrack.MODE_STREAM)
                     .build()
                 activeTrack = output
-                val written = output.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
-                check(written == pcm.size) { "Piper audio could not be queued completely." }
-                if (token.get()) {
-                    output.release()
-                    activeTrack = null
-                    return@execute
-                }
                 onStarted()
                 output.play()
-                while (!token.get() && output.playState == AudioTrack.PLAYSTATE_PLAYING &&
-                    output.playbackHeadPosition < pcm.size
-                ) {
+                var offset = 0
+                while (offset < pcm.size && !token.get()) {
+                    val count = minOf(4096, pcm.size - offset)
+                    val written = output.write(pcm, offset, count, AudioTrack.WRITE_BLOCKING)
+                    check(written > 0) { "Piper audio playback stopped while writing." }
+                    offset += written
+                }
+                while (!token.get() && output.playbackHeadPosition < pcm.size) {
                     Thread.sleep(12L)
                 }
                 if (token.get()) {
