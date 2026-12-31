@@ -137,6 +137,11 @@ private fun DrawScope.texture(spec: KojoSpec, t: Float) {
             }
         }
         Texture.PLAIN -> Unit
+        Texture.SIGNATURE -> {
+            glow(a.copy(alpha = 0.34f), w * (0.12f + 0.08f * s), h * 0.18f, w * 0.92f)
+            glow(b.copy(alpha = 0.28f), w * (0.88f - 0.08f * s), h * 0.72f, w * 0.88f)
+            glow(Color(0xFF9B4DFF).copy(alpha = 0.18f), w * 0.48f, h * 0.52f, w * 0.72f)
+        }
         Texture.PLASMA -> {
             glow(b.copy(alpha = 0.3f), 0f, h * (0.3f + 0.05f * s), w * 0.9f)
             glow(a.copy(alpha = 0.24f), w, h * (0.65f - 0.05f * s), w * 0.8f)
