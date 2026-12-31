@@ -335,10 +335,12 @@ class KojoVoiceEngine(context: Context) : AutoCloseable {
     private fun finishCurrent(result: VoicePlaybackState, token: Int) {
         if (token != generation) return
         current = null
-        if (result == VoicePlaybackState.ERROR) {
+        if (result == VoicePlaybackState.ERROR && queue.isEmpty()) {
             stateCallback(result)
-            if (queue.isEmpty()) return
+            return
         }
+        // A failed chunk must not expose a false "finished" boundary while
+        // later chunks from the same response are still queued.
         startNext()
     }
 
