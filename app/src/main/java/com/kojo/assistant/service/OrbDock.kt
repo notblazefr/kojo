@@ -2,21 +2,16 @@ package com.kojo.assistant.service
 
 enum class OrbPhase { COLLAPSED, EXPANDING, MOVING_TO_DOCK, DOCKED_ACTIVE, MOVING_BACK, SHRINKING }
 
-/** Sizes, in dp, for the orb docked beside the island. */
+/** Sizes, in dp, for the centred island and the orb docked in its left margin. */
 object OrbDock {
-    const val ISLAND_WIDTH = 250
     const val MARGIN = 4
-    private const val MIN_SIZE = 72
-    private const val MAX_SIZE = 104
+    private const val MIN_ISLAND = 160
+    private const val MAX_ISLAND = 200
+    private const val MIN_ORB = 56
+    private const val MAX_ORB = 96
 
-    fun orbSize(screenWidth: Int) = (screenWidth - ISLAND_WIDTH - 3 * MARGIN).coerceIn(MIN_SIZE, MAX_SIZE)
+    fun islandWidth(screenWidth: Int) = (screenWidth * 55 / 100).coerceIn(MIN_ISLAND, MAX_ISLAND)
 
-    /** The island narrows only on screens too small for both. */
-    fun islandWidth(screenWidth: Int) = minOf(ISLAND_WIDTH, screenWidth - orbSize(screenWidth) - 3 * MARGIN)
-
-    /** Offset from screen centre that keeps the island to the right of the orb. */
-    fun islandShift(screenWidth: Int): Int {
-        val centredLeft = (screenWidth - islandWidth(screenWidth)) / 2
-        return (orbSize(screenWidth) + 2 * MARGIN - centredLeft).coerceAtLeast(0)
-    }
+    fun orbSize(screenWidth: Int) =
+        ((screenWidth - islandWidth(screenWidth)) / 2 - 2 * MARGIN).coerceIn(MIN_ORB, MAX_ORB)
 }

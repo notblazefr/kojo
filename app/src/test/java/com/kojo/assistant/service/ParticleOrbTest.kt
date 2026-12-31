@@ -27,10 +27,21 @@ class ParticleOrbTest {
         check(OverlayStatus.FINISHED, "Permission denied. That feature can't run without it.")
     }
 
-    @Test fun dockedOrbNeverOverlapsIsland() {
+    @Test fun dockedOrbFitsBesideCentredIsland() {
         for (screen in listOf(320, 360, 393, 412, 600, 900)) {
-            val left = (screen - OrbDock.islandWidth(screen)) / 2 + OrbDock.islandShift(screen)
-            assertTrue(left >= OrbDock.MARGIN + OrbDock.orbSize(screen))
+            val margin = (screen - OrbDock.islandWidth(screen)) / 2
+            assertTrue(OrbDock.orbSize(screen) + OrbDock.MARGIN <= margin)
         }
+    }
+
+    @Test fun sessionReportsAreRouted() {
+        fun check(expected: SessionAction, current: Boolean, active: Boolean, status: OverlayStatus) =
+            assertEquals(expected, SessionAction.from(current, active, status))
+        check(SessionAction.FINISH, true, true, OverlayStatus.FINISHED)
+        check(SessionAction.UPDATE, true, true, OverlayStatus.LISTENING)
+        check(SessionAction.IGNORE, false, true, OverlayStatus.FINISHED)
+        check(SessionAction.IGNORE, false, true, OverlayStatus.LISTENING)
+        check(SessionAction.IGNORE, true, false, OverlayStatus.FINISHED)
+        check(SessionAction.STOP_HOST, true, false, OverlayStatus.LISTENING)
     }
 }

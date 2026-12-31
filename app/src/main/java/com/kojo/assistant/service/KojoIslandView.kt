@@ -166,7 +166,10 @@ class KojoIslandView(context: Context, previewKind: IslandAnimation? = null) : V
         canvas.drawCircle(22 * d, h / 2, 4 * d, dot)
         textPaint.color = theme.ink.toInt()
         textPaint.typeface = android.graphics.Typeface.create(theme.font, android.graphics.Typeface.BOLD)
-        canvas.drawText(label, 38 * d, h / 2 - (textPaint.ascent() + textPaint.descent()) / 2, textPaint)
+        val fitted = android.text.TextUtils.ellipsize(
+            label, android.text.TextPaint(textPaint), w - 88 * d, android.text.TextUtils.TruncateAt.END,
+        ).toString()
+        canvas.drawText(fitted, 38 * d, h / 2 - (textPaint.ascent() + textPaint.descent()) / 2, textPaint)
         barPaint.color = theme.accent.toInt()
         barPaint.strokeWidth = 3 * d
         for (i in 0..3) {

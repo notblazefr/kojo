@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -71,6 +72,7 @@ fun CommandScreen(
     onBack: () -> Unit,
     autoStartVoice: Boolean = false,
     overlaySession: Boolean = false,
+    sessionId: Long = 0L,
     // When set, this screen's logic drives the given UI (used by Home) instead of its own.
     home: (@Composable (HomeAssistant) -> Unit)? = null,
 ) {
@@ -364,19 +366,23 @@ fun CommandScreen(
         if (autoStartVoice) startAndroidVoice()
     }
 
-    LaunchedEffect(status, overlaySession) {
+    // snapshotFlow keeps reporting while this host is stopped and recomposition is paused.
+    LaunchedEffect(overlaySession) {
         if (!overlaySession) return@LaunchedEffect
-        val active = context.getSharedPreferences(KojoOverlayService.PREFS, android.content.Context.MODE_PRIVATE)
-            .getBoolean(KojoOverlayService.KEY_ENABLED, false)
-        if (active) {
-            context.startService(Intent(context, KojoOverlayService::class.java).apply {
-                action = KojoOverlayService.ACTION_STATUS
-                putExtra(KojoOverlayService.EXTRA_STATUS, status)
-                putExtra(
-                    KojoOverlayService.EXTRA_BRIEF,
-                    transcript.ifBlank { status }.lineSequence().take(2).joinToString(" ").take(150)
-                )
-            })
+        snapshotFlow { status }.collect { current ->
+            val active = context.getSharedPreferences(KojoOverlayService.PREFS, android.content.Context.MODE_PRIVATE)
+                .getBoolean(KojoOverlayService.KEY_ENABLED, false)
+            if (active) {
+                context.startService(Intent(context, KojoOverlayService::class.java).apply {
+                    action = KojoOverlayService.ACTION_STATUS
+                    putExtra(KojoOverlayService.EXTRA_STATUS, current)
+                    putExtra(KojoOverlayService.EXTRA_SESSION_ID, sessionId)
+                    putExtra(
+                        KojoOverlayService.EXTRA_BRIEF,
+                        transcript.ifBlank { current }.lineSequence().take(2).joinToString(" ").take(150)
+                    )
+                })
+            }
         }
     }
 
@@ -411,7 +417,10 @@ fun CommandScreen(
             followUpStop[0]?.let(handler::removeCallbacks)
             if (home != null) handler.removeCallbacksAndMessages(null)
             if (overlaySession) {
-                context.startService(Intent(context, KojoOverlayService::class.java).apply { action = KojoOverlayService.ACTION_HIDE_STATUS })
+                context.startService(Intent(context, KojoOverlayService::class.java).apply {
+                    action = KojoOverlayService.ACTION_HIDE_STATUS
+                    putExtra(KojoOverlayService.EXTRA_SESSION_ID, sessionId)
+                })
             }
             voskService?.stop()
             voskService?.shutdown()

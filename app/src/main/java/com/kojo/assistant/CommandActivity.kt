@@ -17,6 +17,7 @@ class CommandActivity : ComponentActivity() {
         const val EXTRA_START_VOICE = "start_voice"
         const val EXTRA_TOGGLE_LISTENING = "toggle_listening"
         const val EXTRA_OVERLAY_SESSION = "overlay_session"
+        const val EXTRA_SESSION_ID = "session_id"
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -41,6 +42,7 @@ class CommandActivity : ComponentActivity() {
                     onBack = ::finish,
                     autoStartVoice = launchedFromOverlay,
                     overlaySession = overlaySession,
+                    sessionId = intent.getLongExtra(EXTRA_SESSION_ID, 0L),
                 )
             }
         }

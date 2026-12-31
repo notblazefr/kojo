@@ -35,8 +35,8 @@ class KojoOverlayService : Service() {
     /** Window position of the collapsed orb; restored after every collapse. */
     private var anchorX = 0
     private var anchorY = 0
-    /** Set after a cancel so a recognizer host that starts late is stopped too. */
-    private var sessionCancelled = false
+    /** Identifies the newest session, so callbacks from older hosts are ignored. */
+    private var sessionId = 0L
     private var startTimeout: Runnable? = null
     private var phase = OrbPhase.COLLAPSED
     private var moveAnimator: android.animation.ValueAnimator? = null
@@ -94,12 +94,15 @@ class KojoOverlayService : Service() {
         when (intent?.action) {
             ACTION_STATUS -> {
                 currentTaskBrief = intent.getStringExtra(EXTRA_BRIEF).orEmpty().ifBlank { currentTaskBrief }
-                handleSessionStatus(intent.getStringExtra(EXTRA_STATUS).orEmpty())
+                handleSessionStatus(
+                    intent.getStringExtra(EXTRA_STATUS).orEmpty(),
+                    intent.getLongExtra(EXTRA_SESSION_ID, 0L),
+                )
             }
             ACTION_HIDE_STATUS -> {
-                // An earlier host closing must not interrupt a new expansion.
-                if (phase == OrbPhase.EXPANDING) return START_STICKY
-                voiceSessionActive = false
+                // An earlier host closing must not end a newer session.
+                if (intent.getLongExtra(EXTRA_SESSION_ID, 0L) != sessionId) return START_STICKY
+                finishSession()
                 hideStatus()
             }
             ACTION_STOP -> {
@@ -110,24 +113,34 @@ class KojoOverlayService : Service() {
         return START_STICKY
     }
 
-    private fun handleSessionStatus(message: String) {
-        val kind = OverlayStatus.from(message)
-        if (message.isBlank() || kind == OverlayStatus.PLACEHOLDER) return
-        if (sessionCancelled && (kind.isActive || kind == OverlayStatus.AWAITING_PERMISSION)) {
-            sendEndTask()
-            return
+    private fun handleSessionStatus(message: String, reportId: Long) {
+        if (message.isBlank()) return
+        val current = reportId == sessionId
+        when (SessionAction.from(current, voiceSessionActive, OverlayStatus.from(message))) {
+            SessionAction.IGNORE -> Unit
+            SessionAction.STOP_HOST -> sendEndTask()
+            SessionAction.UPDATE -> {
+                if (OverlayStatus.from(message).isActive) clearStartTimeout()
+                showStatus(message)
+            }
+            SessionAction.FINISH -> {
+                showStatus(message)
+                finishSession()
+            }
         }
-        // Until the host is launched, any report is left over from an earlier session.
-        if (phase == OrbPhase.EXPANDING) return
-        if (kind != OverlayStatus.AWAITING_PERMISSION) clearStartTimeout()
-        voiceSessionActive = kind.isActive || kind == OverlayStatus.AWAITING_PERMISSION
-        showStatus(message)
+    }
+
+    /** The single exit for every session; safe to call repeatedly, with or without the island. */
+    private fun finishSession() {
+        voiceSessionActive = false
+        clearStartTimeout()
+        returnAndShrink()
     }
 
     private fun beginVoiceSession() {
         val view = button ?: return
         if (phase != OrbPhase.COLLAPSED) return
-        sessionCancelled = false
+        sessionId = android.os.SystemClock.elapsedRealtime()
         voiceSessionActive = true
         phase = OrbPhase.EXPANDING
         hideStatus(keepSession = true)
@@ -142,7 +155,6 @@ class KojoOverlayService : Service() {
 
     private fun dock() {
         phase = OrbPhase.MOVING_TO_DOCK
-        positionIsland()
         moveButton(dockRect()) { phase = OrbPhase.DOCKED_ACTIVE }
     }
 
@@ -150,6 +162,15 @@ class KojoOverlayService : Service() {
     private fun returnAndShrink() {
         val view = button ?: return
         if (phase == OrbPhase.COLLAPSED || phase == OrbPhase.MOVING_BACK || phase == OrbPhase.SHRINKING) return
+        // Ended before docking: the orb has not left, so only shrink.
+        if (phase == OrbPhase.EXPANDING) {
+            phase = OrbPhase.SHRINKING
+            view.collapse {
+                resizeButton(expanded = false)
+                phase = OrbPhase.COLLAPSED
+            }
+            return
+        }
         phase = OrbPhase.MOVING_BACK
         val target = expandedRect()
         val half = (target.width() - dp(KojoParticleOrbView.COLLAPSED_DP)) / 2
@@ -160,7 +181,6 @@ class KojoOverlayService : Service() {
         )
         moveButton(target) {
             phase = OrbPhase.SHRINKING
-            positionIsland()
             view.collapse {
                 resizeButton(expanded = false)
                 phase = OrbPhase.COLLAPSED
@@ -233,26 +253,12 @@ class KojoOverlayService : Service() {
         }
     }
 
-    private fun isDocking() =
-        phase == OrbPhase.MOVING_TO_DOCK || phase == OrbPhase.DOCKED_ACTIVE || phase == OrbPhase.MOVING_BACK
-
-    /** Makes room for the docked orb; the island is centred again once it leaves. */
+    /** The island stays centred; only its width follows the screen. */
     private fun positionIsland() {
-        val width = screenWidthDp()
-        val docked = isDocking()
-        val shift = if (docked) dp(OrbDock.islandShift(width)) else 0
-        val islandWidth = dp(if (docked) OrbDock.islandWidth(width) else OrbDock.ISLAND_WIDTH)
+        val islandWidth = dp(OrbDock.islandWidth(screenWidthDp()))
         islandParams?.let { params ->
-            params.x = shift
             params.width = islandWidth
             island?.let { runCatching { windowManager.updateViewLayout(it, params) } }
-        }
-        islandMenu?.let { menu ->
-            (menu.layoutParams as? WindowManager.LayoutParams)?.let { params ->
-                params.x = shift
-                params.width = islandWidth
-                runCatching { windowManager.updateViewLayout(menu, params) }
-            }
         }
     }
 
@@ -261,17 +267,16 @@ class KojoOverlayService : Service() {
         if (button == null) return
         // Settle any movement immediately in the new screen geometry.
         stopMoving()
+        positionIsland()
         when (phase) {
             OrbPhase.MOVING_TO_DOCK, OrbPhase.DOCKED_ACTIVE -> {
                 phase = OrbPhase.DOCKED_ACTIVE
                 applyRect(dockRect())
-                positionIsland()
             }
             OrbPhase.MOVING_BACK, OrbPhase.SHRINKING -> {
                 button?.reset()
                 phase = OrbPhase.COLLAPSED
                 resizeButton(expanded = false)
-                positionIsland()
             }
             OrbPhase.EXPANDING -> applyRect(expandedRect())
             OrbPhase.COLLAPSED -> resizeButton(expanded = false)
@@ -285,6 +290,7 @@ class KojoOverlayService : Service() {
                     .putExtra(CommandActivity.EXTRA_START_VOICE, true)
                     .putExtra(CommandActivity.EXTRA_TOGGLE_LISTENING, true)
                     .putExtra(CommandActivity.EXTRA_OVERLAY_SESSION, true)
+                    .putExtra(CommandActivity.EXTRA_SESSION_ID, sessionId)
                     // Keep the recognizer host in a separate task from the visible app.
                     .addFlags(
                         Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -295,14 +301,10 @@ class KojoOverlayService : Service() {
         }.isSuccess
         if (!launched) {
             cancelVoiceSession("Couldn't start voice.")
-            returnAndShrink()
             return
         }
         clearStartTimeout()
-        startTimeout = Runnable {
-            cancelVoiceSession("Voice didn't start.")
-            returnAndShrink()
-        }
+        startTimeout = Runnable { cancelVoiceSession("Voice didn't start.") }
             .also { statusHandler.postDelayed(it, START_TIMEOUT_MS) }
     }
 
@@ -314,20 +316,17 @@ class KojoOverlayService : Service() {
     private fun sendEndTask() = sendBroadcast(Intent(ACTION_END_TASK).setPackage(packageName))
 
     private fun endVoiceSession() {
-        if (voiceSessionActive) {
-            sessionCancelled = true
-            sendEndTask()
-        }
+        if (voiceSessionActive) sendEndTask()
         voiceSessionActive = false
         clearStartTimeout()
     }
 
     private fun cancelVoiceSession(message: String = "Task cancelled.") {
-        endVoiceSession()
-        // Also covers a recognizer host that outlived the session flag.
-        sessionCancelled = true
+        // Sent even without an active flag, to cover a host that outlived it.
+        voiceSessionActive = false
         sendEndTask()
         showStatus(message)
+        finishSession()
     }
 
     /** Grows or shrinks the window around the orb, keeping the formation on screen. */
@@ -435,8 +434,7 @@ class KojoOverlayService : Service() {
                         when (phase) {
                             OrbPhase.COLLAPSED -> beginVoiceSession()
                             OrbPhase.DOCKED_ACTIVE -> {
-                                if (voiceSessionActive) cancelVoiceSession()
-                                returnAndShrink()
+                                if (voiceSessionActive) cancelVoiceSession() else finishSession()
                             }
                             else -> Unit
                         }
@@ -475,7 +473,6 @@ class KojoOverlayService : Service() {
     }
 
     private fun showStatus(message: String) {
-        // Status changes only restyle the orb; it stays docked until tapped.
         kojoButtonState(message)
         if (screenLocked || message.isBlank() || !android.provider.Settings.canDrawOverlays(this)) return
         var view = island
@@ -486,7 +483,7 @@ class KojoOverlayService : Service() {
             view.contentDescription = "KOJO command status. Tap to open task controls."
             view.setOnClickListener { toggleIslandMenu() }
             val params = WindowManager.LayoutParams(
-                dp(250), dp(48),
+                dp(OrbDock.islandWidth(screenWidthDp())), dp(48),
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT
@@ -495,7 +492,6 @@ class KojoOverlayService : Service() {
                 windowManager.addView(view, params)
                 island = view
                 islandParams = params
-                positionIsland()
                 view.alpha = 0f
                 view.translationY = -dp(8).toFloat()
                 view.scaleX = 0.94f
@@ -508,15 +504,12 @@ class KojoOverlayService : Service() {
                 return
             }
         }
-        val activeState = listOf("listening", "processing", "starting", "loading", "speaking").any {
-            message.contains(it, ignoreCase = true)
-        }
+        val kind = OverlayStatus.from(message)
+        val activeState = kind.isActive
         val label = when {
-            message.contains("listening", ignoreCase = true) -> "Listening…"
-            message.contains("processing", ignoreCase = true) ||
-                message.contains("starting", ignoreCase = true) ||
-                message.contains("loading", ignoreCase = true) -> "Processing…"
-            message.contains("speaking", ignoreCase = true) -> "Speaking…"
+            kind == OverlayStatus.LISTENING -> "Listening…"
+            kind == OverlayStatus.PROCESSING -> "Processing…"
+            kind == OverlayStatus.SPEAKING -> "Speaking…"
             message.startsWith("Command completed", ignoreCase = true) -> "Done"
             else -> message.lineSequence().first().take(22)
         }
@@ -528,10 +521,7 @@ class KojoOverlayService : Service() {
         }
         view.setStatus(label, activeState, state)
         hideStatusRunnable?.let(statusHandler::removeCallbacks)
-        val remainsActive = listOf("listening", "processing", "starting", "loading", "speaking").any {
-            message.contains(it, ignoreCase = true)
-        }
-        if (!remainsActive) {
+        if (!activeState) {
             hideStatusRunnable = Runnable { hideStatus() }
             statusHandler.postDelayed(hideStatusRunnable!!, 4000L)
         }
@@ -613,7 +603,6 @@ class KojoOverlayService : Service() {
         }
         val cancelButton = actionButton("✕", "Cancel task") {
             cancelVoiceSession()
-            returnAndShrink()
         }
         panel.addView(openButton, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(4) })
         panel.addView(cancelButton, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginStart = dp(4) })
@@ -625,12 +614,12 @@ class KojoOverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = dp(80)
+            // Below the docked orb, which can reach past the island.
+            y = maxOf(dp(80), dockRect().bottom + dp(4))
         }
         runCatching {
             windowManager.addView(panel, params)
             islandMenu = panel
-            positionIsland()
             panel.alpha = 0f
             panel.scaleX = 0.94f
             panel.scaleY = 0.82f
@@ -725,6 +714,7 @@ class KojoOverlayService : Service() {
         const val ACTION_TOGGLE_LISTENING = "com.kojo.assistant.TOGGLE_LISTENING"
         const val EXTRA_STATUS = "status"
         const val EXTRA_BRIEF = "brief"
+        const val EXTRA_SESSION_ID = "session_id"
         const val PREFS = "kojo_runtime"
         const val KEY_ENABLED = "assistant_enabled"
         private const val CHANNEL_ID = "kojo_active"
