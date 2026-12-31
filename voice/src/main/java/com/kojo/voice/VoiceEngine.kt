@@ -13,6 +13,10 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicBoolean
 
 enum class VoicePlaybackState { IDLE, PROCESSING, SPEAKING, PAUSED, ERROR }
 enum class VoiceProvider { CLOUD, ANDROID }
@@ -49,7 +53,10 @@ data class CloudAudio(val pcm16: ByteArray, val sampleRateHz: Int)
 class CloudTtsProvider(private val backend: CloudSpeechBackend?) : SpeechOutputProvider {
     override val provider = VoiceProvider.CLOUD
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val scheduler = Executors.newSingleThreadScheduledExecutor()
     @Volatile private var track: AudioTrack? = null
+    @Volatile private var timeoutTask: ScheduledFuture<*>? = null
+    @Volatile private var activeRequest: AtomicBoolean? = null
 
     override fun isAvailable(): Boolean = backend?.isConfigured() == true
 
@@ -64,7 +71,16 @@ class CloudTtsProvider(private val backend: CloudSpeechBackend?) : SpeechOutputP
             onError(IllegalStateException("Cloud speech backend is not configured."))
             return
         }
+        val completed = AtomicBoolean(false)
+        activeRequest = completed
+        timeoutTask = scheduler.schedule({
+            if (completed.compareAndSet(false, true)) {
+                onError(TimeoutException("Cloud speech synthesis timed out after 15 seconds."))
+            }
+        }, 15, TimeUnit.SECONDS)
         service.synthesize(request) { result ->
+            if (!completed.compareAndSet(false, true)) return@synthesize
+            timeoutTask?.cancel(false)
             result.fold(
                 onSuccess = { audio ->
                     executor.execute {
@@ -122,6 +138,10 @@ class CloudTtsProvider(private val backend: CloudSpeechBackend?) : SpeechOutputP
     }
 
     override fun stop() {
+        activeRequest?.set(true)
+        activeRequest = null
+        timeoutTask?.cancel(false)
+        timeoutTask = null
         track?.let { runCatching { it.stop() }; runCatching { it.release() } }
         track = null
     }
@@ -129,6 +149,7 @@ class CloudTtsProvider(private val backend: CloudSpeechBackend?) : SpeechOutputP
     override fun close() {
         stop()
         executor.shutdownNow()
+        scheduler.shutdownNow()
     }
 }
 
@@ -152,7 +173,11 @@ class AndroidTtsProvider(context: Context) : SpeechOutputProvider {
         engine = TextToSpeech(context.applicationContext) { result ->
             val tts = engine ?: return@TextToSpeech
             if (result == TextToSpeech.SUCCESS) {
-                val language = tts.setLanguage(Locale("en", "IN"))
+                val preferred = tts.setLanguage(Locale("en", "IN"))
+                val language = if (
+                    preferred == TextToSpeech.LANG_MISSING_DATA ||
+                    preferred == TextToSpeech.LANG_NOT_SUPPORTED
+                ) tts.setLanguage(Locale.US) else preferred
                 ready = language != TextToSpeech.LANG_MISSING_DATA &&
                     language != TextToSpeech.LANG_NOT_SUPPORTED
                 if (!ready) initFailed = true
@@ -388,7 +413,10 @@ class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null
     @Synchronized
     private fun finishCurrent(result: VoicePlaybackState) {
         current = null
-        if (result == VoicePlaybackState.ERROR) stateCallback(result)
+        if (result == VoicePlaybackState.ERROR) {
+            stateCallback(result)
+            if (queue.isEmpty()) return
+        }
         startNext()
     }
 
