@@ -25,7 +25,7 @@ KOJO/
 │       ├── model/               # Shared data models and result types
 │       └── security/             # Validation and policy rules
 │
-├── platform/                    # Android-specific integrations
+├── voice/                       # Speech output providers and playback controller\n│   └── src/main/java/com/kojo/voice/\n│\n├── platform/                    # Android-specific integrations
 │   └── src/main/java/com/kojo/platform/
 │       ├── permissions/         # Permission checks and request helpers
 │       ├── intents/             # Intent-based app/system actions
@@ -58,7 +58,7 @@ Gradle module inclusion and exact source-set details will be finalized when the 
 - No Compose screens and no natural-language/AI decision-making.
 
 ### Future modules
-Add `voice` when the voice-engine phase begins. It will own speech input, speech recognition adapters, and wake-word detection behind clear interfaces. Add other modules only when a real boundary or build/test need justifies them; do not split folders into modules prematurely.
+The `voice` module owns speech-output providers, playback orchestration, speech text preparation, and voice-output tests. Existing speech recognition remains in `app` for now and must not be coupled to speech synthesis. Move recognition into `voice` only as a separately scoped change. Add other modules only when a real boundary or build/test need justifies them; do not split folders into modules prematurely.
 
 ## UI navigation and organization
 
@@ -105,7 +105,7 @@ Before adding a file, ask:
 | Parameter validation rule | `core/.../security/` | Testable safety rule |
 | Permission state checker | `platform/.../permissions/` | Android permission integration |
 | Open-app intent adapter | `platform/.../intents/` | Android intent operation |
-| Wake-word detector | Future `voice/` module | Voice-engine responsibility |
+| TTS provider and playback controller | `voice/` module | Speech-output responsibility |
 
 ## Change policy
 
