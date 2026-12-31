@@ -30,7 +30,14 @@ import kotlin.math.abs
 
 class KojoOverlayService : Service() {
     private lateinit var windowManager: WindowManager
-    private var button: TextView? = null
+    private var button: KojoParticleOrbView? = null
+    private var buttonParams: WindowManager.LayoutParams? = null
+    /** Window position of the collapsed orb; restored after every collapse. */
+    private var anchorX = 0
+    private var anchorY = 0
+    /** Set after a cancel so a recognizer host that starts late is stopped too. */
+    private var sessionCancelled = false
+    private var startTimeout: Runnable? = null
     private var island: KojoIslandView? = null
     private var islandParams: WindowManager.LayoutParams? = null
     private var islandMenu: LinearLayout? = null
@@ -46,6 +53,7 @@ class KojoOverlayService : Service() {
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> {
                     screenLocked = true
+                    endVoiceSession()
                     hideFloatingButton()
                     hideStatus()
                 }
@@ -84,13 +92,11 @@ class KojoOverlayService : Service() {
         when (intent?.action) {
             ACTION_STATUS -> {
                 currentTaskBrief = intent.getStringExtra(EXTRA_BRIEF).orEmpty().ifBlank { currentTaskBrief }
-                val status = intent.getStringExtra(EXTRA_STATUS).orEmpty()
-                if (status.isNotBlank() && !listOf("listening", "processing", "starting", "loading", "speaking").any {
-                    status.contains(it, ignoreCase = true)
-                }) voiceSessionActive = false
-                showStatus(status)
+                handleSessionStatus(intent.getStringExtra(EXTRA_STATUS).orEmpty())
             }
             ACTION_HIDE_STATUS -> {
+                // An earlier host closing must not interrupt a new expansion.
+                if (expanding) return START_STICKY
                 voiceSessionActive = false
                 hideStatus()
             }
@@ -102,9 +108,122 @@ class KojoOverlayService : Service() {
         return START_STICKY
     }
 
+    private fun handleSessionStatus(message: String) {
+        val kind = OverlayStatus.from(message)
+        if (message.isBlank() || kind == OverlayStatus.PLACEHOLDER) return
+        if (sessionCancelled && (kind.isActive || kind == OverlayStatus.AWAITING_PERMISSION)) {
+            sendEndTask()
+            return
+        }
+        // Until the host is launched, any report is left over from an earlier session.
+        if (expanding) return
+        if (kind != OverlayStatus.AWAITING_PERMISSION) clearStartTimeout()
+        voiceSessionActive = kind.isActive || kind == OverlayStatus.AWAITING_PERMISSION
+        showStatus(message)
+    }
+
+    private var expanding = false
+
+    private fun beginVoiceSession() {
+        val view = button ?: return
+        sessionCancelled = false
+        voiceSessionActive = true
+        expanding = true
+        hideStatus(keepSession = true)
+        resizeButton(expanded = true)
+        view.expand {
+            expanding = false
+            if (!voiceSessionActive || screenLocked) return@expand
+            showStatus("Listening…")
+            launchVoiceHost()
+        }
+    }
+
+    private fun launchVoiceHost() {
+        val launched = runCatching {
+            startActivity(
+                Intent(this, CommandActivity::class.java)
+                    .putExtra(CommandActivity.EXTRA_START_VOICE, true)
+                    .putExtra(CommandActivity.EXTRA_TOGGLE_LISTENING, true)
+                    .putExtra(CommandActivity.EXTRA_OVERLAY_SESSION, true)
+                    // Keep the recognizer host in a separate task from the visible app.
+                    .addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
+                            Intent.FLAG_ACTIVITY_NO_ANIMATION
+                    )
+            )
+        }.isSuccess
+        if (!launched) {
+            cancelVoiceSession("Couldn't start voice.")
+            return
+        }
+        clearStartTimeout()
+        startTimeout = Runnable { cancelVoiceSession("Voice didn't start.") }
+            .also { statusHandler.postDelayed(it, START_TIMEOUT_MS) }
+    }
+
+    private fun clearStartTimeout() {
+        startTimeout?.let(statusHandler::removeCallbacks)
+        startTimeout = null
+    }
+
+    private fun sendEndTask() = sendBroadcast(Intent(ACTION_END_TASK).setPackage(packageName))
+
+    private fun endVoiceSession() {
+        if (voiceSessionActive) {
+            sessionCancelled = true
+            sendEndTask()
+        }
+        voiceSessionActive = false
+        expanding = false
+        clearStartTimeout()
+    }
+
+    private fun cancelVoiceSession(message: String = "Task cancelled.") {
+        endVoiceSession()
+        // Also covers a recognizer host that outlived the session flag.
+        sessionCancelled = true
+        sendEndTask()
+        showStatus(message)
+    }
+
+    private fun collapseButton() {
+        val view = button ?: return
+        expanding = false
+        view.collapse { resizeButton(expanded = false) }
+    }
+
+    /** Grows or shrinks the window around the orb, keeping the formation on screen. */
+    private fun resizeButton(expanded: Boolean) {
+        val view = button ?: return
+        val params = buttonParams ?: return
+        val small = dp(KojoParticleOrbView.COLLAPSED_DP)
+        val size = if (expanded) dp(KojoParticleOrbView.EXPANDED_DP) else small
+        val half = (size - small) / 2
+        val screen = resources.displayMetrics
+        params.width = size
+        params.height = size
+        params.x = (anchorX - half).coerceIn(0, (screen.widthPixels - size).coerceAtLeast(0))
+        params.y = (anchorY - half).coerceIn(0, (screen.heightPixels - size).coerceAtLeast(0))
+        // Gravity is TOP|END, so a positive x offset moves the window left.
+        if (expanded) {
+            view.setOrigin((params.x - (anchorX - half)).toFloat(), ((anchorY - half) - params.y).toFloat())
+        } else {
+            params.x = anchorX
+            params.y = anchorY
+            view.setOrigin(0f, 0f)
+        }
+        runCatching { windowManager.updateViewLayout(view, params) }
+    }
+
     private fun hideFloatingButton() {
-        button?.let { runCatching { windowManager.removeView(it) } }
+        button?.let { view ->
+            view.reset()
+            runCatching { windowManager.removeView(view) }
+        }
         button = null
+        buttonParams = null
     }
 
     private fun showFloatingButton() {
@@ -113,26 +232,9 @@ class KojoOverlayService : Service() {
             android.util.Log.w("KojoOverlayService", "Overlay permission is not granted; floating button not attached.")
             return
         }
-        val view = TextView(this).apply {
-            text = "K"
-            textSize = 22f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            background = rounded(Color.rgb(80, 92, 190), 100f)
-            elevation = 12f
+        val view = KojoParticleOrbView(this).apply {
             contentDescription = "Activate KOJO voice assistant"
         }
-        view.text = ""
-        view.background = android.graphics.drawable.LayerDrawable(arrayOf(
-            android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(0xFF08080D.toInt())
-            },
-            android.graphics.drawable.BitmapDrawable(resources, android.graphics.BitmapFactory.decodeResource(resources, com.kojo.assistant.R.drawable.kojo_orb)).apply {
-                setAntiAlias(true)
-                setFilterBitmap(true)
-            }
-        )).apply { setLayerInset(1, dp(2), dp(2), dp(2), dp(2)) }
         val params = WindowManager.LayoutParams(
             dp(58), dp(58),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -143,6 +245,8 @@ class KojoOverlayService : Service() {
             x = dp(14)
             y = dp(150)
         }
+        anchorX = params.x
+        anchorY = params.y
         var downX = 0f
         var downY = 0f
         var startX = 0
@@ -163,8 +267,8 @@ class KojoOverlayService : Service() {
                 MotionEvent.ACTION_DOWN -> {
                     downX = event.rawX
                     downY = event.rawY
-                    startX = params.x
-                    startY = params.y
+                    startX = anchorX
+                    startY = anchorY
                     dragged = false
                     longPressed = false
                     statusHandler.postDelayed(longPress, android.view.ViewConfiguration.getLongPressTimeout().toLong())
@@ -178,9 +282,11 @@ class KojoOverlayService : Service() {
                         statusHandler.removeCallbacks(longPress)
                     }
                     if (dragged) {
-                        params.x = (startX - dx).coerceAtLeast(0)
-                        params.y = (startY + dy).coerceAtLeast(0)
-                        runCatching { windowManager.updateViewLayout(v, params) }
+                        val screen = resources.displayMetrics
+                        val small = dp(KojoParticleOrbView.COLLAPSED_DP)
+                        anchorX = (startX - dx).coerceIn(0, (screen.widthPixels - small).coerceAtLeast(0))
+                        anchorY = (startY + dy).coerceIn(0, (screen.heightPixels - small).coerceAtLeast(0))
+                        resizeButton(expanded = params.width > small)
                     }
                     true
                 }
@@ -188,29 +294,9 @@ class KojoOverlayService : Service() {
                     statusHandler.removeCallbacks(longPress)
                     if (!dragged && !longPressed) {
                         if (voiceSessionActive) {
-                            voiceSessionActive = false
-                            sendBroadcast(Intent(ACTION_END_TASK).setPackage(packageName))
-                            showStatus("Task cancelled.")
-                            hideStatusRunnable?.let(statusHandler::removeCallbacks)
-                            hideStatusRunnable = Runnable { hideStatus() }
-                            statusHandler.postDelayed(hideStatusRunnable!!, 2500L)
+                            cancelVoiceSession()
                         } else {
-                            voiceSessionActive = true
-                            hideStatusRunnable?.let(statusHandler::removeCallbacks)
-                            hideStatusRunnable = null
-                            showStatus("Listening…")
-                            startActivity(
-                                Intent(this, CommandActivity::class.java)
-                                    .putExtra(CommandActivity.EXTRA_START_VOICE, true)
-                                    .putExtra(CommandActivity.EXTRA_TOGGLE_LISTENING, true)
-                                    .putExtra(CommandActivity.EXTRA_OVERLAY_SESSION, true)
-                                    // Keep the recognizer host in a separate task from the visible app.
-                                    .addFlags(
-                                        Intent.FLAG_ACTIVITY_NEW_TASK or
-                                            Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
-                                            Intent.FLAG_ACTIVITY_NO_ANIMATION
-                                    )
-                            )
+                            beginVoiceSession()
                         }
                     }
                     true
@@ -225,6 +311,7 @@ class KojoOverlayService : Service() {
         try {
             windowManager.addView(view, params)
             button = view
+            buttonParams = params
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, true).apply()
             android.util.Log.i("KojoOverlayService", "Floating KOJO button attached.")
         } catch (error: Exception) {
@@ -239,57 +326,11 @@ class KojoOverlayService : Service() {
         }
     }
 
-    private var kojoPulse: android.animation.ValueAnimator? = null
-
     private fun kojoButtonState(message: String) {
         val view = button ?: return
-        val listening = message.contains("listening", ignoreCase = true)
-        val processing = listOf("processing", "loading", "starting").any { message.contains(it, ignoreCase = true) }
-        val ring = when {
-            listening -> 0xFFA855F7
-            processing -> 0xFF6366F1
-            message.contains("speaking", ignoreCase = true) -> 0xFF22D3EE
-            else -> 0xFF2E2350
-        }.toInt()
-        kojoPulse?.cancel()
-        kojoPulse = null
-        view.alpha = 1f
-        view.background = android.graphics.drawable.LayerDrawable(arrayOf(
-            android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(ring)
-            },
-            android.graphics.drawable.BitmapDrawable(resources, android.graphics.BitmapFactory.decodeResource(resources, com.kojo.assistant.R.drawable.kojo_orb)).apply {
-                setAntiAlias(true)
-                setFilterBitmap(true)
-            }
-        )).apply { setLayerInset(1, dp(3), dp(3), dp(3), dp(3)) }
-        val active = listening || processing || message.contains("speaking", ignoreCase = true)
-        view.pivotX = view.width / 2f
-        view.pivotY = view.height / 2f
-        val low = if (active) 1f else 0.985f
-        val high = when {
-            processing -> 1.11f
-            listening -> 1.075f
-            message.contains("speaking", ignoreCase = true) -> 1.045f
-            else -> 1.015f
-        }
-        kojoPulse = android.animation.ValueAnimator.ofFloat(low, high).apply {
-            duration = when {
-                processing -> 480L
-                listening -> 680L
-                message.contains("speaking", ignoreCase = true) -> 900L
-                else -> 2600L
-            }
-            repeatCount = android.animation.ValueAnimator.INFINITE
-            repeatMode = android.animation.ValueAnimator.REVERSE
-            addUpdateListener { animator ->
-                val scale = animator.animatedValue as Float
-                view.scaleX = scale
-                view.scaleY = scale
-            }
-            start()
-        }
+        val kind = OverlayStatus.from(message)
+        view.setState(kind)
+        if (!kind.isActive && kind != OverlayStatus.AWAITING_PERMISSION && !expanding) collapseButton()
     }
 
     private fun showStatus(message: String) {
@@ -427,14 +468,7 @@ class KojoOverlayService : Service() {
             startActivity(Intent(this, com.kojo.assistant.MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
         }
-        val cancelButton = actionButton("✕", "Cancel task") {
-            voiceSessionActive = false
-            sendBroadcast(Intent(ACTION_END_TASK).setPackage(packageName))
-            showStatus("Task cancelled.")
-            hideStatusRunnable?.let(statusHandler::removeCallbacks)
-            hideStatusRunnable = Runnable { hideStatus() }
-            statusHandler.postDelayed(hideStatusRunnable!!, 2500L)
-        }
+        val cancelButton = actionButton("✕", "Cancel task") { cancelVoiceSession() }
         panel.addView(openButton, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(4) })
         panel.addView(cancelButton, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginStart = dp(4) })
 
@@ -480,10 +514,14 @@ class KojoOverlayService : Service() {
         restoreIslandHeight()
     }
 
-    private fun hideStatus() {
-        voiceSessionActive = false
+    private fun hideStatus(keepSession: Boolean = false) {
+        if (!keepSession) {
+            voiceSessionActive = false
+            expanding = false
+            clearStartTimeout()
+        }
         closeIslandMenu()
-        kojoButtonState("")
+        if (!keepSession) kojoButtonState("")
         hideStatusRunnable?.let(statusHandler::removeCallbacks)
         hideStatusRunnable = null
         island?.let { view ->
@@ -522,10 +560,10 @@ class KojoOverlayService : Service() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
+        endVoiceSession()
         statusHandler.removeCallbacksAndMessages(null)
         runCatching { unregisterReceiver(screenReceiver) }
-        button?.let { runCatching { windowManager.removeView(it) } }
-        button = null
+        hideFloatingButton()
         hideStatus()
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, false).apply()
         super.onDestroy()
@@ -545,5 +583,6 @@ class KojoOverlayService : Service() {
         const val KEY_ENABLED = "assistant_enabled"
         private const val CHANNEL_ID = "kojo_active"
         private const val NOTIFICATION_ID = 4101
+        private const val START_TIMEOUT_MS = 8_000L
     }
 }
