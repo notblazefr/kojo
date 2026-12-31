@@ -586,6 +586,7 @@ class KojoOverlayService : Service() {
             kind == OverlayStatus.LISTENING -> "Listening…"
             kind == OverlayStatus.PROCESSING -> "Processing…"
             kind == OverlayStatus.SPEAKING -> "Speaking…"
+            kind == OverlayStatus.PAUSED -> "Paused"
             message.startsWith("Command completed", ignoreCase = true) -> "Done"
             else -> message.lineSequence().first().take(22)
         }
@@ -593,6 +594,7 @@ class KojoOverlayService : Service() {
             label.startsWith("Listening") -> "listening"
             label.startsWith("Processing") -> "processing"
             label.startsWith("Speaking") -> "speaking"
+            label.startsWith("Paused") -> "paused"
             else -> "idle"
         }
         view.setStatus(label, activeState, state)
