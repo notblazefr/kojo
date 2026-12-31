@@ -118,3 +118,14 @@ Add a new entry with rationale and mark the old entry superseded. Update the pro
 | D-078 | KOJO may use an ongoing foreground-service notification while enabled so Android can keep its floating activation button available over other apps. | Accepted | Makes the background overlay behavior visible to the user and aligns it with Android foreground-service requirements. |
 | D-079 | Wake-word activation is deferred; the floating button remains the activation method for this milestone. | Accepted | Stabilize the visible activation and command interaction before adding always-listening detection. |
 | D-080 | After a recognized command response, KOJO keeps voice input available for a four-second follow-up window; speech during that window restarts the window. | Accepted | Supports short consecutive commands without requiring another tap, while keeping microphone use bounded. |
+
+
+## Voice output decisions
+
+| ID | Decision | Status | Rationale |
+|---|---|---|---|
+| D-081 | Add a dedicated `:voice` module for speech synthesis and playback, separate from the existing microphone recognition pipeline. | Accepted | Keeps input and output independent and gives TTS its own provider boundary and tests. |
+| D-082 | KOJO's initial voice output uses a neutral voice identity and natural speaking style. The engine policy is hybrid: configured cloud synthesis is preferred, with Android TextToSpeech as the offline fallback. | Accepted | Provides a path to higher-quality cloud speech without making basic output dependent on network access. |
+| D-083 | Automatic speech for completed KOJO command responses is enabled by default, with a persistent user setting to mute automatic output and controls to replay, pause/resume, or stop speech. | Accepted | Makes spoken feedback the default while keeping playback under user control. |
+| D-084 | Do not claim cloud synthesis is available until a secure backend adapter is configured. Never embed provider secrets in the Android application. | Accepted | Prevents a non-functional cloud option or exposed credentials from being presented as a working feature. |
+| D-085 | Do not label the Dynamic Island animation as an audio visualizer unless the active output provider exposes verified playback amplitude. Android TextToSpeech does not provide a portable amplitude stream. | Accepted | Keeps the visual feedback truthful and avoids presenting an unrelated ambient animation as audio-reactive. |
