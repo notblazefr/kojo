@@ -110,7 +110,7 @@ class PiperVoiceModelManager(context: Context) {
                 check(modelDir != null) { "Voice archive is missing required Piper model files." }
                 val destination = modelDirectory(quality)
                 destination.deleteRecursively()
-                check(modelDir.copyRecursively(destination, overwrite = true)) { "Could not install voice files." }
+                modelDir.copyRecursively(destination, overwrite = true)
                 check(installed(quality)) { "Voice installation validation failed." }
                 preferences.edit().putString(KEY_SELECTED, quality.id).apply()
                 archive.delete()
@@ -168,7 +168,14 @@ class PiperVoiceModelManager(context: Context) {
                         output.mkdirs()
                     } else if (entry.isFile) {
                         output.parentFile?.mkdirs()
-                        output.outputStream().buffered().use { stream -> tar.copyTo(stream) }
+                        output.outputStream().buffered().use { stream ->
+                            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                            while (true) {
+                                val count = tar.read(buffer)
+                                if (count < 0) break
+                                stream.write(buffer, 0, count)
+                            }
+                        }
                     }
                 }
             }
