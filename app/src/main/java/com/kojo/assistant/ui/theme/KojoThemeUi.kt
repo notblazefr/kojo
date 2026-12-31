@@ -177,7 +177,7 @@ fun ThemedPage(bottom: @Composable () -> Unit, content: @Composable ColumnScope.
         Column(
             Modifier
                 .drawBehind { if (effects) texture(spec, drift?.value ?: 0f) }
-                .safeDrawingPadding().padding(horizontal = 24.dp, vertical = 16.dp),
+                .safeDrawingPadding().padding(horizontal = if (spec.id == "quantum") 32.dp else 24.dp, vertical = 16.dp),
         ) {
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
@@ -222,7 +222,11 @@ fun ThemedPanel(modifier: Modifier = Modifier, content: @Composable () -> Unit) 
             .drawBehind { drawRect(b, size = Size(size.width, 4.dp.toPx())) }
     }
     CompositionLocalProvider(LocalContentColor provides Color(spec.ink)) {
-        Box(m.padding(horizontal = if (spec.panel == Panel.HAIRLINE) 2.dp else 18.dp, vertical = 14.dp)) { content() }
+        Box(m.padding(horizontal = when {
+            spec.panel == Panel.HAIRLINE -> 2.dp
+            spec.id == "quantum" -> 22.dp
+            else -> 18.dp
+        }, vertical = 14.dp)) { content() }
     }
 }
 
