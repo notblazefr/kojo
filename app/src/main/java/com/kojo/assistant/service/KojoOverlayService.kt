@@ -52,6 +52,9 @@ class KojoOverlayService : Service() {
     private var screenLocked = false
     private val statusHandler = Handler(Looper.getMainLooper())
     private var hideStatusRunnable: Runnable? = null
+    // A command-complete status can arrive just before TTS announces SPEAKING.
+    // Keep the overlay alive briefly so the speech state can take ownership.
+    private var finishSessionRunnable: Runnable? = null
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
@@ -130,18 +133,33 @@ class KojoOverlayService : Service() {
             SessionAction.IGNORE -> Unit
             SessionAction.STOP_HOST -> sendEndTask(reportId)
             SessionAction.UPDATE -> {
+                clearPendingSessionFinish()
                 if (OverlayStatus.from(message).isActive) clearStartTimeout()
                 showStatus(message)
             }
             SessionAction.FINISH -> {
                 showStatus(message)
-                finishSession()
+                scheduleSessionFinish()
             }
         }
     }
 
+    private fun clearPendingSessionFinish() {
+        finishSessionRunnable?.let(statusHandler::removeCallbacks)
+        finishSessionRunnable = null
+    }
+
+    private fun scheduleSessionFinish() {
+        clearPendingSessionFinish()
+        finishSessionRunnable = Runnable {
+            finishSessionRunnable = null
+            if (voiceSessionActive) finishSession()
+        }.also { statusHandler.postDelayed(it, SESSION_FINISH_GRACE_MS) }
+    }
+
     /** The single exit for every session; safe to call repeatedly, with or without the island. */
     private fun finishSession() {
+        clearPendingSessionFinish()
         voiceSessionActive = false
         clearStartTimeout()
         // End the matching hidden recognizer host as well as restoring the floating orb.
@@ -164,11 +182,11 @@ class KojoOverlayService : Service() {
             return
         }
         resizeButton(expanded = true)
+        showStatus("Listening…")
+        launchVoiceHostAfterFrame()
         buttonMotion?.expand {
             if (phase != OrbPhase.EXPANDING || !voiceSessionActive || screenLocked) return@expand
             dock()
-            showStatus("Listening…")
-            launchVoiceHostAfterFrame()
         }
     }
 
@@ -739,6 +757,7 @@ class KojoOverlayService : Service() {
         if (!keepSession) kojoButtonState("")
         hideStatusRunnable?.let(statusHandler::removeCallbacks)
         hideStatusRunnable = null
+        clearPendingSessionFinish()
         island?.let { view ->
             view.animate().alpha(0f).translationY(-dp(6).toFloat()).scaleX(0.96f).scaleY(0.96f)
                 .setDuration(180L)
@@ -802,6 +821,7 @@ class KojoOverlayService : Service() {
         private const val CHANNEL_ID = "kojo_active"
         private const val NOTIFICATION_ID = 4101
         private const val START_TIMEOUT_MS = 8_000L
+        private const val SESSION_FINISH_GRACE_MS = 3_500L
         private const val MOVE_MS = 480L
     }
 }
