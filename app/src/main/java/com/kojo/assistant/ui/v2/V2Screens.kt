@@ -169,7 +169,8 @@ fun V2Home(
                                         field()
                                     },
                                 )
-                                IconButton(
+                                KojoMicButton(
+                                    enabled = !processing,
                                     onClick = {
                                         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                                             voicePermissionMessage = ""
@@ -179,14 +180,12 @@ fun V2Home(
                                             microphoneLauncher.launch(Manifest.permission.RECORD_AUDIO)
                                         }
                                     },
-                                    enabled = !processing,
-                                ) {
-                                    Text("🎙", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Speak" })
-                                }
-                                IconButton(onClick = { send() }, enabled = message.isNotBlank() && !processing && !submitting) {
-                                    Text("➤", fontSize = 20.sp, color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.semantics { contentDescription = "Send" })
-                                }
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                KojoSendButton(
+                                    enabled = message.isNotBlank() && !processing && !submitting,
+                                    onClick = { send() },
+                                )
                             }
                         }
                         if (voicePermissionMessage.isNotBlank()) {
@@ -196,6 +195,76 @@ fun V2Home(
                         if (processing) LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KojoMicButton(enabled: Boolean, onClick: () -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
+    Surface(
+        modifier = Modifier.size(44.dp),
+        shape = androidx.compose.foundation.shape.CircleShape,
+        color = accent.copy(alpha = if (enabled) 0.13f else 0.06f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = if (enabled) 0.24f else 0.10f)),
+    ) {
+        IconButton(onClick = onClick, enabled = enabled) {
+            androidx.compose.foundation.Canvas(Modifier.size(20.dp)) {
+                val stroke = androidx.compose.ui.graphics.drawscope.Stroke(
+                    width = 1.8.dp.toPx(),
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                )
+                val cx = size.width / 2f
+                drawRoundRect(
+                    color = accent.copy(alpha = if (enabled) 1f else 0.38f),
+                    topLeft = androidx.compose.ui.geometry.Offset(cx - 3.2.dp.toPx(), 1.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(6.4.dp.toPx(), 11.dp.toPx()),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.2.dp.toPx()),
+                )
+                val cradle = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(cx - 7.dp.toPx(), 9.dp.toPx())
+                    lineTo(cx - 7.dp.toPx(), 11.dp.toPx())
+                    quadraticTo(cx, 20.dp.toPx(), cx + 7.dp.toPx(), 11.dp.toPx())
+                    lineTo(cx + 7.dp.toPx(), 9.dp.toPx())
+                }
+                drawPath(cradle, accent.copy(alpha = if (enabled) 1f else 0.38f), style = stroke)
+                drawLine(accent, androidx.compose.ui.geometry.Offset(cx, 17.dp.toPx()),
+                    androidx.compose.ui.geometry.Offset(cx, 19.dp.toPx()), 1.8.dp.toPx())
+                drawLine(accent, androidx.compose.ui.geometry.Offset(cx - 4.dp.toPx(), 19.dp.toPx()),
+                    androidx.compose.ui.geometry.Offset(cx + 4.dp.toPx(), 19.dp.toPx()), 1.8.dp.toPx())
+            }
+        }
+    }
+}
+
+@Composable
+private fun KojoSendButton(enabled: Boolean, onClick: () -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
+    Surface(
+        modifier = Modifier.size(44.dp),
+        shape = androidx.compose.foundation.shape.CircleShape,
+        color = if (enabled) accent else accent.copy(alpha = 0.16f),
+    ) {
+        IconButton(onClick = onClick, enabled = enabled) {
+            androidx.compose.foundation.Canvas(Modifier.size(20.dp)) {
+                val arrow = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(size.width / 2f, 3.dp.toPx())
+                    lineTo(size.width / 2f, 16.dp.toPx())
+                    moveTo(4.dp.toPx(), 9.dp.toPx())
+                    lineTo(size.width / 2f, 3.dp.toPx())
+                    lineTo(size.width - 4.dp.toPx(), 9.dp.toPx())
+                }
+                drawPath(
+                    arrow,
+                    if (enabled) androidx.compose.ui.graphics.Color.White
+                    else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.48f),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = 2.dp.toPx(),
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                        join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                    ),
+                )
             }
         }
     }
