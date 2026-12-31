@@ -137,15 +137,21 @@ class PiperVoiceModelManager(context: Context) {
     fun createTts(quality: PiperVoiceQuality, numThreads: Int = 1): OfflineTts {
         check(installed(quality)) { "Piper ${quality.label.lowercase()} voice is not installed." }
         val dir = modelDirectory(quality)
-        val vits = OfflineTtsVitsModelConfig(
-            model = File(dir, quality.modelFile).absolutePath,
-            tokens = File(dir, "tokens.txt").absolutePath,
-            dataDir = File(dir, "espeak-ng-data").absolutePath,
-        )
-        val config = OfflineTtsConfig(
-            model = OfflineTtsModelConfig(vits = vits, numThreads = numThreads.coerceIn(1, 2), debug = false),
-        )
-        return OfflineTts(config = config)
+        val vits = OfflineTtsVitsModelConfig().apply {
+            model = File(dir, quality.modelFile).absolutePath
+            tokens = File(dir, "tokens.txt").absolutePath
+            dataDir = File(dir, "espeak-ng-data").absolutePath
+        }
+        val modelConfig = OfflineTtsModelConfig().apply {
+            this.vits = vits
+            this.numThreads = numThreads.coerceIn(1, 2)
+            this.debug = false
+        }
+        val config = OfflineTtsConfig().apply {
+            this.model = modelConfig
+            this.maxNumSentences = 1
+        }
+        return OfflineTts(config)
     }
 
     private fun locateModelDirectory(root: File, quality: PiperVoiceQuality): File? {
