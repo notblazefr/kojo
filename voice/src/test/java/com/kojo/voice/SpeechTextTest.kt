@@ -6,7 +6,10 @@ import org.junit.Test
 
 class SpeechTextTest {
     @Test fun removesMarkdownAndCodeBlocks() {
-        assertEquals("Hello world. Visit KOJO.", SpeechText.prepare("**Hello** world. \`\`\`kotlin\nignored()\n\`\`\` Visit [KOJO](https://kojo.example)."))
+        val source = """**Hello** world. ```kotlin
+ignored()
+``` Visit [KOJO](https://kojo.example)."""
+        assertEquals("Hello world. Visit KOJO.", SpeechText.prepare(source))
     }
 
     @Test fun chunksLongResponsesWithoutDroppingText() {
