@@ -158,6 +158,7 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     var modelRevision by remember { mutableIntStateOf(0) }
                     var backupBusy by remember { mutableStateOf(false) }
                     var backupStatus by remember { mutableStateOf("") }
+                    var showExportPicker by remember { mutableStateOf(false) }
                     val mainHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
                     val exportBackup = androidx.activity.compose.rememberLauncherForActivityResult(
                         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/zip"),
@@ -238,7 +239,7 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(
-                            onClick = { exportBackup.launch("KOJO-models-backup.zip") },
+                            onClick = { showExportPicker = true },
                             enabled = !backupBusy,
                             modifier = Modifier.weight(1f),
                         ) { Text("Export models") }
@@ -247,6 +248,36 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                             enabled = !backupBusy,
                             modifier = Modifier.weight(1f),
                         ) { Text("Import models") }
+                    }
+                    if (showExportPicker) {
+                        val installedPiper = piperModels.installedQualities()
+                        val activePiper = piperModels.selectedQuality()
+                        val voskInstalled = java.io.File(context.filesDir, "speech-models/vosk-model-small-en-in-0.4/am/final.mdl").isFile
+                        AlertDialog(
+                            onDismissRequest = { showExportPicker = false },
+                            title = { Text("KOJO downloaded files") },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("These are the model files currently stored by KOJO. Export creates one ZIP backup containing the installed models below.")
+                                    if (installedPiper.isEmpty() && !voskInstalled) Text("No supported downloaded models found.")
+                                    installedPiper.sortedBy { it.ordinal }.forEach { quality ->
+                                        val active = quality == activePiper
+                                        Text("Piper ${quality.label} · ${if (active) "Currently active" else "Downloaded"}")
+                                    }
+                                    if (voskInstalled) Text("Vosk English (India) · Downloaded")
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(
+                                    enabled = !backupBusy && (installedPiper.isNotEmpty() || voskInstalled),
+                                    onClick = {
+                                        showExportPicker = false
+                                        exportBackup.launch("KOJO-models-backup.zip")
+                                    },
+                                ) { Text("Choose export location") }
+                            },
+                            dismissButton = { TextButton(onClick = { showExportPicker = false }) { Text("Cancel") } },
+                        )
                     }
                     if (backupBusy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     if (backupStatus.isNotBlank()) Text(
