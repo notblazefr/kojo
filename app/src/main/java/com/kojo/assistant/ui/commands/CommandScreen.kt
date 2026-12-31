@@ -99,7 +99,13 @@ fun CommandScreen(
     var autoSpeakEnabled by remember {
         mutableStateOf(voicePreferences.getBoolean(VoicePreferences.KEY_AUTO_SPEAK, true))
     }
-    DisposableEffect(voiceEngine) { onDispose { voiceEngine.close() } }
+    DisposableEffect(voiceEngine) {
+        onDispose {
+            speechAdvance[0]?.let(handler::removeCallbacks)
+            pendingSpeechResponses.clear()
+            voiceEngine.close()
+        }
+    }
 
     var typedCommand by remember { mutableStateOf("") }
     var transcript by remember { mutableStateOf("") }
@@ -124,44 +130,87 @@ fun CommandScreen(
 
     LaunchedEffect(Unit) { refreshModelState() }
 
-    fun playResponse(text: String, replaceQueue: Boolean = true) {
+    // Keep complete responses serialized. Island/status updates are held while a
+    // response is being read, then the next response starts after a short breath.
+    val pendingSpeechResponses = remember { java.util.ArrayDeque<String>() }
+    var speechSequenceActive by remember { mutableStateOf(false) }
+    var activeSpeechText by remember { mutableStateOf("") }
+    val speechAdvance = remember { arrayOfNulls<Runnable>(1) }
+
+    fun startNextResponse() {
+        if (speechSequenceActive) return
+        val nextText = pendingSpeechResponses.pollFirst() ?: return
         val settings = VoicePreferences.read(voicePreferences)
-        if (!settings.enabled || text.isBlank()) return
-        lastSpokenResponse = text
+        if (!settings.enabled) {
+            startNextResponse()
+            return
+        }
+        speechSequenceActive = true
+        activeSpeechText = nextText
         if (overlaySession) {
-            // Claim the overlay before Android TTS initialization can emit SPEAKING.
             context.startService(Intent(context, KojoOverlayService::class.java).apply {
                 action = KojoOverlayService.ACTION_STATUS
                 putExtra(KojoOverlayService.EXTRA_STATUS, "Processing speech…")
                 putExtra(KojoOverlayService.EXTRA_SESSION_ID, sessionId)
-                putExtra(KojoOverlayService.EXTRA_BRIEF, text.take(150))
+                putExtra(KojoOverlayService.EXTRA_BRIEF, nextText.take(150))
             })
         }
         voiceEngine.speak(
-            text = text,
+            text = nextText,
             settings = settings,
             onState = { next ->
                 handler.post {
                     speechState = next
-                    if (overlaySession) {
+                    if (next == VoicePlaybackState.IDLE || next == VoicePlaybackState.ERROR) {
+                        if (pendingSpeechResponses.isNotEmpty()) {
+                            // Keep the current Island content locked during the pause.
+                            val advance = Runnable {
+                                speechAdvance[0] = null
+                                speechSequenceActive = false
+                                startNextResponse()
+                            }
+                            speechAdvance[0] = advance
+                            handler.postDelayed(advance, 500L)
+                        } else {
+                            speechSequenceActive = false
+                            activeSpeechText = ""
+                        }
+                    }
+                    if (overlaySession && next != VoicePlaybackState.IDLE) {
                         val overlayText = when (next) {
                             VoicePlaybackState.SPEAKING -> "Speaking…"
                             VoicePlaybackState.PAUSED -> "Speech paused"
                             VoicePlaybackState.PROCESSING -> "Processing speech…"
                             VoicePlaybackState.ERROR -> "Voice output unavailable."
-                            VoicePlaybackState.IDLE -> if (listening) "Listening…" else text
+                            VoicePlaybackState.IDLE -> return@post
                         }
                         context.startService(Intent(context, KojoOverlayService::class.java).apply {
                             action = KojoOverlayService.ACTION_STATUS
                             putExtra(KojoOverlayService.EXTRA_STATUS, overlayText)
                             putExtra(KojoOverlayService.EXTRA_SESSION_ID, sessionId)
-                            putExtra(KojoOverlayService.EXTRA_BRIEF, text.take(150))
+                            putExtra(KojoOverlayService.EXTRA_BRIEF, activeSpeechText.take(150))
                         })
                     }
                 }
             },
-            replaceQueue = replaceQueue,
+            replaceQueue = true,
         )
+    }
+
+    fun playResponse(text: String, replaceQueue: Boolean = false) {
+        val settings = VoicePreferences.read(voicePreferences)
+        if (!settings.enabled || text.isBlank()) return
+        lastSpokenResponse = text
+        if (replaceQueue) {
+            speechAdvance[0]?.let(handler::removeCallbacks)
+            speechAdvance[0] = null
+            pendingSpeechResponses.clear()
+            if (speechSequenceActive) voiceEngine.stop()
+            speechSequenceActive = false
+            activeSpeechText = ""
+        }
+        pendingSpeechResponses.addLast(text)
+        startNextResponse()
     }
 
     fun replayResponse() {
@@ -169,6 +218,11 @@ fun CommandScreen(
     }
 
     fun stopSpeech() {
+        speechAdvance[0]?.let(handler::removeCallbacks)
+        speechAdvance[0] = null
+        pendingSpeechResponses.clear()
+        speechSequenceActive = false
+        activeSpeechText = ""
         voiceEngine.stop()
         speechState = VoicePlaybackState.IDLE
     }
@@ -461,7 +515,9 @@ fun CommandScreen(
     // snapshotFlow keeps reporting while this host is stopped and recomposition is paused.
     LaunchedEffect(overlaySession) {
         if (!overlaySession) return@LaunchedEffect
-        snapshotFlow { status }.collect { current ->
+        snapshotFlow { status to speechSequenceActive }.collect { (current, speechActive) ->
+            // Do not let live command/listening status overwrite text being spoken.
+            if (speechActive) return@collect
             val active = context.getSharedPreferences(KojoOverlayService.PREFS, android.content.Context.MODE_PRIVATE)
                 .getBoolean(KojoOverlayService.KEY_ENABLED, false)
             if (active) {
