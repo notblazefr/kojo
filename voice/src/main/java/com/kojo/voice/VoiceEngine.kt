@@ -19,26 +19,18 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 enum class VoicePlaybackState { IDLE, PROCESSING, SPEAKING, PAUSED, ERROR }
-enum class VoiceProvider { CLOUD, PIPER, ANDROID }
+enum class VoiceProvider { PIPER, ANDROID }
+enum class VoiceMode { DEVICE, PIPER }
 
 object HybridProviderPolicy {
-    fun choose(
-        cloudConfigured: Boolean,
-        androidAvailable: Boolean,
-        offlineFallback: Boolean,
-        piperAvailable: Boolean = false,
-    ): VoiceProvider? = when {
-        cloudConfigured -> VoiceProvider.CLOUD
-        offlineFallback && piperAvailable -> VoiceProvider.PIPER
-        offlineFallback && androidAvailable -> VoiceProvider.ANDROID
-        else -> null
-    }
+    fun choose(mode: VoiceMode, piperAvailable: Boolean): VoiceProvider =
+        if (mode == VoiceMode.PIPER && piperAvailable) VoiceProvider.PIPER else VoiceProvider.ANDROID
 }
 
 data class VoiceSettings(
     val enabled: Boolean = true,
     val autoSpeak: Boolean = true,
-    val offlineFallback: Boolean = true,
+    val voiceMode: VoiceMode = VoiceMode.DEVICE,
     val speechRate: Float = 1f,
     val pitch: Float = 1f,
 )
@@ -72,150 +64,6 @@ interface CloudSpeechBackend {
 }
 
 data class CloudAudio(val pcm16: ByteArray, val sampleRateHz: Int)
-
-class CloudTtsProvider(context: Context, private val backend: CloudSpeechBackend?) : SpeechOutputProvider {
-    override val provider = VoiceProvider.CLOUD
-    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-    private var focusRequest: AudioFocusRequest? = null
-    @Volatile private var focusError: ((Throwable) -> Unit)? = null
-    private val executor: ExecutorService = Executors.newSingleThreadExecutor()
-    private val scheduler = Executors.newSingleThreadScheduledExecutor()
-    @Volatile private var track: AudioTrack? = null
-    @Volatile private var timeoutTask: ScheduledFuture<*>? = null
-    @Volatile private var activeRequest: AtomicBoolean? = null
-
-    override fun isAvailable(): Boolean = runCatching { backend?.isConfigured() == true }.getOrDefault(false)
-
-    override fun speak(
-        request: SpeechRequest,
-        onStarted: () -> Unit,
-        onFinished: () -> Unit,
-        onError: (Throwable) -> Unit,
-    ) {
-        val service = backend
-        if (service == null || !runCatching { service.isConfigured() }.getOrDefault(false)) {
-            onError(IllegalStateException("Cloud speech backend is not configured."))
-            return
-        }
-        val completed = AtomicBoolean(false)
-        activeRequest = completed
-        timeoutTask = scheduler.schedule({
-            if (completed.compareAndSet(false, true)) {
-                onError(TimeoutException("Cloud speech synthesis timed out after 15 seconds."))
-            }
-        }, 15, TimeUnit.SECONDS)
-        try {
-            service.synthesize(request) { result ->
-                if (!completed.compareAndSet(false, true)) return@synthesize
-                timeoutTask?.cancel(false)
-                result.fold(
-                onSuccess = { audio ->
-                    executor.execute {
-                        try {
-                            require(audio.sampleRateHz in 8_000..96_000) { "Unsupported cloud audio sample rate." }
-                            require(audio.pcm16.isNotEmpty() && audio.pcm16.size % 2 == 0) {
-                                "Cloud speech returned empty or invalid PCM audio."
-                            }
-                            val minBuffer = AudioTrack.getMinBufferSize(
-                                audio.sampleRateHz, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT,
-                            )
-                            require(minBuffer > 0) { "Cloud audio output is not supported on this device." }
-                            val attributes = AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_ASSISTANT)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                                .build()
-                            val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-                                .setAudioAttributes(attributes)
-                                .setOnAudioFocusChangeListener { change ->
-                                    if (change == AudioManager.AUDIOFOCUS_LOSS ||
-                                        change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
-                                    ) {
-                                        val interrupted = focusError
-                                        stop()
-                                        interrupted?.invoke(IllegalStateException("Cloud speech was interrupted by another audio session."))
-                                    }
-                                }
-                                .setAcceptsDelayedFocusGain(false)
-                                .build()
-                            focusRequest = focus
-                            if (audioManager.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-                                throw IllegalStateException("Audio focus is currently unavailable.")
-                            }
-                            focusError = onError
-                            val output = AudioTrack.Builder()
-                                .setAudioAttributes(
-                                    AudioAttributes.Builder()
-                                        .setUsage(AudioAttributes.USAGE_ASSISTANT)
-                                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                                        .build()
-                                )
-                                .setAudioFormat(
-                                    AudioFormat.Builder()
-                                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                                        .setSampleRate(audio.sampleRateHz)
-                                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                                        .build()
-                                )
-                                .setBufferSizeInBytes(maxOf(minBuffer, audio.pcm16.size))
-                                .setTransferMode(AudioTrack.MODE_STATIC)
-                                .build()
-                            track = output
-                            val written = output.write(audio.pcm16, 0, audio.pcm16.size)
-                            check(written == audio.pcm16.size) { "Cloud audio could not be queued completely." }
-                            output.setPlaybackPositionUpdateListener(object : AudioTrack.OnPlaybackPositionUpdateListener {
-                                override fun onMarkerReached(track: AudioTrack) {
-                                    runCatching { track.stop() }
-                                    track.release()
-                                    this@CloudTtsProvider.track = null
-                                    abandonAudioFocus()
-                                    onFinished()
-                                }
-                                override fun onPeriodicNotification(track: AudioTrack) = Unit
-                            })
-                            output.notificationMarkerPosition = audio.pcm16.size / 2
-                            onStarted()
-                            output.play()
-                        } catch (error: Throwable) {
-                            track?.let { runCatching { it.release() } }
-                            track = null
-                            abandonAudioFocus()
-                            onError(error)
-                        }
-                    }
-                },
-                    onFailure = onError,
-                )
-            }
-        } catch (error: Throwable) {
-            if (completed.compareAndSet(false, true)) {
-                timeoutTask?.cancel(false)
-                onError(error)
-            }
-        }
-    }
-
-    private fun abandonAudioFocus() {
-        focusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
-        focusRequest = null
-        focusError = null
-    }
-
-    override fun stop() {
-        activeRequest?.set(true)
-        activeRequest = null
-        timeoutTask?.cancel(false)
-        timeoutTask = null
-        track?.let { runCatching { it.stop() }; runCatching { it.release() } }
-        track = null
-        abandonAudioFocus()
-    }
-
-    override fun close() {
-        stop()
-        executor.shutdownNow()
-        scheduler.shutdownNow()
-    }
-}
 
 class AndroidTtsProvider(context: Context) : SpeechOutputProvider {
     override val provider = VoiceProvider.ANDROID
@@ -359,15 +207,13 @@ class AndroidTtsProvider(context: Context) : SpeechOutputProvider {
  * the beginning of its current sentence; Android TTS does not expose a portable
  * sample-accurate pause/resume API.
  */
-class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null) : AutoCloseable {
-    private val cloud = CloudTtsProvider(context, cloudBackend)
+class KojoVoiceEngine(context: Context) : AutoCloseable {
     private val piper = PiperTtsProvider(context)
     private val android = AndroidTtsProvider(context)
     private val queue = SpeechRequestQueue()
     private var current: SpeechRequest? = null
     private var paused = false
     private var stopped = false
-    private var cloudFailedForSession = false
     private var generation = 0
     private var settings = VoiceSettings()
     private var stateCallback: (VoicePlaybackState) -> Unit = {}
@@ -391,13 +237,11 @@ class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null
         providerCallback = onProvider
         if (replaceQueue) {
             generation++
-            cloud.stop()
             piper.stop()
             android.stop()
             queue.clear()
             current = null
             paused = false
-            cloudFailedForSession = false
         }
         stopped = false
         chunks.forEach { queue.enqueue(SpeechRequest(it, settings.speechRate, settings.pitch)) }
@@ -405,34 +249,29 @@ class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null
         startNext()
     }
 
-    @Synchronized
-    fun pause() {
+    @Synchronized fun pause() {
         if (current == null || paused) return
         paused = true
         current?.let(queue::requeueCurrent)
         current = null
         generation++
-        cloud.stop()
         piper.stop()
         android.stop()
         stateCallback(VoicePlaybackState.PAUSED)
     }
 
-    @Synchronized
-    fun resume() {
+    @Synchronized fun resume() {
         if (!paused) return
         paused = false
         startNext()
     }
 
-    @Synchronized
-    fun stop() {
+    @Synchronized fun stop() {
         stopped = true
         paused = false
         generation++
         queue.clear()
         current = null
-        cloud.stop()
         piper.stop()
         android.stop()
         stateCallback(VoicePlaybackState.IDLE)
@@ -447,65 +286,46 @@ class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null
         }
         current = next
         val token = generation
-        when (
-            HybridProviderPolicy.choose(
-                cloudConfigured = !cloudFailedForSession && cloud.isAvailable(),
-                androidAvailable = android.isAvailable(),
-                offlineFallback = settings.offlineFallback,
-                piperAvailable = piper.isAvailable(),
-            )
-        ) {
-            VoiceProvider.CLOUD -> cloud.speak(
-                next,
-                onStarted = {
-                    if (token == generation) {
-                        activeProvider = VoiceProvider.CLOUD
-                        providerCallback(VoiceProvider.CLOUD)
-                        stateCallback(VoicePlaybackState.SPEAKING)
-                    }
-                },
-                onFinished = { finishCurrent(VoicePlaybackState.IDLE, token) },
-                onError = {
-                    if (token == generation) {
-                        cloudFailedForSession = true
-                        when (HybridProviderPolicy.choose(
-                            false, android.isAvailable(), settings.offlineFallback, piper.isAvailable()
-                        )) {
-                            VoiceProvider.PIPER -> usePiper(next, token)
-                            VoiceProvider.ANDROID -> useAndroid(next, token)
-                            else -> finishCurrent(VoicePlaybackState.ERROR, token)
-                        }
-                    }
-                },
-            )
+        when (HybridProviderPolicy.choose(settings.voiceMode, piper.isAvailable())) {
             VoiceProvider.PIPER -> usePiper(next, token)
             VoiceProvider.ANDROID -> useAndroid(next, token)
-            null -> finishCurrent(VoicePlaybackState.ERROR, token)
         }
     }
 
     private fun usePiper(request: SpeechRequest, token: Int) {
         if (token != generation) return
-        activeProvider = VoiceProvider.PIPER
-        providerCallback(VoiceProvider.PIPER)
         piper.speak(
             request,
-            onStarted = { if (token == generation) stateCallback(VoicePlaybackState.SPEAKING) },
+            onStarted = {
+                if (token == generation) {
+                    activeProvider = VoiceProvider.PIPER
+                    providerCallback(VoiceProvider.PIPER)
+                    stateCallback(VoicePlaybackState.SPEAKING)
+                }
+            },
             onFinished = { finishCurrent(VoicePlaybackState.IDLE, token) },
             onError = {
-                if (token == generation && android.isAvailable()) useAndroid(request, token)
-                else finishCurrent(VoicePlaybackState.ERROR, token)
+                if (token == generation) {
+                    // A failed installed model falls back automatically for this utterance.
+                    activeProvider = VoiceProvider.ANDROID
+                    providerCallback(VoiceProvider.ANDROID)
+                    useAndroid(request, token)
+                }
             },
         )
     }
 
     private fun useAndroid(request: SpeechRequest, token: Int) {
         if (token != generation) return
-        activeProvider = VoiceProvider.ANDROID
-        providerCallback(VoiceProvider.ANDROID)
         android.speak(
             request,
-            onStarted = { if (token == generation) stateCallback(VoicePlaybackState.SPEAKING) },
+            onStarted = {
+                if (token == generation) {
+                    activeProvider = VoiceProvider.ANDROID
+                    providerCallback(VoiceProvider.ANDROID)
+                    stateCallback(VoicePlaybackState.SPEAKING)
+                }
+            },
             onFinished = { finishCurrent(VoicePlaybackState.IDLE, token) },
             onError = { finishCurrent(VoicePlaybackState.ERROR, token) },
         )
@@ -524,52 +344,8 @@ class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null
 
     override fun close() {
         stop()
-        cloud.close()
         piper.close()
         android.close()
     }
 }
 
-object SpeechText {
-    fun prepare(input: String): String {
-        if (input.isBlank()) return ""
-        return input
-            .replace(Regex("(?s)\u0060\u0060\u0060.*?\u0060\u0060\u0060"), " ")
-            .replace(Regex("(?m)^\\s{0,3}#{1,6}\\s*"), "")
-            .replace(Regex("!?\\[([^]]*)]\\([^)]*\\)"), "$1")
-            .replace(Regex("<[^>]+>"), " ")
-            .replace(Regex("[*_~]{1,3}"), "")
-            .replace(Regex("(?m)^\\s*[-+]\\s+"), "")
-            .replace(Regex("[\\p{So}\\p{Sk}]"), " ")
-            .replace(Regex("\\s+"), " ")
-            .trim()
-    }
-
-    fun chunks(text: String, maxChars: Int = 320): List<String> {
-        val clean = prepare(text)
-        if (clean.isBlank()) return emptyList()
-        val sentences = clean.split(Regex("(?<=[.!?])\\s+"))
-        val result = mutableListOf<String>()
-        var current = StringBuilder()
-        for (sentence in sentences) {
-            if (current.isNotEmpty() && current.length + sentence.length + 1 > maxChars) {
-                result += current.toString()
-                current = StringBuilder()
-            }
-            if (sentence.length > maxChars) {
-                sentence.chunked(maxChars).forEach { part ->
-                    if (current.isNotEmpty()) {
-                        result += current.toString()
-                        current = StringBuilder()
-                    }
-                    result += part
-                }
-            } else {
-                if (current.isNotEmpty()) current.append(' ')
-                current.append(sentence)
-            }
-        }
-        if (current.isNotEmpty()) result += current.toString()
-        return result
-    }
-}
