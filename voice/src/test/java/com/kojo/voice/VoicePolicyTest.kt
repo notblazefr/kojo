@@ -5,32 +5,24 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VoicePolicyTest {
-    @Test fun selectedVoiceDefaultsAreNeutralNaturalAndHybrid() {
+    @Test fun defaultSettingsUseDeviceVoice() {
         val settings = VoiceSettings()
         assertTrue(settings.enabled)
         assertTrue(settings.autoSpeak)
-        assertTrue(settings.offlineFallback)
+        assertEquals(VoiceMode.DEVICE, settings.voiceMode)
         assertEquals(1f, settings.speechRate)
         assertEquals(1f, settings.pitch)
     }
 
-    @Test fun hybridPrefersConfiguredCloudProvider() {
-        assertEquals(VoiceProvider.CLOUD, HybridProviderPolicy.choose(true, true, true))
+    @Test fun selectedPiperIsUsedWhenModelIsInstalled() {
+        assertEquals(VoiceProvider.PIPER, HybridProviderPolicy.choose(VoiceMode.PIPER, true))
     }
 
-    @Test fun hybridPrefersInstalledPiperBeforeAndroidWhenCloudIsUnavailable() {
-        assertEquals(VoiceProvider.PIPER, HybridProviderPolicy.choose(false, true, true, piperAvailable = true))
+    @Test fun selectedPiperFallsBackToDeviceWhenModelIsMissing() {
+        assertEquals(VoiceProvider.ANDROID, HybridProviderPolicy.choose(VoiceMode.PIPER, false))
     }
 
-    @Test fun hybridFallsBackToAndroidWhenPiperIsNotInstalled() {
-        assertEquals(VoiceProvider.ANDROID, HybridProviderPolicy.choose(false, true, true))
-    }
-
-    @Test fun hybridDoesNotSelectOfflineWhenFallbackIsDisabled() {
-        assertEquals(null, HybridProviderPolicy.choose(false, true, false))
-    }
-
-    @Test fun hybridReportsUnavailableWhenNoProviderCanRun() {
-        assertEquals(null, HybridProviderPolicy.choose(false, false, true))
+    @Test fun deviceVoiceModeAlwaysUsesAndroidTts() {
+        assertEquals(VoiceProvider.ANDROID, HybridProviderPolicy.choose(VoiceMode.DEVICE, true))
     }
 }
