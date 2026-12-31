@@ -206,8 +206,11 @@ fun CommandScreen(
         ).any { response.startsWith(it, ignoreCase = true) }
         val settings = VoicePreferences.read(voicePreferences)
         autoSpeakEnabled = settings.autoSpeak
-        if (!transient && settings.enabled && settings.autoSpeak && response != lastSpokenResponse) {
-            playResponse(response)
+        if (response.startsWith("Processing", ignoreCase = true)) {
+            lastSpokenResponse = ""
+        } else if (!transient && response != lastSpokenResponse) {
+            lastSpokenResponse = response
+            if (settings.enabled && settings.autoSpeak) playResponse(response)
         }
     }
 
