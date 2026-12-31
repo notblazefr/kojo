@@ -27,7 +27,7 @@ internal object KojoModelBackupManager {
         var exportedFiles = 0
         ZipOutputStream(BufferedOutputStream(output)).use { zip ->
             zip.putNextEntry(ZipEntry(MANIFEST))
-            zip.write("KOJO model backup v1\\n".toByteArray(Charsets.UTF_8))
+            zip.write("KOJO model backup v1\n".toByteArray(Charsets.UTF_8))
             zip.closeEntry()
             roots.forEach { (archiveRoot, directory) ->
                 val base = directory.canonicalFile
