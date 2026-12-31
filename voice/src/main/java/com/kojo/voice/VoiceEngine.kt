@@ -79,7 +79,7 @@ class CloudTtsProvider(context: Context, private val backend: CloudSpeechBackend
     @Volatile private var timeoutTask: ScheduledFuture<*>? = null
     @Volatile private var activeRequest: AtomicBoolean? = null
 
-    override fun isAvailable(): Boolean = backend?.isConfigured() == true
+    override fun isAvailable(): Boolean = runCatching { backend?.isConfigured() == true }.getOrDefault(false)
 
     override fun speak(
         request: SpeechRequest,
@@ -88,7 +88,7 @@ class CloudTtsProvider(context: Context, private val backend: CloudSpeechBackend
         onError: (Throwable) -> Unit,
     ) {
         val service = backend
-        if (service == null || !service.isConfigured()) {
+        if (service == null || !runCatching { service.isConfigured() }.getOrDefault(false)) {
             onError(IllegalStateException("Cloud speech backend is not configured."))
             return
         }
@@ -99,10 +99,11 @@ class CloudTtsProvider(context: Context, private val backend: CloudSpeechBackend
                 onError(TimeoutException("Cloud speech synthesis timed out after 15 seconds."))
             }
         }, 15, TimeUnit.SECONDS)
-        service.synthesize(request) { result ->
-            if (!completed.compareAndSet(false, true)) return@synthesize
-            timeoutTask?.cancel(false)
-            result.fold(
+        try {
+            service.synthesize(request) { result ->
+                if (!completed.compareAndSet(false, true)) return@synthesize
+                timeoutTask?.cancel(false)
+                result.fold(
                 onSuccess = { audio ->
                     executor.execute {
                         try {
@@ -177,8 +178,14 @@ class CloudTtsProvider(context: Context, private val backend: CloudSpeechBackend
                         }
                     }
                 },
-                onFailure = onError,
-            )
+                    onFailure = onError,
+                )
+            }
+        } catch (error: Throwable) {
+            if (completed.compareAndSet(false, true)) {
+                timeoutTask?.cancel(false)
+                onError(error)
+            }
         }
     }
 
