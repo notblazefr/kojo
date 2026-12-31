@@ -511,6 +511,7 @@ class KojoOverlayService : Service() {
             android.util.Log.i("KojoOverlayService", "Floating KOJO button attached.")
         } catch (error: Exception) {
             button = null
+            buttonMotion = null
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, false).apply()
             android.util.Log.e("KojoOverlayService", "Unable to attach floating KOJO button.", error)
             android.widget.Toast.makeText(

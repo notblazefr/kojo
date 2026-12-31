@@ -32,6 +32,9 @@ class KojoParticleOrbView(context: Context) : View(context), FloatingButtonMotio
     private val points = Array(buckets) { FloatArray(field.particles.size * 2) }
     private val trails = Array(buckets) { FloatArray(field.particles.size * 4) }
     private val used = IntArray(buckets)
+    private val layerCos = FloatArray(4)
+    private val layerSin = FloatArray(4)
+    private val layerPulse = FloatArray(4)
 
     private fun radial(colors: IntArray, stops: FloatArray) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         shader = RadialGradient(0f, 0f, 1f, colors, stops, Shader.TileMode.CLAMP)
@@ -160,9 +163,6 @@ class KojoParticleOrbView(context: Context) : View(context), FloatingButtonMotio
     private fun drawParticles(canvas: Canvas, cx: Float, cy: Float, inner: Float, radius: Float) {
         used.fill(0)
         val scale = radius / (EXPANDED_DP * density / 2f)
-        val layerCos = FloatArray(4)
-        val layerSin = FloatArray(4)
-        val layerPulse = FloatArray(4)
         for (layer in 0 until 4) {
             val rotation = phase * field.layerDrifts[layer]
             layerCos[layer] = cos(rotation)
