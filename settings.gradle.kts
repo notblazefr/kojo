@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "KOJO"
-include(":app", ":core", ":platform")
+include(":app", ":core", ":platform", ":voice")
