@@ -123,7 +123,16 @@ class KojoOverlayService : Service() {
             contentDescription = "Activate KOJO voice assistant"
         }
         view.text = ""
-        view.background = kojoOrbDrawable(0xFF2E2350.toInt())
+        view.background = android.graphics.drawable.LayerDrawable(arrayOf(
+            android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(0xFF08080D.toInt())
+            },
+            android.graphics.drawable.BitmapDrawable(resources, android.graphics.BitmapFactory.decodeResource(resources, com.kojo.assistant.R.drawable.kojo_orb)).apply {
+                setAntiAlias(true)
+                setFilterBitmap(true)
+            }
+        )).apply { setLayerInset(1, dp(2), dp(2), dp(2), dp(2)) }
         val params = WindowManager.LayoutParams(
             dp(58), dp(58),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -244,15 +253,28 @@ class KojoOverlayService : Service() {
         kojoPulse?.cancel()
         kojoPulse = null
         view.alpha = 1f
-        view.background = kojoOrbDrawable(ring)
-        if (listening || processing) {
-            kojoPulse = android.animation.ObjectAnimator.ofFloat(view, android.view.View.ALPHA, 1f, 0.65f).apply {
-                duration = 800
-                repeatCount = android.animation.ValueAnimator.INFINITE
-                repeatMode = android.animation.ValueAnimator.REVERSE
-                start()
+        view.background = android.graphics.drawable.LayerDrawable(arrayOf(
+            android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(ring)
+            },
+            android.graphics.drawable.BitmapDrawable(resources, android.graphics.BitmapFactory.decodeResource(resources, com.kojo.assistant.R.drawable.kojo_orb)).apply {
+                setAntiAlias(true)
+                setFilterBitmap(true)
             }
+        )).apply { setLayerInset(1, dp(3), dp(3), dp(3), dp(3)) }
+        val active = listening || processing || message.contains("speaking", ignoreCase = true)
+        kojoPulse = android.animation.ObjectAnimator.ofFloat(
+            view, android.view.View.SCALE_X, if (active) 1f else 0.98f, if (active) 1.09f else 1.02f
+        ).apply {
+            duration = if (processing) 480L else if (listening) 680L else 2400L
+            repeatCount = android.animation.ValueAnimator.INFINITE
+            repeatMode = android.animation.ValueAnimator.REVERSE
+            start()
         }
+        view.pivotX = view.width / 2f
+        view.pivotY = view.height / 2f
+        view.scaleY = view.scaleX
     }
 
     private fun showStatus(message: String) {
