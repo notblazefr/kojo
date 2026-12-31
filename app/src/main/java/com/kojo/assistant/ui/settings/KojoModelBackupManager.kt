@@ -8,6 +8,8 @@ import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
+import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 
 /** Portable backup of all models KOJO currently downloads, using the Storage Access Framework. */
 internal object KojoModelBackupManager {
@@ -54,41 +56,67 @@ internal object KojoModelBackupManager {
         try {
             stagingRoot.mkdirs()
             val input = context.contentResolver.openInputStream(source)
-                ?: error("Couldn't open the selected backup file.")
-            ZipInputStream(BufferedInputStream(input)).use { zip ->
-                var entryCount = 0
-                while (true) {
-                    val entry = zip.nextEntry ?: break
-                    entryCount++
-                    require(entryCount <= MAX_ENTRIES) { "Backup contains too many files." }
-                    val name = entry.name.replace('\\', '/')
-                    require(!name.startsWith("/") && !name.split('/').any { it == ".." }) {
-                        "Backup contains an unsafe file path."
-                    }
-                    if (name == MANIFEST) {
-                        hasManifest = true
-                        zip.closeEntry()
-                        continue
-                    }
-                    val rootName = name.substringBefore('/')
-                    require(rootName == PIPER_ROOT || rootName == SPEECH_ROOT) {
-                        "This ZIP is not a KOJO model backup."
-                    }
-                    val relative = name.substringAfter('/', "")
-                    if (relative.isNotBlank() && !entry.isDirectory) {
-                        val root = if (rootName == PIPER_ROOT) piperStage else speechStage
-                        val target = File(root, relative)
-                        require(target.canonicalPath.startsWith(root.canonicalPath + File.separator)) {
-                            "Backup contains an unsafe file path."
+                ?: error("Couldn't open the selected model file.")
+            BufferedInputStream(input).use { buffered ->
+                buffered.mark(4)
+                val signature = ByteArray(4)
+                val read = buffered.read(signature)
+                buffered.reset()
+                val isZip = read >= 2 && signature[0] == 'P'.code.toByte() && signature[1] == 'K'.code.toByte()
+                if (isZip) {
+                    ZipInputStream(buffered).use { zip ->
+                        var entryCount = 0
+                        while (true) {
+                            val entry = zip.nextEntry ?: break
+                            entryCount++
+                            require(entryCount <= MAX_ENTRIES) { "Backup contains too many files." }
+                            val name = entry.name.replace('\\', '/')
+                            require(!name.startsWith("/") && !name.split('/').any { it == ".." }) { "Backup contains an unsafe file path." }
+                            if (name == MANIFEST) { hasManifest = true; zip.closeEntry(); continue }
+                            val rootName = name.substringBefore('/')
+                            require(rootName == PIPER_ROOT || rootName == SPEECH_ROOT) { "This ZIP is not a KOJO model backup." }
+                            val relative = name.substringAfter('/', "")
+                            if (relative.isNotBlank() && !entry.isDirectory) {
+                                val root = if (rootName == PIPER_ROOT) piperStage else speechStage
+                                val target = File(root, relative)
+                                require(target.canonicalPath.startsWith(root.canonicalPath + File.separator)) { "Backup contains an unsafe file path." }
+                                target.parentFile?.mkdirs()
+                                target.outputStream().buffered().use { zip.copyTo(it) }
+                                importedFiles++
+                            }
+                            zip.closeEntry()
                         }
-                        target.parentFile?.mkdirs()
-                        target.outputStream().buffered().use { zip.copyTo(it) }
-                        importedFiles++
                     }
-                    zip.closeEntry()
+                } else {
+                    val isBzip2 = read >= 3 && signature[0] == 'B'.code.toByte() && signature[1] == 'Z'.code.toByte() && signature[2] == 'h'.code.toByte()
+                    val tarStream = if (isBzip2) BZip2CompressorInputStream(buffered, true) else buffered
+                    TarArchiveInputStream(tarStream).use { tar ->
+                        var entryCount = 0
+                        while (true) {
+                            val entry = tar.nextTarEntry ?: break
+                            entryCount++
+                            require(entryCount <= MAX_ENTRIES) { "Model archive contains too many files." }
+                            val name = entry.name.replace('\\', '/')
+                            require(!name.startsWith("/") && !name.split('/').any { it == ".." }) { "Archive contains an unsafe file path." }
+                            if (!entry.isDirectory) {
+                                val parts = name.split('/').filter { it.isNotBlank() }
+                                val piperIndex = parts.indexOfFirst { it.startsWith("vits-piper-en_US-lessac-") }
+                                require(piperIndex >= 0 && parts.size > piperIndex + 1) {
+                                    "Unsupported TAR archive. Select a Piper .tar.bz2 model archive."
+                                }
+                                val root = piperStage
+                                val relative = parts.drop(piperIndex).joinToString("/")
+                                val target = File(root, relative)
+                                require(target.canonicalPath.startsWith(root.canonicalPath + File.separator)) { "Archive contains an unsafe file path." }
+                                target.parentFile?.mkdirs()
+                                target.outputStream().buffered().use { tar.copyTo(it) }
+                                importedFiles++
+                            }
+                        }
+                    }
                 }
             }
-            require(hasManifest) { "This file isn't a KOJO model backup." }
+            require(hasManifest || importedFiles > 0) { "This file is not a supported KOJO ZIP or Piper TAR archive." }
             require(importedFiles > 0) { "The backup doesn't contain any model files." }
             val piperValid = listOf("low", "medium", "high").any { quality ->
                 val modelDir = File(piperStage, "vits-piper-en_US-lessac-$quality")
