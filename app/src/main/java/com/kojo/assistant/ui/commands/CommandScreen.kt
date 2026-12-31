@@ -130,6 +130,13 @@ fun CommandScreen(
     var speechSequenceActive by remember { mutableStateOf(false) }
     var activeSpeechText by remember { mutableStateOf("") }
     val speechAdvance = remember { arrayOfNulls<Runnable>(1) }
+    DisposableEffect(voiceEngine) {
+        onDispose {
+            speechAdvance[0]?.let(handler::removeCallbacks)
+            pendingSpeechResponses.clear()
+            voiceEngine.close()
+        }
+    }
 
     fun startNextResponse() {
         if (speechSequenceActive) return
