@@ -688,8 +688,7 @@ class KojoOverlayService : Service() {
                     intArrayOf(theme.accent.toInt(), theme.accent2.toInt()),
                 ).apply {
                     cornerRadius = dp(14).toFloat()
-                    setStroke(dp(1), Color.argb(125, theme.onAccent.toInt() shr 16 and 0xFF,
-                        theme.onAccent.toInt() shr 8 and 0xFF, theme.onAccent.toInt() and 0xFF))
+                    setStroke(dp(1), theme.onAccent.toInt())
                 },
                 null,
             )
