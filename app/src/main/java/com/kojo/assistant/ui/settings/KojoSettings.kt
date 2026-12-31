@@ -4,6 +4,8 @@ import com.kojo.assistant.service.FloatingButtonType
 import com.kojo.voice.KojoVoiceEngine
 import com.kojo.voice.VoicePreferences
 import com.kojo.voice.VoiceSettings
+import com.kojo.voice.PiperVoiceModelManager
+import com.kojo.voice.PiperVoiceQuality
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -147,6 +149,11 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     val offlineFallback = remember(version) {
                         prefs.getBoolean(VoicePreferences.KEY_OFFLINE_FALLBACK, true)
                     }
+                    val piperModels = remember(context) { PiperVoiceModelManager(context) }
+                    var modelRevision by remember { mutableIntStateOf(0) }
+                    var downloadingQuality by remember { mutableStateOf<PiperVoiceQuality?>(null) }
+                    var downloadPercent by remember { mutableIntStateOf(0) }
+                    var downloadError by remember { mutableStateOf("") }
                     var speed by remember(version) {
                         mutableFloatStateOf(prefs.getFloat(VoicePreferences.KEY_RATE, 1f))
                     }
@@ -162,9 +169,103 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     ThemedRow("Offline fallback", "Use Android Text-to-Speech when cloud speech is unavailable") {
                         Switch(offlineFallback, { prefs.edit().putBoolean(VoicePreferences.KEY_OFFLINE_FALLBACK, it).apply() })
                     }
-                    ThemedRow("Voice identity", "Neutral")
+                    Text("Offline Piper voice", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Download a neural voice directly into KOJO. It works offline and is selected automatically after installation. Only one quality is needed.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    PiperVoiceQuality.entries.forEach { quality ->
+                        val installed = remember(modelRevision) { piperModels.installed(quality) }
+                        val selected = remember(modelRevision) { piperModels.selectedQuality() == quality }
+                        Column(
+                            Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("${quality.label} quality", style = MaterialTheme.typography.bodyLarge)
+                                    Text(
+                                        when (quality) {
+                                            PiperVoiceQuality.LOW -> "About 64 MB · Best for lower-end phones"
+                                            PiperVoiceQuality.MEDIUM -> "About 65 MB · Balanced quality and performance"
+                                            PiperVoiceQuality.HIGH -> "About 111 MB · Larger model, may be slower"
+                                        },
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (selected) Text("✓ Active", color = MaterialTheme.colorScheme.primary)
+                                else if (installed) Text("Downloaded", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (downloadingQuality == quality) {
+                                LinearProgressIndicator(
+                                    progress = { downloadPercent / 100f },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Text("Downloading… $downloadPercent%", fontSize = 12.sp)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = {
+                                        downloadingQuality = quality
+                                        downloadPercent = 0
+                                        downloadError = ""
+                                        piperModels.download(
+                                            quality,
+                                            onProgress = { progress ->
+                                                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                                    downloadPercent = progress.percent
+                                                }
+                                            },
+                                            onComplete = { result ->
+                                                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                                    downloadingQuality = null
+                                                    result.onSuccess {
+                                                        modelRevision++
+                                                    }.onFailure { error ->
+                                                        downloadError = error.message ?: "Voice download failed."
+                                                    }
+                                                }
+                                            },
+                                        )
+                                    },
+                                    enabled = downloadingQuality == null && !installed,
+                                ) { Text(if (installed) "Downloaded" else if (downloadingQuality == quality) "Downloading" else "Download") }
+                                if (installed && !selected) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            piperModels.activate(quality)
+                                            modelRevision++
+                                        },
+                                        enabled = downloadingQuality == null,
+                                    ) { Text("Apply") }
+                                }
+                                if (installed) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            piperModels.delete(quality)
+                                            modelRevision++
+                                        },
+                                        enabled = downloadingQuality == null,
+                                    ) { Text("Delete") }
+                                }
+                            }
+                        }
+                        HorizontalDivider()
+                    }
+                    if (downloadError.isNotBlank()) {
+                        Text(downloadError, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                    }
+                    Text(
+                        piperModels.selectedQuality()?.let { "Active offline voice: Lessac · ${it.label}" }
+                            ?: "No Piper voice installed. Android TTS remains the offline fallback.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    ThemedRow("Voice identity", "Lessac · American English (when Piper is active)")
                     ThemedRow("Speaking personality", "Natural")
-                    ThemedRow("Engine", "Hybrid · Cloud preferred, Android fallback")
+                    ThemedRow("Engine", "Hybrid · Cloud preferred, Piper offline, Android fallback")
                     Text("Speech speed · ${"%.1f".format(speed)}×")
                     Slider(
                         value = speed,
@@ -180,7 +281,7 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                         valueRange = 0.8f..1.2f,
                     )
                     Text(
-                        "Cloud speech needs a secure backend adapter. Until one is configured, KOJO uses Android TTS; no cloud credentials are stored in the APK.",
+                        "Cloud speech needs a secure backend adapter. KOJO uses your downloaded Piper voice offline when available, then falls back to Android TTS. No cloud credentials are stored in the APK.",
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
