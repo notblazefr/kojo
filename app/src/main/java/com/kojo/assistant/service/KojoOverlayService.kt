@@ -527,9 +527,9 @@ class KojoOverlayService : Service() {
                         // Taps during a transition are ignored, so animations never overlap.
                         when (phase) {
                             OrbPhase.COLLAPSED -> beginVoiceSession()
-                            OrbPhase.DOCKED_ACTIVE -> {
-                                if (voiceSessionActive) cancelVoiceSession() else finishSession()
-                            }
+                            // While a voice session is active, tapping the floating button
+                            // again is intentionally a no-op. Use the Island Stop control to end it.
+                            OrbPhase.DOCKED_ACTIVE -> Unit
                             else -> Unit
                         }
                     }
