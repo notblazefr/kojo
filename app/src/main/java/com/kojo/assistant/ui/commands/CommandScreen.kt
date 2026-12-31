@@ -385,7 +385,9 @@ fun CommandScreen(
             override fun onReceive(context: android.content.Context?, intent: Intent?) {
                 when (intent?.action) {
                     KojoOverlayService.ACTION_END_TASK -> {
-                        followUpStop[0]?.let(handler::removeCallbacks)
+                        // Also drops a queued follow-up that would reopen the microphone.
+                        handler.removeCallbacksAndMessages(null)
+                        pendingListen = false
                         followUpStop[0] = null
                         stopVoice()
                         status = "Task cancelled."
