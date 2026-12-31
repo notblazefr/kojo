@@ -92,13 +92,18 @@ class PiperVoiceModelManager(context: Context) {
                     archive.outputStream().buffered().use { output ->
                         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                         var downloaded = 0L
+                        var lastPercent = -1
                         while (true) {
                             check(!cancelled.get()) { "Download cancelled." }
                             val count = input.read(buffer)
                             if (count < 0) break
                             output.write(buffer, 0, count)
                             downloaded += count
-                            onProgress(PiperDownloadProgress(quality, downloaded, total))
+                            val progress = PiperDownloadProgress(quality, downloaded, total)
+                            if (progress.percent != lastPercent) {
+                                lastPercent = progress.percent
+                                onProgress(progress)
+                            }
                         }
                     }
                 }
