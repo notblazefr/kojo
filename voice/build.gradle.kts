@@ -21,5 +21,8 @@ android {
 }
 
 dependencies {
+    // sherpa-onnx supplies the native Android runtime for offline Piper synthesis.
+    implementation("com.github.k2-fsa:sherpa-onnx:v2.0.4")
+    implementation("org.apache.commons:commons-compress:1.27.1")
     testImplementation("junit:junit:4.13.2")
 }
