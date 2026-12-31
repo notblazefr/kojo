@@ -552,11 +552,13 @@ fun CommandScreen(
                         pendingListen = false
                         followUpStop[0] = null
                         stopVoice()
+                        stopSpeech()
                         status = "Task cancelled."
                         onBack()
                     }
                     // Keep floating-button activation available even while Home is visible.
                     KojoOverlayService.ACTION_TOGGLE_LISTENING -> toggleVoice()
+                    KojoOverlayService.ACTION_TOGGLE_SPEECH_PAUSE -> pauseResumeSpeech()
                 }
             }
         }
@@ -566,6 +568,7 @@ fun CommandScreen(
             IntentFilter().apply {
                 addAction(KojoOverlayService.ACTION_END_TASK)
                 addAction(KojoOverlayService.ACTION_TOGGLE_LISTENING)
+                addAction(KojoOverlayService.ACTION_TOGGLE_SPEECH_PAUSE)
             },
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
