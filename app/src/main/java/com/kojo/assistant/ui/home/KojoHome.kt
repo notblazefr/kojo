@@ -45,6 +45,7 @@ import com.kojo.assistant.ui.theme.ThemedPanel
 import com.kojo.assistant.ui.v2.Orb
 import com.kojo.assistant.ui.v2.OrbState
 import java.util.Calendar
+import com.kojo.voice.VoicePlaybackState
 
 @Composable
 fun KojoHome(
@@ -167,6 +168,40 @@ fun KojoHome(
                 }
                 if (processing) LinearProgressIndicator(Modifier.fillMaxWidth())
                 else if (!AssistantStatus.isIdle(status)) Text(status, color = ink, fontSize = 14.sp)
+
+                if (assistant.hasSpokenResponse) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(
+                            onClick = {
+                                when (assistant.speechState) {
+                                    VoicePlaybackState.SPEAKING -> assistant.pauseResumeSpeech()
+                                    VoicePlaybackState.PAUSED -> assistant.pauseResumeSpeech()
+                                    else -> assistant.replayResponse()
+                                }
+                            },
+                        ) {
+                            Text(
+                                when (assistant.speechState) {
+                                    VoicePlaybackState.SPEAKING -> "Pause voice"
+                                    VoicePlaybackState.PAUSED -> "Resume voice"
+                                    else -> "Replay response"
+                                },
+                            )
+                        }
+                        if (assistant.speechState == VoicePlaybackState.SPEAKING ||
+                            assistant.speechState == VoicePlaybackState.PAUSED
+                        ) {
+                            TextButton(assistant.stopSpeech) { Text("Stop") }
+                        }
+                        TextButton(assistant.toggleAutoSpeak) {
+                            Text(if (assistant.autoSpeakEnabled) "Auto on" else "Auto off")
+                        }
+                    }
+                }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("Open app" to "Open ", "Call" to "Call ", "Alarm" to "Set an alarm for ").forEach { (name, start) ->
