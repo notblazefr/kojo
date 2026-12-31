@@ -248,6 +248,7 @@ class KojoOverlayService : Service() {
         val ring = when {
             listening -> 0xFFA855F7
             processing -> 0xFF6366F1
+            message.contains("speaking", ignoreCase = true) -> 0xFF22D3EE
             else -> 0xFF2E2350
         }.toInt()
         kojoPulse?.cancel()
@@ -264,17 +265,31 @@ class KojoOverlayService : Service() {
             }
         )).apply { setLayerInset(1, dp(3), dp(3), dp(3), dp(3)) }
         val active = listening || processing || message.contains("speaking", ignoreCase = true)
-        kojoPulse = android.animation.ObjectAnimator.ofFloat(
-            view, android.view.View.SCALE_X, if (active) 1f else 0.98f, if (active) 1.09f else 1.02f
-        ).apply {
-            duration = if (processing) 480L else if (listening) 680L else 2400L
-            repeatCount = android.animation.ValueAnimator.INFINITE
-            repeatMode = android.animation.ValueAnimator.REVERSE
-            start()
-        }
         view.pivotX = view.width / 2f
         view.pivotY = view.height / 2f
-        view.scaleY = view.scaleX
+        val low = if (active) 1f else 0.985f
+        val high = when {
+            processing -> 1.11f
+            listening -> 1.075f
+            message.contains("speaking", ignoreCase = true) -> 1.045f
+            else -> 1.015f
+        }
+        kojoPulse = android.animation.ValueAnimator.ofFloat(low, high).apply {
+            duration = when {
+                processing -> 480L
+                listening -> 680L
+                message.contains("speaking", ignoreCase = true) -> 900L
+                else -> 2600L
+            }
+            repeatCount = android.animation.ValueAnimator.INFINITE
+            repeatMode = android.animation.ValueAnimator.REVERSE
+            addUpdateListener { animator ->
+                val scale = animator.animatedValue as Float
+                view.scaleX = scale
+                view.scaleY = scale
+            }
+            start()
+        }
     }
 
     private fun showStatus(message: String) {
@@ -329,7 +344,7 @@ class KojoOverlayService : Service() {
         }
         view.setStatus(label, activeState, state)
         hideStatusRunnable?.let(statusHandler::removeCallbacks)
-        val remainsActive = listOf("listening", "processing", "starting", "loading").any {
+        val remainsActive = listOf("listening", "processing", "starting", "loading", "speaking").any {
             message.contains(it, ignoreCase = true)
         }
         if (!remainsActive) {
