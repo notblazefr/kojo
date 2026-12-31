@@ -239,7 +239,7 @@ class KojoOverlayService : Service() {
         }
     }
 
-    private var kojoPulse: android.animation.ObjectAnimator? = null
+    private var kojoPulse: android.animation.ValueAnimator? = null
 
     private fun kojoButtonState(message: String) {
         val view = button ?: return
