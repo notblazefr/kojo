@@ -10,13 +10,18 @@ import org.junit.Test
 
 class UiRestorationTest {
     @Test
-    fun exactlyFourThemes() {
-        assertEquals(listOf("holographic", "quantum", "obsidian", "tactical"), KojoThemes.all.map { it.id })
+    fun availableThemesIncludeSignatureAndRestoredChoices() {
+        assertEquals(
+            listOf("signature", "holographic", "quantum", "obsidian", "tactical"),
+            KojoThemes.all.map { it.id },
+        )
     }
 
     @Test
-    fun removedThemesFallBackToQuantum() {
-        listOf(null, "cyberpunk", "plasma").forEach { assertEquals("quantum", KojoThemes.byId(it).id) }
+    fun unknownAndRemovedThemesFallBackToSignature() {
+        listOf(null, "cyberpunk", "plasma").forEach {
+            assertEquals("signature", KojoThemes.byId(it).id)
+        }
     }
 
     @Test
