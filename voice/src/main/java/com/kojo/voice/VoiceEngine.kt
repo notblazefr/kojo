@@ -21,6 +21,15 @@ import java.util.concurrent.atomic.AtomicBoolean
 enum class VoicePlaybackState { IDLE, PROCESSING, SPEAKING, PAUSED, ERROR }
 enum class VoiceProvider { CLOUD, ANDROID }
 
+object HybridProviderPolicy {
+    fun choose(cloudConfigured: Boolean, androidAvailable: Boolean, offlineFallback: Boolean): VoiceProvider? =
+        when {
+            cloudConfigured -> VoiceProvider.CLOUD
+            offlineFallback && androidAvailable -> VoiceProvider.ANDROID
+            else -> null
+        }
+}
+
 data class VoiceSettings(
     val enabled: Boolean = true,
     val autoSpeak: Boolean = true,
