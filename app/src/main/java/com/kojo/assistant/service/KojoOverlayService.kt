@@ -671,7 +671,7 @@ class KojoOverlayService : Service() {
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT,
         ).apply { bottomMargin = dp(12) })
 
-        fun actionButton(title: String, action: () -> Unit) = TextView(this).apply {
+        fun actionButton(title: String, closeAfterAction: Boolean = true, action: () -> Unit) = TextView(this).apply {
             text = title
             contentDescription = title
             textSize = 13f
@@ -692,10 +692,13 @@ class KojoOverlayService : Service() {
                 },
                 null,
             )
-            setOnClickListener { action(); closeIslandMenu() }
+            setOnClickListener {
+                action()
+                if (closeAfterAction) closeIslandMenu()
+            }
         }
 
-        val pauseButton = actionButton(if (speechPaused) "Resume" else "Pause") {
+        val pauseButton = actionButton(if (speechPaused) "Resume" else "Pause", closeAfterAction = false) {
             sendBroadcast(Intent(ACTION_TOGGLE_SPEECH_PAUSE).setPackage(packageName))
         }
         pauseTaskButton = pauseButton
