@@ -1,6 +1,9 @@
 package com.kojo.assistant.ui.settings
 
 import com.kojo.assistant.service.FloatingButtonType
+import com.kojo.voice.KojoVoiceEngine
+import com.kojo.voice.VoicePreferences
+import com.kojo.voice.VoiceSettings
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -35,7 +38,7 @@ import com.kojo.assistant.ui.v2.*
 private enum class Section(val title: String, val parent: String?) {
     HUB("Settings", null), CUSTOM("Customisation", "HUB"), THEMES("Themes", "CUSTOM"),
     ORB("Orb", "CUSTOM"), BUTTON("Floating button type", "CUSTOM"), ISLAND("Island animation", "CUSTOM"), ASSISTANT("Assistant", "HUB"),
-    GENERAL("General", "HUB"), ABOUT("About KOJO", "HUB")
+    GENERAL("General", "HUB"), VOICE("Voice", "ASSISTANT"), ABOUT("About KOJO", "HUB")
 }
 
 @Composable
@@ -124,12 +127,79 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     ThemedRow("Floating assistant", if (kojoEnabled) "Active" else "Disabled") {
                         Switch(kojoEnabled, onToggleKojo)
                     }
+                    Link("Voice engine", "Neutral voice · Natural speaking · Hybrid output") { section = Section.VOICE }
                     Link("Speech engine evaluation", "Compare Android and Vosk; runs no commands") {
                         context.startActivity(Intent(context, SpeechEngineTestActivity::class.java))
                     }
                     ThemedRow("Voice recognition", "Home uses Android speech recognition")
                     ThemedRow("Wake word", "Unavailable")
                     ThemedRow("Assistant behaviour", "Unavailable")
+                }
+                Section.VOICE -> {
+                    val engine = remember(context) { KojoVoiceEngine(context) }
+                    DisposableEffect(engine) { onDispose { engine.close() } }
+                    val outputEnabled = remember(version) {
+                        prefs.getBoolean(VoicePreferences.KEY_ENABLED, true)
+                    }
+                    val autoSpeak = remember(version) {
+                        prefs.getBoolean(VoicePreferences.KEY_AUTO_SPEAK, true)
+                    }
+                    val offlineFallback = remember(version) {
+                        prefs.getBoolean(VoicePreferences.KEY_OFFLINE_FALLBACK, true)
+                    }
+                    var speed by remember(version) {
+                        mutableFloatStateOf(prefs.getFloat(VoicePreferences.KEY_RATE, 1f))
+                    }
+                    var pitch by remember(version) {
+                        mutableFloatStateOf(prefs.getFloat(VoicePreferences.KEY_PITCH, 1f))
+                    }
+                    ThemedRow("Voice output", "Allow KOJO to speak responses") {
+                        Switch(outputEnabled, { prefs.edit().putBoolean(VoicePreferences.KEY_ENABLED, it).apply() })
+                    }
+                    ThemedRow("Auto-speak responses", "Speak completed responses automatically") {
+                        Switch(autoSpeak, { prefs.edit().putBoolean(VoicePreferences.KEY_AUTO_SPEAK, it).apply() })
+                    }
+                    ThemedRow("Offline fallback", "Use Android Text-to-Speech when cloud speech is unavailable") {
+                        Switch(offlineFallback, { prefs.edit().putBoolean(VoicePreferences.KEY_OFFLINE_FALLBACK, it).apply() })
+                    }
+                    ThemedRow("Voice identity", "Neutral")
+                    ThemedRow("Speaking personality", "Natural")
+                    ThemedRow("Engine", "Hybrid · Cloud preferred, Android fallback")
+                    Text("Speech speed · ${"%.1f".format(speed)}×")
+                    Slider(
+                        value = speed,
+                        onValueChange = { speed = it },
+                        onValueChangeFinished = { prefs.edit().putFloat(VoicePreferences.KEY_RATE, speed).apply() },
+                        valueRange = 0.7f..1.3f,
+                    )
+                    Text("Pitch · ${"%.1f".format(pitch)}×")
+                    Slider(
+                        value = pitch,
+                        onValueChange = { pitch = it },
+                        onValueChangeFinished = { prefs.edit().putFloat(VoicePreferences.KEY_PITCH, pitch).apply() },
+                        valueRange = 0.8f..1.2f,
+                    )
+                    Text(
+                        "Cloud speech needs a secure backend adapter. Until one is configured, KOJO uses Android TTS; no cloud credentials are stored in the APK.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Button(
+                        onClick = {
+                            engine.speak(
+                                "Hello. I'm KOJO. Your voice engine is ready.",
+                                VoiceSettings(
+                                    enabled = outputEnabled,
+                                    autoSpeak = autoSpeak,
+                                    offlineFallback = offlineFallback,
+                                    speechRate = speed,
+                                    pitch = pitch,
+                                ),
+                            )
+                        },
+                        enabled = outputEnabled,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Test voice") }
                 }
                 Section.GENERAL -> {
                     Link("Notifications", "Open Android notification settings") {
