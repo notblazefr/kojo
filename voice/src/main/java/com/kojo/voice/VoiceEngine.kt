@@ -40,6 +40,15 @@ data class VoiceSettings(
 
 data class SpeechRequest(val text: String, val speechRate: Float = 1f, val pitch: Float = 1f)
 
+internal class SpeechRequestQueue {
+    private val requests = ArrayDeque<SpeechRequest>()
+    fun enqueue(request: SpeechRequest) { requests.addLast(request) }
+    fun poll(): SpeechRequest? = requests.pollFirst()
+    fun requeueCurrent(request: SpeechRequest) { requests.addFirst(request) }
+    fun clear() = requests.clear()
+    fun isEmpty(): Boolean = requests.isEmpty()
+}
+
 interface SpeechOutputProvider {
     val provider: VoiceProvider
     fun isAvailable(): Boolean
@@ -307,7 +316,7 @@ class AndroidTtsProvider(context: Context) : SpeechOutputProvider {
 class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null) : AutoCloseable {
     private val cloud = CloudTtsProvider(cloudBackend)
     private val android = AndroidTtsProvider(context)
-    private val queue = ArrayDeque<SpeechRequest>()
+    private val queue = SpeechRequestQueue()
     private var current: SpeechRequest? = null
     private var paused = false
     private var stopped = false
@@ -340,7 +349,7 @@ class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null
             paused = false
         }
         stopped = false
-        chunks.forEach { queue.addLast(SpeechRequest(it, settings.speechRate, settings.pitch)) }
+        chunks.forEach { queue.enqueue(SpeechRequest(it, settings.speechRate, settings.pitch)) }
         stateCallback(VoicePlaybackState.PROCESSING)
         startNext()
     }
@@ -349,7 +358,7 @@ class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null
     fun pause() {
         if (current == null || paused) return
         paused = true
-        current?.let(queue::addFirst)
+        current?.let(queue::requeueCurrent)
         current = null
         cloud.stop()
         android.stop()
@@ -376,7 +385,7 @@ class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null
 
     private fun startNext() {
         if (paused || stopped || current != null) return
-        val next = queue.pollFirst()
+        val next = queue.poll()
         if (next == null) {
             stateCallback(VoicePlaybackState.IDLE)
             return
