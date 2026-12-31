@@ -2,7 +2,7 @@ package com.kojo.assistant.ui.theme
 
 import android.content.Context
 
-enum class Texture { SCANLINES, IRIDESCENT, STARS, PLAIN, PLASMA, GRID }
+enum class Texture { SCANLINES, IRIDESCENT, STARS, PLAIN, PLASMA, GRID, SIGNATURE }
 enum class Panel { CUT, HOLO, CAPSULE, HAIRLINE, LIQUID, INSTRUMENT }
 
 data class KojoSpec(
@@ -19,6 +19,9 @@ object KojoThemes {
     const val KEY_EFFECTS = "visual_effects"
 
     val all = listOf(
+        KojoSpec("signature", "KOJO Signature", "Cosmic violet plasma and holographic energy",
+            0xFF080313, 0xE0180D2B, 0xFFF5F0FF, 0xFFB9A8D8, 0xFFB56CFF, 0xFF7137D8, 0xFF10051F,
+            "sans-serif", Texture.SIGNATURE, Panel.HOLO, 0.5f),
         KojoSpec("holographic", "Holographic", "Iridescent floating panels",
             0xFF0B0C1C, 0xE01C1D3A, 0xFFFFFFFF, 0xFFC8D3F5, 0xFFA5F3FC, 0xFFF0ABFC, 0xFF14152B,
             "sans-serif-light", Texture.IRIDESCENT, Panel.HOLO, 0.5f),
@@ -33,7 +36,7 @@ object KojoThemes {
             "sans-serif-condensed", Texture.GRID, Panel.INSTRUMENT, 0.08f),
     )
 
-    fun byId(id: String?) = all.firstOrNull { it.id == id } ?: all.first { it.id == "quantum" }
+    fun byId(id: String?) = all.firstOrNull { it.id == id } ?: all.first { it.id == "signature" }
 
     fun current(context: Context) = byId(
         context.getSharedPreferences(KojoAppearance.PREFS, Context.MODE_PRIVATE).getString(KEY_THEME, null),
