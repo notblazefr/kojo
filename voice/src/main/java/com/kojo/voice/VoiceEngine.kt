@@ -1,6 +1,8 @@
 package com.kojo.voice
 
 import android.content.Context
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -135,6 +137,9 @@ class AndroidTtsProvider(context: Context) : SpeechOutputProvider {
     @Volatile private var engine: TextToSpeech? = null
     @Volatile private var ready = false
     @Volatile private var initFailed = false
+    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private var focusRequest: AudioFocusRequest? = null
+    @Volatile private var activePending: Pending? = null
     private data class Pending(
         val request: SpeechRequest,
         val started: () -> Unit,
@@ -184,28 +189,70 @@ class AndroidTtsProvider(context: Context) : SpeechOutputProvider {
             waiting.error(IllegalStateException("Android TextToSpeech is not ready."))
             return
         }
+        val attributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ASSISTANT)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            .setAudioAttributes(attributes)
+            .setOnAudioFocusChangeListener { change ->
+                if (change == AudioManager.AUDIOFOCUS_LOSS ||
+                    change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
+                ) {
+                    val interrupted = activePending
+                    activePending = null
+                    engine?.stop()
+                    abandonAudioFocus()
+                    interrupted?.error(IllegalStateException("Speech was interrupted by another audio session."))
+                }
+            }
+            .setAcceptsDelayedFocusGain(false)
+            .build()
+        focusRequest = request
+        if (audioManager.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            waiting.error(IllegalStateException("Audio focus is currently unavailable."))
+            return
+        }
+        activePending = waiting
         tts.setSpeechRate(waiting.request.speechRate.coerceIn(0.7f, 1.3f))
         tts.setPitch(waiting.request.pitch.coerceIn(0.8f, 1.2f))
         val id = UUID.randomUUID().toString()
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) { waiting.started() }
-            override fun onDone(utteranceId: String?) { waiting.finished() }
+            override fun onDone(utteranceId: String?) {
+                activePending = null
+                abandonAudioFocus()
+                waiting.finished()
+            }
             @Deprecated("Deprecated by Android")
             override fun onError(utteranceId: String?) {
+                activePending = null
+                abandonAudioFocus()
                 waiting.error(IllegalStateException("Android speech synthesis failed."))
             }
             override fun onError(utteranceId: String?, errorCode: Int) {
+                activePending = null
+                abandonAudioFocus()
                 waiting.error(IllegalStateException("Android speech synthesis failed (error $errorCode)."))
             }
         })
         if (tts.speak(waiting.request.text, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.ERROR) {
+            activePending = null
+            abandonAudioFocus()
             waiting.error(IllegalStateException("Android rejected the speech request."))
         }
     }
 
+    private fun abandonAudioFocus() {
+        focusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+        focusRequest = null
+    }
+
     override fun stop() {
         pending = null
+        activePending = null
         engine?.stop()
+        abandonAudioFocus()
     }
 
     override fun close() {
@@ -214,6 +261,7 @@ class AndroidTtsProvider(context: Context) : SpeechOutputProvider {
         engine?.stop()
         engine?.shutdown()
         engine = null
+        abandonAudioFocus()
     }
 }
 
