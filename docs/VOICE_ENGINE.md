@@ -2,32 +2,28 @@
 
 ## Product defaults
 
-- Voice identity: Lessac (when a Piper model is installed), otherwise Android default.
-- Speaking personality: natural.
-- Engine policy: hybrid.
+- Voice mode: Android device voice by default.
+- Downloaded Piper voice: optional, selectable in Voice settings.
 - Automatic response speech: enabled by default.
-- Offline fallback: enabled by default.
 - Initial speed and pitch: 1.0x.
 
 ## Architecture
 
-The `:voice` Android library owns speech output separately from microphone recognition. It provides a queued playback controller, text preparation/chunking, Android TextToSpeech, an in-process Piper TTS provider powered by sherpa-onnx, and a cloud-provider adapter contract.
+The `:voice` Android library owns speech output separately from microphone recognition. It provides a queued playback controller, text preparation/chunking, Android TextToSpeech, and an in-process Piper TTS provider powered by sherpa-onnx. There is no cloud TTS provider or cloud configuration.
 
-The hybrid policy prefers a configured `CloudSpeechBackend`. When cloud speech is unavailable or fails, an installed Piper voice is preferred; Android TextToSpeech remains the final offline fallback. A cloud failure disables further cloud attempts for the current engine instance to avoid repeatedly retrying a failing provider.
+Users explicitly choose either the Android device voice or a downloaded Piper voice. If Piper is selected but its model is missing, fails to initialize, returns invalid audio, or playback fails, KOJO automatically falls back to Android TextToSpeech for that utterance and reports Android as the active provider.
 
 ## Piper voice downloads
 
-Voice settings can download the English (US) Lessac Piper model directly into KOJO's private app storage. Low, Medium, and High are separate model-quality packages. The selected model is activated automatically after download and validation. Users can switch between installed qualities or delete models from the same screen.
+Voice settings can download the English (US) Lessac Piper model directly into KOJO's private app storage. Low, Medium, and High are separate model-quality packages of the same voice identity. The selected model is activated automatically after download and KOJO switches the voice mode to Piper. Users can switch between installed qualities or delete models from the same screen.
 
 Downloads are sourced from the sherpa-onnx `tts-models` GitHub release. Model archives include the ONNX model, token file, and eSpeak NG data required by sherpa-onnx. Archives are extracted with path traversal checks; the model is only marked active after required files are validated. Models are not bundled in the APK, so they do not inflate the initial app download. The sherpa-onnx Android runtime is bundled with the app.
 
-Piper synthesis runs locally on CPU. High-quality models use more storage and may take longer to generate speech on low-end phones. The app uses one inference thread by default.
+Piper synthesis runs locally on CPU. High-quality models use more storage and may take longer to generate speech on low-end phones. The app uses one inference thread by default. Audio is streamed through Android AudioTrack rather than using its limited static-buffer mode, avoiding failures on longer responses.
 
-## Cloud integration status
+## Voice identity
 
-No secure KOJO cloud speech backend or provider credentials were present in the inspected repository. The Android app therefore does not claim cloud speech is active. The adapter contract is implemented, but a backend implementation and secure server-side credential/configuration are still required before cloud synthesis can be enabled.
-
-Do not put provider keys, bearer tokens, or other secrets in Android resources, source code, BuildConfig, or the APK.
+The current downloadable model set contains one voice identity: Lessac (American English). Low, Medium, and High change model size/quality, not the speaker identity. A genuinely selectable identity requires downloading additional Piper speaker models; the UI must not imply the quality selector changes the voice.
 
 ## Playback behaviour
 
@@ -37,4 +33,4 @@ Android TextToSpeech does not expose a reliable per-frame audio amplitude stream
 
 ## Validation
 
-Unit tests cover speech text preparation/chunking, default hybrid settings, and provider selection. Device validation is still required for model download, actual Piper synthesis performance, pronunciation, audio focus, Bluetooth/headset routing, interruptions, background lifecycle, and offline operation.
+Unit tests cover speech text preparation/chunking and explicit provider selection. Device validation is still required for model download, actual Piper synthesis performance, pronunciation, audio focus, Bluetooth/headset routing, interruptions, background lifecycle, and offline operation.
