@@ -349,6 +349,7 @@ class KojoVoiceEngine(context: Context, cloudBackend: CloudSpeechBackend? = null
             queue.clear()
             current = null
             paused = false
+            cloudFailedForSession = false
         }
         stopped = false
         chunks.forEach { queue.enqueue(SpeechRequest(it, settings.speechRate, settings.pitch)) }
