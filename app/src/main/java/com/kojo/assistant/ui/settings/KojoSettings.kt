@@ -156,6 +156,53 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     }
                     val piperModels = remember(context) { PiperVoiceModelManager(context) }
                     var modelRevision by remember { mutableIntStateOf(0) }
+                    var backupBusy by remember { mutableStateOf(false) }
+                    var backupStatus by remember { mutableStateOf("") }
+                    val mainHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
+                    val exportBackup = androidx.activity.compose.rememberLauncherForActivityResult(
+                        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/zip"),
+                    ) { uri ->
+                        if (uri != null) {
+                            backupBusy = true
+                            backupStatus = "Exporting downloaded models…"
+                            Thread {
+                                val result = runCatching { KojoModelBackupManager.exportAll(context, uri) }
+                                mainHandler.post {
+                                    backupBusy = false
+                                    backupStatus = result.fold(
+                                        { "Export complete: $it model files saved." },
+                                        { "Export failed: ${it.message ?: "Unknown error"}" },
+                                    )
+                                }
+                            }.start()
+                        }
+                    }
+                    val importBackup = androidx.activity.compose.rememberLauncherForActivityResult(
+                        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+                    ) { uri ->
+                        if (uri != null) {
+                            backupBusy = true
+                            backupStatus = "Importing model backup…"
+                            Thread {
+                                val result = runCatching { KojoModelBackupManager.importAll(context, uri) }
+                                mainHandler.post {
+                                    backupBusy = false
+                                    backupStatus = result.fold(
+                                        { count ->
+                                            modelRevision++
+                                            piperModels.selectedQuality()?.let {
+                                                prefs.edit().putString(VoicePreferences.KEY_MODE, VoiceMode.PIPER.name).apply()
+                                                voiceMode = VoiceMode.PIPER
+                                            }
+                                            com.kojo.assistant.ui.speech.VoskModelDownloadManager.refresh(context)
+                                            "Import complete: $count model files restored."
+                                        },
+                                        { "Import failed: ${it.message ?: "Unknown error"}" },
+                                    )
+                                }
+                            }.start()
+                        }
+                    }
                     var downloadingQuality by remember { mutableStateOf<PiperVoiceQuality?>(null) }
                     var downloadPercent by remember { mutableIntStateOf(0) }
                     var downloadError by remember { mutableStateOf("") }
@@ -183,6 +230,32 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                             voiceMode = VoiceMode.PIPER
                             prefs.edit().putString(VoicePreferences.KEY_MODE, VoiceMode.PIPER.name).apply()
                         }) {}
+                    Text("Model backup", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Export or restore downloaded Piper voices and the Vosk speech-recognition model in one ZIP file. This lets you move models between KOJO installs without downloading them again.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = { exportBackup.launch("KOJO-models-backup.zip") },
+                            enabled = !backupBusy,
+                            modifier = Modifier.weight(1f),
+                        ) { Text("Export models") }
+                        Button(
+                            onClick = { importBackup.launch(arrayOf("application/zip", "application/octet-stream")) },
+                            enabled = !backupBusy,
+                            modifier = Modifier.weight(1f),
+                        ) { Text("Import models") }
+                    }
+                    if (backupBusy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    if (backupStatus.isNotBlank()) Text(
+                        backupStatus,
+                        fontSize = 13.sp,
+                        color = if (backupStatus.contains("failed", ignoreCase = true))
+                            MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    HorizontalDivider()
                     Text("Piper voice models", style = MaterialTheme.typography.titleMedium)
                     Text(
                         "Download a neural voice directly into KOJO. It works offline and is selected automatically after installation. Only one quality is needed.",
