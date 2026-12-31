@@ -76,7 +76,8 @@ class KojoOverlayService : Service() {
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         screenLocked = (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
-        getSharedPreferences(PREFS, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(buttonTypeListener)
+        getSharedPreferences(com.kojo.assistant.ui.theme.KojoAppearance.PREFS, MODE_PRIVATE)
+            .registerOnSharedPreferenceChangeListener(buttonTypeListener)
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification())
         ContextCompat.registerReceiver(
@@ -159,7 +160,7 @@ class KojoOverlayService : Service() {
             // Minimal Violet stays anchored; only the status island appears.
             phase = OrbPhase.DOCKED_ACTIVE
             showStatus("Listening…")
-            launchVoiceHost()
+            launchVoiceHostAfterFrame()
             return
         }
         resizeButton(expanded = true)
@@ -167,7 +168,7 @@ class KojoOverlayService : Service() {
             if (phase != OrbPhase.EXPANDING || !voiceSessionActive || screenLocked) return@expand
             dock()
             showStatus("Listening…")
-            launchVoiceHost()
+            launchVoiceHostAfterFrame()
         }
     }
 
@@ -315,7 +316,20 @@ class KojoOverlayService : Service() {
         }
     }
 
+    /** Lets the tap's first frame reach the screen before the heavier activity start. */
+    private fun launchVoiceHostAfterFrame() {
+        val id = sessionId
+        val view = button ?: return
+        view.postOnAnimation {
+            TapTrace.mark("first frame")
+            statusHandler.post {
+                if (id == sessionId && voiceSessionActive && !screenLocked) launchVoiceHost()
+            }
+        }
+    }
+
     private fun launchVoiceHost() {
+        TapTrace.mark("starting host")
         val launched = runCatching {
             startActivity(
                 Intent(this, CommandActivity::class.java)
@@ -462,6 +476,7 @@ class KojoOverlayService : Service() {
                     startY = anchorY
                     dragged = false
                     longPressed = false
+                    v.alpha = 0.72f // instant press feedback
                     statusHandler.postDelayed(longPress, android.view.ViewConfiguration.getLongPressTimeout().toLong())
                     true
                 }
@@ -482,8 +497,10 @@ class KojoOverlayService : Service() {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
+                    v.alpha = 1f
                     statusHandler.removeCallbacks(longPress)
                     if (!dragged && !longPressed) {
+                        TapTrace.begin()
                         // Taps during a transition are ignored, so animations never overlap.
                         when (phase) {
                             OrbPhase.COLLAPSED -> beginVoiceSession()
@@ -496,6 +513,7 @@ class KojoOverlayService : Service() {
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> {
+                    v.alpha = 1f
                     statusHandler.removeCallbacks(longPress)
                     true
                 }
@@ -755,7 +773,8 @@ class KojoOverlayService : Service() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
-        getSharedPreferences(PREFS, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(buttonTypeListener)
+        getSharedPreferences(com.kojo.assistant.ui.theme.KojoAppearance.PREFS, MODE_PRIVATE)
+            .unregisterOnSharedPreferenceChangeListener(buttonTypeListener)
         endVoiceSession()
         statusHandler.removeCallbacksAndMessages(null)
         runCatching { unregisterReceiver(screenReceiver) }

@@ -1,7 +1,6 @@
 package com.kojo.assistant.ui.home
 
 import com.kojo.assistant.ui.v2.KOJO_V2
-import com.kojo.assistant.ui.v2.V2Home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

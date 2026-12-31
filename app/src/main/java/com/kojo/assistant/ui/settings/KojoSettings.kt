@@ -1,5 +1,6 @@
 package com.kojo.assistant.ui.settings
 
+import com.kojo.assistant.service.FloatingButtonType
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -33,7 +34,7 @@ import com.kojo.assistant.ui.v2.*
 
 private enum class Section(val title: String, val parent: String?) {
     HUB("Settings", null), CUSTOM("Customisation", "HUB"), THEMES("Themes", "CUSTOM"),
-    ORB("Orb", "CUSTOM"), ISLAND("Island animation", "CUSTOM"), ASSISTANT("Assistant", "HUB"),
+    ORB("Orb", "CUSTOM"), BUTTON("Floating button type", "CUSTOM"), ISLAND("Island animation", "CUSTOM"), ASSISTANT("Assistant", "HUB"),
     GENERAL("General", "HUB"), ABOUT("About KOJO", "HUB")
 }
 
@@ -66,6 +67,8 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                 Section.CUSTOM -> {
                     Link("Theme", LocalKojoSpec.current.name) { section = Section.THEMES }
                     Link("Orb", rememberOrbStyle().title) { section = Section.ORB }
+                    val buttonType = remember(version) { FloatingButtonType.current(context) }
+                    Link("Floating button type", buttonType.title) { section = Section.BUTTON }
                     val island = remember(version) { IslandAnimation.current(context) }
                     Link("Island animation", island.title) { section = Section.ISLAND }
                     val motion = remember(version) {
@@ -94,6 +97,13 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                         Choice(style.title, style.description, style == current, { saveOrbStyle(context, style) }) {
                             KojoOrb(style, 96.dp)
                         }
+                    }
+                }
+                Section.BUTTON -> {
+                    val current = remember(version) { FloatingButtonType.current(context) }
+                    FloatingButtonType.entries.forEach { type ->
+                        Choice(type.title, type.description, type == current,
+                            { prefs.edit().putString(FloatingButtonType.KEY, type.id).apply() }) {}
                     }
                 }
                 Section.ISLAND -> {

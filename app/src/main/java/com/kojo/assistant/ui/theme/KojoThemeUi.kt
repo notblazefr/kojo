@@ -1,5 +1,6 @@
 package com.kojo.assistant.ui.theme
 
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -137,11 +138,7 @@ private fun DrawScope.texture(spec: KojoSpec, t: Float) {
             }
         }
         Texture.PLAIN -> Unit
-        Texture.SIGNATURE -> {
-            glow(a.copy(alpha = 0.34f), w * (0.12f + 0.08f * s), h * 0.18f, w * 0.92f)
-            glow(b.copy(alpha = 0.28f), w * (0.88f - 0.08f * s), h * 0.72f, w * 0.88f)
-            glow(Color(0xFF9B4DFF).copy(alpha = 0.18f), w * 0.48f, h * 0.52f, w * 0.72f)
-        }
+        Texture.SIGNATURE -> Unit // flat and still
         Texture.PLASMA -> {
             glow(b.copy(alpha = 0.3f), 0f, h * (0.3f + 0.05f * s), w * 0.9f)
             glow(a.copy(alpha = 0.24f), w, h * (0.65f - 0.05f * s), w * 0.8f)
@@ -163,7 +160,7 @@ fun ThemedPage(bottom: @Composable () -> Unit, content: @Composable ColumnScope.
     val spec = LocalKojoSpec.current
     val effects = LocalKojoEffects.current
     val animations = LocalKojoAnimationsEnabled.current
-    val moving = animations && LocalKojoAmbient.current && effects
+    val moving = animations && LocalKojoAmbient.current && effects && spec.texture != Texture.SIGNATURE
     val speed = LocalKojoMotionSpeed.current
     val drift = if (moving) {
         rememberInfiniteTransition(label = "ambient").animateFloat(
@@ -196,6 +193,7 @@ private fun Modifier.graphicsAlpha(alpha: () -> Float) = graphicsLayer { this.al
 private fun shapeFor(panel: Panel): Shape = when (panel) {
     Panel.CUT -> CutCornerShape(topStart = 14.dp, bottomEnd = 14.dp)
     Panel.HOLO -> RoundedCornerShape(28.dp)
+    Panel.SIGNATURE -> RoundedCornerShape(22.dp, 6.dp, 22.dp, 6.dp)
     Panel.CAPSULE -> RoundedCornerShape(50)
     Panel.HAIRLINE -> RectangleShape
     Panel.LIQUID -> RoundedCornerShape(34.dp, 12.dp, 34.dp, 12.dp)
@@ -212,6 +210,7 @@ fun ThemedPanel(modifier: Modifier = Modifier, content: @Composable () -> Unit) 
     var m = modifier.fillMaxWidth().clip(shape)
     m = when (spec.panel) {
         Panel.CUT -> m.background(surface).drawBehind { drawRect(b, size = Size(3.dp.toPx(), size.height)) }
+        Panel.SIGNATURE -> m.background(surface).border(1.dp, Color(0xFF26222F), shape)
         Panel.HOLO -> m.background(surface).border(1.dp, Brush.linearGradient(listOf(a, b, Color(0xFFFDE68A), a)), shape)
         Panel.CAPSULE -> m.background(Brush.horizontalGradient(listOf(surface, b.copy(alpha = 0.14f))))
         Panel.HAIRLINE -> m.drawBehind {
@@ -255,160 +254,4 @@ fun ThemedButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
         border = if (spec.panel == Panel.INSTRUMENT) BorderStroke(1.dp, Color(spec.accent2)) else null,
         colors = ButtonDefaults.buttonColors(Color(spec.accent), Color(spec.onAccent)),
     ) { Text(text, fontSize = 15.sp) }
-}
-
-@Composable
-fun KojoThemeSettings(onBack: () -> Unit, onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKojo: (Boolean) -> Unit) = ThemedPage(bottom = {}) {
-    val context = LocalContext.current
-    val (prefs, version) = rememberPrefs()
-    val current = LocalKojoSpec.current
-    var previewId by remember { mutableStateOf(current.id) }
-    val preview = KojoThemes.byId(previewId)
-    val motion = remember(version) {
-        prefs.getString(KojoAppearance.KEY_MOTION, KojoAppearance.DEFAULT_MOTION) ?: KojoAppearance.DEFAULT_MOTION
-    }
-    val orbStyle = rememberOrbStyle()
-    val floatingButtonType = remember(version) { FloatingButtonType.current(context) }
-    var choosingOrb by rememberSaveable { mutableStateOf(false) }
-    var choosingFloatingButton by rememberSaveable { mutableStateOf(false) }
-    BackHandler(choosingOrb || choosingFloatingButton) {
-        if (choosingFloatingButton) choosingFloatingButton = false else choosingOrb = false
-    }
-
-    if (choosingOrb) {
-        TextButton({ choosingOrb = false }) { Text("‹ Back") }
-        Text("Orb", fontSize = 30.sp)
-        OrbStyle.entries.forEach { style ->
-            val selected = style == orbStyle
-            ThemedPanel(
-                Modifier
-                    .border(if (selected) 2.dp else 0.dp,
-                        if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                        RoundedCornerShape(16.dp))
-                    .selectable(selected, role = Role.RadioButton) { saveOrbStyle(context, style) },
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    KojoOrb(style, 96.dp)
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(style.title, fontSize = 17.sp)
-                        Text(style.description, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(if (selected) "● Selected" else "○ Select", fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.primary)
-                    }
-                }
-            }
-        }
-    } else if (choosingFloatingButton) {
-        TextButton({ choosingFloatingButton = false }) { Text("‹ Back") }
-        Text("Floating Button Type", fontSize = 30.sp)
-        Text("Choose the floating assistant's appearance and activation animation.",
-            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FloatingButtonType.entries.forEach { type ->
-            val selected = type == floatingButtonType
-            val accent = if (type == FloatingButtonType.PARTICLE_ORB) Color(0xFFFFA52A) else Color(0xFF8B5CF6)
-            ThemedPanel(
-                Modifier
-                    .border(if (selected) 2.dp else 0.dp,
-                        if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                        RoundedCornerShape(18.dp))
-                    .clickable {
-                        prefs.edit().putString(FloatingButtonType.KEY, type.id).apply()
-                    },
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.size(54.dp).background(
-                            Brush.radialGradient(listOf(accent.copy(alpha = 0.95f), accent.copy(alpha = 0.32f), Color.Transparent)),
-                            androidx.compose.foundation.shape.CircleShape,
-                        ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(Modifier.size(19.dp).background(accent.copy(alpha = 0.72f), androidx.compose.foundation.shape.CircleShape))
-                    }
-                    Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                        Text(type.title, fontSize = 17.sp)
-                        Text(type.description, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(if (selected) "● Selected" else "○ Select", fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.primary)
-                    }
-                }
-            }
-        }
-    } else {
-    TextButton(onBack) { Text("‹ Back") }
-    Text("Settings", fontSize = 30.sp)
-    Text("CUSTOMISATION", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-    ThemedPanel(Modifier.clickable { choosingOrb = true }) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Orb", fontSize = 16.sp)
-                Text(orbStyle.title, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Text("›", fontSize = 22.sp)
-        }
-    }
-    ThemedPanel(Modifier.clickable { choosingFloatingButton = true }) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Floating Button Type", fontSize = 16.sp)
-                Text(floatingButtonType.title, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Text("›", fontSize = 22.sp)
-        }
-    }
-    CompositionLocalProvider(LocalKojoSpec provides preview, LocalContentColor provides Color(preview.ink)) {
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(preview.background))
-                .drawBehind { texture(preview, 0.2f) }.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Orb(130.dp)
-            ThemedRow(preview.name, preview.note)
-            ThemedButton(if (preview.id == current.id) "Applied" else "Apply ${preview.name}", preview.id != current.id) {
-                prefs.edit().putString(KojoThemes.KEY_THEME, preview.id).apply()
-            }
-        }
-    }
-
-    KojoThemes.all.chunked(3).forEach { row ->
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            row.forEach { item ->
-                Box(
-                    Modifier.weight(1f).height(72.dp).clip(shapeFor(item.panel.takeIf { it != Panel.CAPSULE } ?: Panel.HOLO))
-                        .background(Brush.verticalGradient(listOf(Color(item.background), Color(item.surface), Color(item.accent2))))
-                        .border(if (item.id == previewId) 2.dp else 1.dp,
-                            if (item.id == previewId) Color(item.accent) else Color.Gray, shapeFor(Panel.INSTRUMENT))
-                        .clickable { previewId = item.id },
-                    contentAlignment = Alignment.BottomCenter,
-                ) { Text(item.name.substringAfterLast(' '), color = Color(item.ink), fontSize = 12.sp) }
-            }
-        }
-    }
-
-    Text("Animation intensity")
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("subtle" to "Calm", "normal" to "Balanced", "energetic" to "Lively").forEach { (key, label) ->
-            FilterChip(motion == key, { prefs.edit().putString(KojoAppearance.KEY_MOTION, key).apply() }, { Text(label) })
-        }
-    }
-    @Composable
-    fun toggle(title: String, detail: String, key: String) = ThemedRow(title, detail) {
-        val on = remember(version) { prefs.getBoolean(key, true) }
-        Switch(on, { prefs.edit().putBoolean(key, it).apply() })
-    }
-    toggle("Animations", "Orb and interface motion", KojoAppearance.KEY_ANIMATIONS)
-    toggle("Ambient motion", "Background movement", KojoThemes.KEY_AMBIENT)
-    toggle("Visual effects", "Textures and glow", KojoThemes.KEY_EFFECTS)
-    Text("ASSISTANT", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-    ThemedRow("Floating assistant", if (kojoEnabled) "Enabled" else "Disabled") {
-        Switch(kojoEnabled, onToggleKojo)
-    }
-    Text("APPLICATION", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-    ThemedRow("Permissions", "Microphone, contacts, calls and floating assistant") {
-        TextButton(onOpenPermissions) { Text("Manage") }
-    }
-    ThemedRow("About KOJO", "Version " +
-        (context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "Unknown"))
-    }
 }

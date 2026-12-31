@@ -36,6 +36,17 @@ class CommandActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val launchedFromOverlay = intent.getBooleanExtra(EXTRA_START_VOICE, false)
         overlaySession = intent.getBooleanExtra(EXTRA_OVERLAY_SESSION, false)
+        if (launchedFromOverlay) {
+            // Invisible recognizer host: 1px, no touches, no focus, fully transparent to Android.
+            window.addFlags(com.kojo.assistant.service.OverlayTouch.HOST_WINDOW_FLAGS)
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            window.setBackgroundDrawableResource(android.R.color.transparent)
+            window.setGravity(android.view.Gravity.TOP or android.view.Gravity.START)
+            window.setLayout(1, 1)
+            window.attributes = window.attributes.apply { alpha = 0f }
+            window.decorView.alpha = 0f
+        }
+        com.kojo.assistant.service.TapTrace.mark("host onCreate")
         setContent {
             KojoTheme {
                 CommandScreen(
@@ -43,14 +54,10 @@ class CommandActivity : ComponentActivity() {
                     autoStartVoice = launchedFromOverlay,
                     overlaySession = overlaySession,
                     sessionId = intent.getLongExtra(EXTRA_SESSION_ID, 0L),
+                    // Run the voice logic only; don't build an invisible screen on the main thread.
+                    headless = launchedFromOverlay,
                 )
             }
-        }
-        if (launchedFromOverlay) {
-            // Keep the recognizer host alive without bringing the command screen over the user's app.
-            window.setBackgroundDrawableResource(android.R.color.transparent)
-            window.setLayout(1, 1)
-            window.decorView.alpha = 0f
         }
     }
 }

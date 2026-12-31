@@ -72,6 +72,7 @@ fun CommandScreen(
     onBack: () -> Unit,
     autoStartVoice: Boolean = false,
     overlaySession: Boolean = false,
+    headless: Boolean = false,
     sessionId: Long = 0L,
     // When set, this screen's logic drives the given UI (used by Home) instead of its own.
     home: (@Composable (HomeAssistant) -> Unit)? = null,
@@ -436,6 +437,8 @@ fun CommandScreen(
             voskModel?.close()
         }
     }
+
+    if (headless) return
 
     if (home != null) {
         // Also cancels a queued follow-up, which would otherwise reopen the microphone.

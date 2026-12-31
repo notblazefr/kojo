@@ -1,5 +1,8 @@
 package com.kojo.assistant.ui.home
 
+import com.kojo.assistant.ui.components.KojoMicButton
+import com.kojo.assistant.ui.components.KojoSendButton
+import com.kojo.assistant.ui.components.MicState
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
@@ -154,13 +157,12 @@ fun KojoHome(
                                 field()
                             },
                         )
-                        IconButton({ voice = true; assistant.startVoice() }, enabled = !processing) {
-                            Text("🎙", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Speak" })
+                        KojoMicButton(MicState.of(assistant.listening, processing)) {
+                            voice = true
+                            assistant.startVoice()
                         }
-                        IconButton({ send() }, enabled = AssistantStatus.canSubmit(message, processing)) {
-                            Text("➤", fontSize = 20.sp, color = accent,
-                                modifier = Modifier.semantics { contentDescription = "Send" })
-                        }
+                        Spacer(Modifier.width(8.dp))
+                        KojoSendButton(AssistantStatus.canSubmit(message, processing)) { send() }
                     }
                 }
                 if (processing) LinearProgressIndicator(Modifier.fillMaxWidth())

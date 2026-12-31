@@ -3,7 +3,7 @@ package com.kojo.assistant.ui.theme
 import android.content.Context
 
 enum class Texture { SCANLINES, IRIDESCENT, STARS, PLAIN, PLASMA, GRID, SIGNATURE }
-enum class Panel { CUT, HOLO, CAPSULE, HAIRLINE, LIQUID, INSTRUMENT }
+enum class Panel { SIGNATURE, CUT, HOLO, CAPSULE, HAIRLINE, LIQUID, INSTRUMENT }
 
 data class KojoSpec(
     val id: String, val name: String, val note: String,
@@ -19,9 +19,9 @@ object KojoThemes {
     const val KEY_EFFECTS = "visual_effects"
 
     val all = listOf(
-        KojoSpec("signature", "KOJO Signature", "Cosmic violet plasma and holographic energy",
-            0xFF080313, 0xE0180D2B, 0xFFF5F0FF, 0xFFB9A8D8, 0xFFB56CFF, 0xFF7137D8, 0xFF10051F,
-            "sans-serif", Texture.SIGNATURE, Panel.HOLO, 0.5f),
+        KojoSpec("signature", "KOJO Signature", "Near-black with solid violet controls",
+            0xFF050508, 0xFF111116, 0xFFF5F3FA, 0xFFA6A3B3, 0xFF8B5CF6, 0xFF6D3FD4, 0xFFFFFFFF,
+            "sans-serif", Texture.SIGNATURE, Panel.SIGNATURE, 0.5f),
         KojoSpec("holographic", "Holographic", "Iridescent floating panels",
             0xFF0B0C1C, 0xE01C1D3A, 0xFFFFFFFF, 0xFFC8D3F5, 0xFFA5F3FC, 0xFFF0ABFC, 0xFF14152B,
             "sans-serif-light", Texture.IRIDESCENT, Panel.HOLO, 0.5f),
