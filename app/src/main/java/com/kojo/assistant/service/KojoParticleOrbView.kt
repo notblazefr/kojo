@@ -13,7 +13,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** A holographic energy core with a radial particle formation. No backing or border. */
-class KojoParticleOrbView(context: Context) : View(context) {
+class KojoParticleOrbView(context: Context) : View(context), FloatingButtonMotion {
     private val density = resources.displayMetrics.density
     private val field = ParticleField()
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
@@ -47,23 +47,23 @@ class KojoParticleOrbView(context: Context) : View(context) {
     private var originX = 0f
     private var originY = 0f
 
-    fun setState(value: OverlayStatus) {
+    override fun setState(value: OverlayStatus) {
         state = value
         invalidate()
     }
 
-    fun setOrigin(x: Float, y: Float) {
+    override fun setOrigin(x: Float, y: Float) {
         originX = x
         originY = y
         invalidate()
     }
 
-    fun expand(onSettled: () -> Unit) = animateTo(1f, EXPAND_MS, onSettled)
+    override fun expand(onSettled: () -> Unit) = animateTo(1f, EXPAND_MS, onSettled)
 
-    fun collapse(onDone: () -> Unit) = animateTo(0f, COLLAPSE_MS, onDone)
+    override fun collapse(onDone: () -> Unit) = animateTo(0f, COLLAPSE_MS, onDone)
 
     /** Drops any running animation without firing its end action. */
-    fun reset() {
+    override fun reset() {
         animator?.removeAllListeners()
         animator?.cancel()
         animator = null
@@ -160,17 +160,24 @@ class KojoParticleOrbView(context: Context) : View(context) {
     private fun drawParticles(canvas: Canvas, cx: Float, cy: Float, inner: Float, radius: Float) {
         used.fill(0)
         val scale = radius / (EXPANDED_DP * density / 2f)
+        val layerCos = FloatArray(4)
+        val layerSin = FloatArray(4)
+        val layerPulse = FloatArray(4)
+        for (layer in 0 until 4) {
+            val rotation = phase * field.layerDrifts[layer]
+            layerCos[layer] = cos(rotation)
+            layerSin[layer] = sin(rotation)
+            layerPulse[layer] = if (state == OverlayStatus.LISTENING) {
+                sin(phase * 3.2f - layer * 1.1f) * 0.035f * progress
+            } else 0f
+        }
         for (p in field.particles) {
             val travel = field.travel(p, progress)
             if (travel <= 0.01f) continue
-            val pulse = if (state == OverlayStatus.LISTENING) {
-                sin(phase * 3.2f - p.layer * 1.1f) * 0.035f * progress
-            } else 0f
             val start = inner * 0.2f
-            val distance = start + (radius * (p.orbit + pulse) - start) * travel
-            val angle = p.angle + phase * p.drift + (1f - travel) * 0.7f
-            val dx = cos(angle)
-            val dy = sin(angle)
+            val distance = start + (radius * (p.orbit + layerPulse[p.layer]) - start) * travel
+            val dx = p.directionX * layerCos[p.layer] - p.directionY * layerSin[p.layer]
+            val dy = p.directionX * layerSin[p.layer] + p.directionY * layerCos[p.layer]
             val x = cx + dx * distance
             val y = cy + dy * distance
             // Longest mid-flight, so motion reads in both directions.

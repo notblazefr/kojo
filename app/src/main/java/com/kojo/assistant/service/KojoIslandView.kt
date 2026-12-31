@@ -67,7 +67,6 @@ class KojoIslandView(context: Context, previewKind: IslandAnimation? = null) : V
     }
 
     init {
-        setLayerType(LAYER_TYPE_SOFTWARE, null)
         contentDescription = "KOJO status"
     }
 

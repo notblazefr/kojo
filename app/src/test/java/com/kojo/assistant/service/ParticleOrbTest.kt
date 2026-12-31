@@ -5,6 +5,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ParticleOrbTest {
+    @Test fun floatingButtonDefaultsToMinimalVioletAndParsesStoredChoice() {
+        assertEquals(FloatingButtonType.MINIMAL_VIOLET, FloatingButtonType.fromId(null))
+        assertEquals(FloatingButtonType.PARTICLE_ORB, FloatingButtonType.fromId("particle_orb"))
+        assertEquals(FloatingButtonType.MINIMAL_VIOLET, FloatingButtonType.fromId("unknown"))
+    }
+
     @Test fun layoutIsDeterministic() {
         assertEquals(ParticleField().particles.map { it.angle }, ParticleField().particles.map { it.angle })
     }

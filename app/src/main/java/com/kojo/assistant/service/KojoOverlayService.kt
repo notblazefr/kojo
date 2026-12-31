@@ -30,7 +30,9 @@ import kotlin.math.abs
 
 class KojoOverlayService : Service() {
     private lateinit var windowManager: WindowManager
-    private var button: KojoParticleOrbView? = null
+    private var button: View? = null
+    private var buttonMotion: FloatingButtonMotion? = null
+    private var buttonType = FloatingButtonType.DEFAULT
     private var buttonParams: WindowManager.LayoutParams? = null
     /** Window position of the collapsed orb; restored after every collapse. */
     private var anchorX = 0
@@ -74,6 +76,7 @@ class KojoOverlayService : Service() {
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         screenLocked = (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
+        getSharedPreferences(PREFS, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(buttonTypeListener)
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification())
         ContextCompat.registerReceiver(
@@ -88,6 +91,12 @@ class KojoOverlayService : Service() {
         )
         showFloatingButton()
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, button != null).apply()
+    }
+
+    private val buttonTypeListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == FloatingButtonType.KEY && phase == OrbPhase.COLLAPSED) {
+            statusHandler.post { refreshFloatingButtonTypeIfNeeded() }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -146,8 +155,15 @@ class KojoOverlayService : Service() {
         voiceSessionActive = true
         phase = OrbPhase.EXPANDING
         hideStatus(keepSession = true)
+        if (buttonType == FloatingButtonType.MINIMAL_VIOLET) {
+            // Minimal Violet stays anchored; only the status island appears.
+            phase = OrbPhase.DOCKED_ACTIVE
+            showStatus("Listening…")
+            launchVoiceHost()
+            return
+        }
         resizeButton(expanded = true)
-        view.expand {
+        buttonMotion?.expand {
             if (phase != OrbPhase.EXPANDING || !voiceSessionActive || screenLocked) return@expand
             dock()
             showStatus("Listening…")
@@ -165,11 +181,18 @@ class KojoOverlayService : Service() {
         val view = button ?: return
         if (phase == OrbPhase.COLLAPSED || phase == OrbPhase.MOVING_BACK || phase == OrbPhase.SHRINKING) return
         // Ended before docking: the orb has not left, so only shrink.
+        if (buttonType == FloatingButtonType.MINIMAL_VIOLET) {
+            phase = OrbPhase.COLLAPSED
+            buttonMotion?.reset()
+            refreshFloatingButtonTypeIfNeeded()
+            return
+        }
         if (phase == OrbPhase.EXPANDING) {
             phase = OrbPhase.SHRINKING
-            view.collapse {
+            buttonMotion?.collapse {
                 resizeButton(expanded = false)
                 phase = OrbPhase.COLLAPSED
+                refreshFloatingButtonTypeIfNeeded()
             }
             return
         }
@@ -177,15 +200,16 @@ class KojoOverlayService : Service() {
         val target = expandedRect()
         val half = (target.width() - dp(KojoParticleOrbView.COLLAPSED_DP)) / 2
         // Where the collapsed orb sits relative to the expanded window's centre.
-        view.setOrigin(
+        buttonMotion?.setOrigin(
             (target.left - (anchorX - half)).toFloat(),
             ((anchorY - half) - target.top).toFloat(),
         )
         moveButton(target) {
             phase = OrbPhase.SHRINKING
-            view.collapse {
+            buttonMotion?.collapse {
                 resizeButton(expanded = false)
                 phase = OrbPhase.COLLAPSED
+                refreshFloatingButtonTypeIfNeeded()
             }
         }
     }
@@ -267,6 +291,12 @@ class KojoOverlayService : Service() {
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         if (button == null) return
+        if (buttonType == FloatingButtonType.MINIMAL_VIOLET) {
+            stopMoving()
+            positionIsland()
+            phase = if (voiceSessionActive) OrbPhase.DOCKED_ACTIVE else OrbPhase.COLLAPSED
+            return
+        }
         // Settle any movement immediately in the new screen geometry.
         stopMoving()
         positionIsland()
@@ -276,7 +306,7 @@ class KojoOverlayService : Service() {
                 applyRect(dockRect())
             }
             OrbPhase.MOVING_BACK, OrbPhase.SHRINKING -> {
-                button?.reset()
+                buttonMotion?.reset()
                 phase = OrbPhase.COLLAPSED
                 resizeButton(expanded = false)
             }
@@ -351,11 +381,11 @@ class KojoOverlayService : Service() {
         params.y = (anchorY - half).coerceIn(0, (screen.heightPixels - size).coerceAtLeast(0))
         // Gravity is TOP|END, so a positive x offset moves the window left.
         if (expanded) {
-            view.setOrigin((params.x - (anchorX - half)).toFloat(), ((anchorY - half) - params.y).toFloat())
+            buttonMotion?.setOrigin((params.x - (anchorX - half)).toFloat(), ((anchorY - half) - params.y).toFloat())
         } else {
             params.x = anchorX
             params.y = anchorY
-            view.setOrigin(0f, 0f)
+            buttonMotion?.setOrigin(0f, 0f)
         }
         runCatching { windowManager.updateViewLayout(view, params) }
     }
@@ -364,11 +394,21 @@ class KojoOverlayService : Service() {
         stopMoving()
         phase = OrbPhase.COLLAPSED
         button?.let { view ->
-            view.reset()
+            buttonMotion?.reset()
             runCatching { windowManager.removeView(view) }
         }
         button = null
+        buttonMotion = null
         buttonParams = null
+    }
+
+    private fun refreshFloatingButtonTypeIfNeeded() {
+        if (phase != OrbPhase.COLLAPSED || button == null) return
+        val selected = FloatingButtonType.current(this)
+        if (selected != buttonType) {
+            hideFloatingButton()
+            showFloatingButton()
+        }
     }
 
     private fun showFloatingButton() {
@@ -377,13 +417,19 @@ class KojoOverlayService : Service() {
             android.util.Log.w("KojoOverlayService", "Overlay permission is not granted; floating button not attached.")
             return
         }
-        val view = KojoParticleOrbView(this).apply {
-            contentDescription = "Activate KOJO voice assistant"
+        buttonType = FloatingButtonType.current(this)
+        val view: View = when (buttonType) {
+            FloatingButtonType.PARTICLE_ORB -> KojoParticleOrbView(this)
+            FloatingButtonType.MINIMAL_VIOLET -> MinimalVioletButtonView(this)
         }
+        view.contentDescription = "Activate KOJO voice assistant"
+        buttonMotion = view as FloatingButtonMotion
         val params = WindowManager.LayoutParams(
             dp(58), dp(58),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.END
@@ -459,6 +505,7 @@ class KojoOverlayService : Service() {
         try {
             windowManager.addView(view, params)
             button = view
+            buttonMotion = view as FloatingButtonMotion
             buttonParams = params
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, true).apply()
             android.util.Log.i("KojoOverlayService", "Floating KOJO button attached.")
@@ -477,7 +524,7 @@ class KojoOverlayService : Service() {
     private fun kojoButtonState(message: String) {
         val view = button ?: return
         val kind = OverlayStatus.from(message)
-        view.setState(kind)
+        buttonMotion?.setState(kind)
     }
 
     private fun showStatus(message: String) {
@@ -493,7 +540,9 @@ class KojoOverlayService : Service() {
             val params = WindowManager.LayoutParams(
                 dp(OrbDock.islandWidth(screenWidthDp())), dp(48),
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT
             ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dp(28) }
             try {
@@ -618,7 +667,9 @@ class KojoOverlayService : Service() {
         val params = WindowManager.LayoutParams(
             dp(250), WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
@@ -703,6 +754,7 @@ class KojoOverlayService : Service() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
+        getSharedPreferences(PREFS, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(buttonTypeListener)
         endVoiceSession()
         statusHandler.removeCallbacksAndMessages(null)
         runCatching { unregisterReceiver(screenReceiver) }

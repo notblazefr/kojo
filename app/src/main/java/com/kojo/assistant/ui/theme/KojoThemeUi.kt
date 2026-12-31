@@ -8,6 +8,7 @@ import com.kojo.assistant.ui.v2.KojoOrb
 import com.kojo.assistant.ui.v2.OrbStyle
 import com.kojo.assistant.ui.v2.rememberOrbStyle
 import com.kojo.assistant.ui.v2.saveOrbStyle
+import com.kojo.assistant.service.FloatingButtonType
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -258,8 +259,12 @@ fun KojoThemeSettings(onBack: () -> Unit, onOpenPermissions: () -> Unit, kojoEna
         prefs.getString(KojoAppearance.KEY_MOTION, KojoAppearance.DEFAULT_MOTION) ?: KojoAppearance.DEFAULT_MOTION
     }
     val orbStyle = rememberOrbStyle()
+    val floatingButtonType = remember(version) { FloatingButtonType.current(context) }
     var choosingOrb by rememberSaveable { mutableStateOf(false) }
-    BackHandler(choosingOrb) { choosingOrb = false }
+    var choosingFloatingButton by rememberSaveable { mutableStateOf(false) }
+    BackHandler(choosingOrb || choosingFloatingButton) {
+        if (choosingFloatingButton) choosingFloatingButton = false else choosingOrb = false
+    }
 
     if (choosingOrb) {
         TextButton({ choosingOrb = false }) { Text("‹ Back") }
@@ -284,6 +289,42 @@ fun KojoThemeSettings(onBack: () -> Unit, onOpenPermissions: () -> Unit, kojoEna
                 }
             }
         }
+    } else if (choosingFloatingButton) {
+        TextButton({ choosingFloatingButton = false }) { Text("‹ Back") }
+        Text("Floating Button Type", fontSize = 30.sp)
+        Text("Choose the floating assistant's appearance and activation animation.",
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FloatingButtonType.entries.forEach { type ->
+            val selected = type == floatingButtonType
+            val accent = if (type == FloatingButtonType.PARTICLE_ORB) Color(0xFFFFA52A) else Color(0xFF8B5CF6)
+            ThemedPanel(
+                Modifier
+                    .border(if (selected) 2.dp else 0.dp,
+                        if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                        RoundedCornerShape(18.dp))
+                    .clickable {
+                        prefs.edit().putString(FloatingButtonType.KEY, type.id).apply()
+                    },
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(54.dp).background(
+                            Brush.radialGradient(listOf(accent.copy(alpha = 0.95f), accent.copy(alpha = 0.32f), Color.Transparent)),
+                            androidx.compose.foundation.shape.CircleShape,
+                        ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(Modifier.size(19.dp).background(accent.copy(alpha = 0.72f), androidx.compose.foundation.shape.CircleShape))
+                    }
+                    Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                        Text(type.title, fontSize = 17.sp)
+                        Text(type.description, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (selected) "● Selected" else "○ Select", fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
     } else {
     TextButton(onBack) { Text("‹ Back") }
     Text("Settings", fontSize = 30.sp)
@@ -293,6 +334,15 @@ fun KojoThemeSettings(onBack: () -> Unit, onOpenPermissions: () -> Unit, kojoEna
             Column(Modifier.weight(1f)) {
                 Text("Orb", fontSize = 16.sp)
                 Text(orbStyle.title, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text("›", fontSize = 22.sp)
+        }
+    }
+    ThemedPanel(Modifier.clickable { choosingFloatingButton = true }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Floating Button Type", fontSize = 16.sp)
+                Text(floatingButtonType.title, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text("›", fontSize = 22.sp)
         }

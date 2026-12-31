@@ -18,6 +18,7 @@ object KojoAppearance {
     const val KEY_ACCENT = "accent_theme"
     const val KEY_ANIMATIONS = "animations_enabled"
     const val KEY_MOTION = "motion_intensity"
+    const val KEY_FLOATING_BUTTON_TYPE = "floating_button_type"
     const val DEFAULT_ACCENT = "violet"
     const val DEFAULT_MOTION = "normal"
 
