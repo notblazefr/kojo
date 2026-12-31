@@ -198,18 +198,10 @@ fun CommandScreen(
         )
     }
 
-    fun playResponse(text: String, replaceQueue: Boolean = false) {
+    fun playResponse(text: String) {
         val settings = VoicePreferences.read(voicePreferences)
         if (!settings.enabled || text.isBlank()) return
         lastSpokenResponse = text
-        if (replaceQueue) {
-            speechAdvance[0]?.let(handler::removeCallbacks)
-            speechAdvance[0] = null
-            pendingSpeechResponses.clear()
-            if (speechSequenceActive) voiceEngine.stop()
-            speechSequenceActive = false
-            activeSpeechText = ""
-        }
         pendingSpeechResponses.addLast(text)
         startNextResponse()
     }
