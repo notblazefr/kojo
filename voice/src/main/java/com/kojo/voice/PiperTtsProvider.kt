@@ -45,15 +45,13 @@ class PiperTtsProvider(context: Context) : SpeechOutputProvider {
                     }
                     tts ?: error("Piper engine failed to initialize.")
                 }
-                val audio = engine.generateWithConfigAndCallback(
-                    text = request.text,
-                    config = GenerationConfig(
-                        sid = 0,
-                        speed = request.speechRate.coerceIn(0.7f, 1.3f),
-                        silenceScale = 0.2f,
-                    ),
-                    callback = { 1 },
-                )
+                val generationConfig = GenerationConfig().apply {
+                    sid = 0
+                    speed = request.speechRate.coerceIn(0.7f, 1.3f)
+                    silenceScale = 0.2f
+                }
+                val callback = java.util.function.Consumer<FloatArray> { }
+                val audio = engine.generateWithConfigAndCallback(request.text, generationConfig, callback)
                 check(audio.samples.isNotEmpty()) { "Piper returned empty audio." }
                 if (token.get()) return@execute
                 val pcm = ShortArray(audio.samples.size) { index ->
