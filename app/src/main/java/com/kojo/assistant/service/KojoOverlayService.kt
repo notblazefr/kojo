@@ -749,7 +749,7 @@ class KojoOverlayService : Service() {
     private fun restoreIslandHeight() {
         if (!menuExpandedIsland) return
         islandParams?.let { params ->
-            params.height = dp(48)
+            params.height = dp(104)
             island?.let { view -> runCatching { windowManager.updateViewLayout(view, params) } }
         }
         menuExpandedIsland = false
