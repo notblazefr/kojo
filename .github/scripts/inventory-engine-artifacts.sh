@@ -14,6 +14,11 @@ test -s "$SHERPA" || { echo "Verified Sherpa AAR missing: $SHERPA" >&2; exit 1; 
   echo "== Sherpa ONNX 2.0.4 AAR =="
   sha256sum "$SHERPA"
   unzip -Z1 "$SHERPA" | sort
+  echo "classes.jar entries:"
+  TMP_S="$(mktemp -d)"
+  unzip -q "$SHERPA" classes.jar -d "$TMP_S"
+  jar tf "$TMP_S/classes.jar" | sort
+  rm -rf "$TMP_S"
   echo
   echo "== Piper phonemizer resolved artifact(s) =="
 } > "$OUT/inventory.txt"
@@ -30,7 +35,14 @@ for ARTIFACT in "${PIPER_FILES[@]}"; do
     echo
     echo "-- $ARTIFACT"
     sha256sum "$ARTIFACT"
-    if [[ "$ARTIFACT" == *.aar ]]; then unzip -Z1 "$ARTIFACT" | sort; else jar tf "$ARTIFACT" | sort; fi
+    if [[ "$ARTIFACT" == *.aar ]]; then
+      unzip -Z1 "$ARTIFACT" | sort
+      TMP_P="$(mktemp -d)"
+      if unzip -Z1 "$ARTIFACT" | grep -Fxq "classes.jar"; then unzip -q "$ARTIFACT" classes.jar -d "$TMP_P"; jar tf "$TMP_P/classes.jar" | sort; fi
+      rm -rf "$TMP_P"
+    else
+      jar tf "$ARTIFACT" | sort
+    fi
   } >> "$OUT/inventory.txt"
   cp "$ARTIFACT" "$OUT/$(basename "$ARTIFACT")"
 done
