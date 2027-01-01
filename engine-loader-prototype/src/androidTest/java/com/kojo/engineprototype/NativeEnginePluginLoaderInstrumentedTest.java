@@ -11,7 +11,10 @@ import org.junit.runner.RunWith;
 
 import java.io.File;
 import java.io.InputStream;
-import java.security.MessageDigest;\nimport java.security.KeyPair;\nimport java.security.KeyPairGenerator;\nimport java.security.Signature;
+import java.security.MessageDigest;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.Signature;
 import java.util.Collections;
 
 import static org.junit.Assert.assertEquals;
