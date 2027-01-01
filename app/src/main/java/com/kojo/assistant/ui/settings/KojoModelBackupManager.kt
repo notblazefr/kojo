@@ -150,17 +150,19 @@ internal object KojoModelBackupManager {
 
     /** Normalize harmless redundant path segments while rejecting traversal and absolute paths. */
     private fun requireSafeArchiveName(name: String, errorMessage: String) {
-        require(name.isNotBlank() && !name.startsWith("/")) { errorMessage }
-        require(!name.contains(0.toChar()) && !name.split('/').any { it == ".." }) { errorMessage }
-        require(!Regex("^[A-Za-z]:").containsMatchIn(name)) { errorMessage }
+        val reason = "$errorMessage Entry: '${name.take(180)}'"
+        require(name.isNotBlank() && !name.startsWith("/")) { reason }
+        require(!name.contains(0.toChar()) && !name.split('/').any { it == ".." }) { reason }
+        require(!Regex("^[A-Za-z]:").containsMatchIn(name)) { reason }
     }
 
     private fun safeChild(root: File, relativePath: String, errorMessage: String): File {
+        val reason = "$errorMessage Entry: '${relativePath.take(180)}'"
         val parts = relativePath.split('/').filter { it.isNotBlank() && it != "." }
-        require(parts.isNotEmpty() && parts.none { it == ".." || it.contains(0.toChar()) }) { errorMessage }
+        require(parts.isNotEmpty() && parts.none { it == ".." || it.contains(0.toChar()) }) { reason }
         val canonicalRoot = root.canonicalFile
         val target = File(canonicalRoot, parts.joinToString("/")).canonicalFile
-        require(target.path.startsWith(canonicalRoot.path + File.separator)) { errorMessage }
+        require(target.path.startsWith(canonicalRoot.path + File.separator)) { reason }
         return target
     }
 
