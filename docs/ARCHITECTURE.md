@@ -113,13 +113,13 @@ For a multi-step proposal, validate every step and the sequence before execution
 
 ### Provider and backend boundary
 
-Keep provider-specific code behind a provider-neutral interface. The Android app should communicate with KOJO's authenticated backend rather than carrying a long-lived provider secret. The backend is responsible for provider credentials, provider selection, rate limits, abuse controls, and usage accounting. The backend must not become an alternate path to Android execution: it returns data to the app, and the app performs local validation and dispatch.
+Keep provider-specific code behind a provider-neutral interface. The Android app should communicate with KOJO's authenticated backend rather than carrying a long-lived provider secret. The backend is responsible for provider credentials, provider selection, rate limits, abuse controls, and aggregate usage accounting. Cloudflare Workers is the provisional first prototype target, subject to security and operational validation; keep the interface portable. The backend must not become an alternate path to Android execution: it returns data to the app, and the app performs local validation and dispatch.
 
 The provider is not selected yet. Gemini, Mistral, Groq, and Claude are benchmark candidates, not permanent architectural dependencies. Re-evaluate current model capabilities and terms before implementation.
 
 ### Conversation context and privacy
 
-Phase 3 uses temporary, bounded context within an active conversation session. Provide a way to start a fresh session and avoid silently retaining conversations across sessions. Persistent conversational memory is deferred. Send only the minimum transcript/context required; raw audio is not sent when text is sufficient. Do not log raw audio, credentials, or sensitive transcripts by default.
+Keep temporary conversation context on-device only: at most the latest 10 turns, expiring after 30 minutes of inactivity. Clear it when the user starts a New conversation, disables AI, or the app session/process is reset. Do not persist conversation transcripts on the backend or in analytics. Persistent conversational memory is deferred. Send only the minimum transcript/context required; raw audio is not sent when text is sufficient. Do not log raw audio, credentials, or sensitive transcripts by default. Before selecting a provider, disclose and evaluate that provider's own processing, retention, and training-use terms; on-device context expiry does not itself guarantee provider-side deletion.
 
 Never embed a long-lived provider secret in a distributed APK. A secure backend/credential strategy is a prerequisite for production provider integration.
 
