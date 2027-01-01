@@ -2,7 +2,7 @@
 
 KOJO is an Android voice assistant focused on practical phone control through natural language.
 
- > **Project status:** Active Android implementation. The latest integrated development baseline includes native commands, offline speech, overlay/UI, settings, and voice-output work. Runtime verification remains device-dependent.
+> **Project status:** Active Android implementation. The latest integrated development baseline includes native commands, offline speech, overlay/UI, settings, and voice-output work. Runtime verification remains device-dependent.
 
 ## Project direction
 
