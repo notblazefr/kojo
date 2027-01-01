@@ -141,6 +141,8 @@ jobs:
         run: sdkmanager "platforms;android-37.1" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
       - name: Run DEX/JNI loader tests on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: ${{ matrix.api-level }}
           arch: x86_64
