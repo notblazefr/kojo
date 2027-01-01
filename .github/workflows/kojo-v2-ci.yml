@@ -35,6 +35,20 @@ jobs:
         run: test -f "$ANDROID_HOME/platforms/android-37.1/android.jar"
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug
+      - name: Verify Sherpa ONNX native libraries in APK
+        shell: bash
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
+            for LIB in libsherpa-onnx-jni.so libonnxruntime.so; do
+              ENTRY="lib/${ABI}/${LIB}"
+              if ! unzip -Z1 "$APK" | grep -Fxq "$ENTRY"; then
+                echo "::error::Missing required Sherpa ONNX library in APK: $ENTRY"
+                exit 1
+              fi
+            done
+          done
+          echo "Sherpa ONNX JNI and ONNX Runtime libraries are packaged for all four Android ABIs."
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
