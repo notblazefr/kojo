@@ -87,7 +87,12 @@ fun AiProviderSettings() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            "This first adapter supports OpenAI-compatible chat-completions endpoints. Provider presets are labels only; enter the exact URL, endpoint path, model ID, and key from your provider.",
+            "This first adapter supports OpenAI-compatible chat-completions endpoints. Provider presets are labels only; enter the exact URL, endpoint path, model ID, and key from your provider. KOJO will not silently switch models or providers.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            "API keys are encrypted on this device and excluded from Android cloud backup and device transfer. A compromised or rooted device can still expose credentials.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
