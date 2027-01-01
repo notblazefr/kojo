@@ -306,31 +306,3 @@ class PiperVoiceModelManager(context: Context, engineBackend: PiperEngineBackend
         private const val KEY_REVISION = "install_revision"
     }
 }
-
-
-/** Piper's eSpeak frontend is separate from Sherpa ONNX in v2.x. */
-internal object PiperTextPhonemizer {
-    @Volatile private var initialized = false
-
-    @Synchronized
-    fun initialize(context: Context) {
-        if (!initialized) {
-            piperPhonemizeInitialize(context.applicationContext)
-            initialized = true
-        }
-    }
-
-    fun phonemize(tts: OfflineTts, text: String): Array<IntArray> {
-        val language = tts.lang().takeIf { it.isNotBlank() } ?: "en-us"
-        val result = piperPhonemizeText(text, language)
-            ?: error("Piper couldn't phonemize the text for language $language.")
-        return try {
-            Array(result.numSentences) { index -> result.getPhonemes(index) }
-                .filter { it.isNotEmpty() }
-                .toTypedArray()
-                .also { check(it.isNotEmpty()) { "Piper returned no phonemes." } }
-        } finally {
-            result.close()
-        }
-    }
-}
