@@ -29,23 +29,24 @@ val fixtureOutput = layout.buildDirectory.dir("generated/engine-fixture")
 val fixtureAar = layout.buildDirectory.file("outputs/aar/engine-loader-fixture-debug.aar")
 val fixtureClassesJar = layout.buildDirectory.file("generated/engine-fixture/classes.jar")
 val fixtureDexOutput = layout.buildDirectory.dir("generated/engine-fixture/dex")
+val hostApiJar = project(":engine-loader-prototype").layout.buildDirectory.file(
+    "intermediates/compile_library_classes_jar/debug/bundleLibCompileToJarDebug/classes.jar"
+)
 val androidSdk = File(
     System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
         ?: error("ANDROID_HOME or ANDROID_SDK_ROOT must be set")
 )
 
 tasks.register<JavaExec>("convertFixtureClassesToDex") {
-    dependsOn("assembleDebug")
+    dependsOn("assembleDebug", ":engine-loader-prototype:bundleLibCompileToJarDebug")
     val d8Jar = File(androidSdk, "build-tools/36.0.0/lib/d8.jar")
     val androidJar = File(androidSdk, "platforms/android-37.1/android.jar")
     classpath = files(d8Jar)
     mainClass.set("com.android.tools.r8.D8")
-    val classpathArguments = configurations.getByName("debugCompileClasspath").files
-        .flatMap { dependency -> listOf("--classpath", dependency.absolutePath) }
     val d8Arguments = listOf(
         "--min-api", "29",
-        "--lib", androidJar.absolutePath
-    ) + classpathArguments + listOf(
+        "--lib", androidJar.absolutePath,
+        "--classpath", hostApiJar.get().asFile.absolutePath,
         "--output", fixtureDexOutput.get().asFile.absolutePath,
         fixtureClassesJar.get().asFile.absolutePath
     )
@@ -53,6 +54,9 @@ tasks.register<JavaExec>("convertFixtureClassesToDex") {
     doFirst {
         check(d8Jar.isFile) { "D8 not found at $d8Jar" }
         check(androidJar.isFile) { "Android API jar not found at $androidJar" }
+        check(hostApiJar.get().asFile.isFile) {
+            "Host API classes jar not found at ${hostApiJar.get().asFile}"
+        }
         val output = fixtureClassesJar.get().asFile
         output.parentFile.mkdirs()
         ZipFile(fixtureAar.get().asFile).use { zip ->
