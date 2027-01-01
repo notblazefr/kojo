@@ -43,11 +43,13 @@ class KojoOverlayService : Service() {
     private var phase = OrbPhase.COLLAPSED
     private var moveAnimator: android.animation.ValueAnimator? = null
     private var island: KojoIslandView? = null
+    private var islandRoot: LinearLayout? = null
     private var islandParams: WindowManager.LayoutParams? = null
     private var islandMenu: LinearLayout? = null
     private var currentTaskBrief: String = "No task details available yet."
     private var currentTaskStatus: String = "Waiting for task status"
     private var taskBriefView: TextView? = null
+    private var taskStatusView: TextView? = null
     private var pauseTaskButton: TextView? = null
     private var speechPaused: Boolean = false
     // Tracks the active voice/task session independently from whether the island is visible.
@@ -308,7 +310,7 @@ class KojoOverlayService : Service() {
         val islandWidth = dp(OrbDock.islandWidth(screenWidthDp()))
         islandParams?.let { params ->
             params.width = islandWidth
-            island?.let { runCatching { windowManager.updateViewLayout(it, params) } }
+            islandRoot?.let { runCatching { windowManager.updateViewLayout(it, params) } }
         }
     }
 
@@ -577,8 +579,16 @@ class KojoOverlayService : Service() {
             view = KojoIslandView(this)
             view.isClickable = true
             view.isFocusable = true
-            view.contentDescription = "KOJO command status. Tap to open task controls."
+            view.contentDescription = "KOJO command status. Tap to expand task controls."
             view.setOnClickListener { toggleIslandMenu() }
+            val root = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                clipChildren = false
+                clipToPadding = false
+                addView(view, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(80),
+                ))
+            }
             val params = WindowManager.LayoutParams(
                 dp(OrbDock.islandWidth(screenWidthDp())), dp(80),
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -588,17 +598,19 @@ class KojoOverlayService : Service() {
                 PixelFormat.TRANSLUCENT
             ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dp(28) }
             try {
-                windowManager.addView(view, params)
+                windowManager.addView(root, params)
                 island = view
+                islandRoot = root
                 islandParams = params
-                view.alpha = 0f
-                view.translationY = -dp(8).toFloat()
-                view.scaleX = 0.94f
-                view.scaleY = 0.94f
-                view.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
+                root.alpha = 0f
+                root.translationY = -dp(8).toFloat()
+                root.scaleX = 0.97f
+                root.scaleY = 0.97f
+                root.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
                     .setDuration(260L).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
             } catch (_: RuntimeException) {
                 island = null
+                islandRoot = null
                 islandParams = null
                 return
             }
@@ -644,7 +656,8 @@ class KojoOverlayService : Service() {
             return
         }
         if (!android.provider.Settings.canDrawOverlays(this) || screenLocked) return
-
+        val root = islandRoot ?: return
+        val params = islandParams ?: return
         val theme = com.kojo.assistant.ui.theme.KojoThemes.current(this)
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -652,21 +665,46 @@ class KojoOverlayService : Service() {
                 setColor(theme.surface.toInt())
                 cornerRadius = dp(20).toFloat()
             }
-            setPadding(dp(14), dp(12), dp(14), dp(14))
-            elevation = dp(12).toFloat()
+            setPadding(dp(16), dp(4), dp(16), dp(16))
+            alpha = 0f
+            translationY = -dp(8).toFloat()
+            elevation = dp(8).toFloat()
         }
+
+        val eyebrow = TextView(this).apply {
+            text = "CURRENT TASK"
+            textSize = 10f
+            letterSpacing = 0.12f
+            setTextColor(theme.accent.toInt())
+            typeface = android.graphics.Typeface.create(theme.font, android.graphics.Typeface.BOLD)
+        }
+        panel.addView(eyebrow, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { bottomMargin = dp(5) })
+
+        val status = TextView(this).apply {
+            text = currentTaskStatus
+            textSize = 17f
+            setTextColor(theme.ink.toInt())
+            typeface = android.graphics.Typeface.create(theme.font, android.graphics.Typeface.BOLD)
+        }
+        taskStatusView = status
+        panel.addView(status, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { bottomMargin = dp(7) })
+
         val brief = TextView(this).apply {
             textSize = 13f
-            setTextColor(theme.ink.toInt())
+            setTextColor(theme.sub.toInt())
             typeface = android.graphics.Typeface.create(theme.font, android.graphics.Typeface.NORMAL)
-            maxLines = 3
-            text = islandBriefText()
-            contentDescription = "Current task step"
+            setLineSpacing(dp(2).toFloat(), 1f)
+            text = currentTaskBrief.ifBlank { "Waiting for KOJO to report the current step." }
+            contentDescription = "Task details"
         }
         taskBriefView = brief
         panel.addView(brief, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT,
-        ).apply { bottomMargin = dp(12) })
+        ).apply { bottomMargin = dp(14) })
 
         fun actionButton(title: String, closeAfterAction: Boolean = true, action: () -> Unit) = TextView(this).apply {
             text = title
@@ -702,42 +740,35 @@ class KojoOverlayService : Service() {
             addView(pauseButton, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(5) })
             addView(stopButton, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(5) })
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44)))
+        root.addView(panel, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT,
+        ))
+        islandMenu = panel
         refreshIslandPanel()
 
-        val params = WindowManager.LayoutParams(
-            dp(280), WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = maxOf(dp(80), dockRect().bottom + dp(4))
+        val width = params.width
+        panel.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(width, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(0, android.view.View.MeasureSpec.UNSPECIFIED),
+        )
+        val targetHeight = dp(80) + panel.measuredHeight
+        menuExpandedIsland = true
+        android.animation.ValueAnimator.ofInt(dp(80), targetHeight).apply {
+            duration = 320L
+            interpolator = android.view.animation.PathInterpolator(0.22f, 1f, 0.36f, 1f)
+            addUpdateListener { animation ->
+                params.height = animation.animatedValue as Int
+                runCatching { windowManager.updateViewLayout(root, params) }
+            }
+            start()
         }
-        runCatching {
-            windowManager.addView(panel, params)
-            islandMenu = panel
-            panel.alpha = 0f
-            panel.scaleX = 0.96f
-            panel.scaleY = 0.88f
-            panel.pivotX = dp(140).toFloat()
-            panel.pivotY = 0f
-            panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(200L)
-                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
-        }.onFailure {
-            taskBriefView = null
-            pauseTaskButton = null
-        }
-    }
-
-    private fun islandBriefText(): String {
-        val step = currentTaskBrief.ifBlank { "Waiting for KOJO to report the current step." }
-        return "CURRENT STEP\n$currentTaskStatus\n$step"
+        panel.animate().alpha(1f).translationY(0f).setStartDelay(55L).setDuration(260L)
+            .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
     }
 
     private fun refreshIslandPanel() {
-        taskBriefView?.text = islandBriefText()
+        taskBriefView?.text = currentTaskBrief.ifBlank { "Waiting for KOJO to report the current step." }
+        taskStatusView?.text = currentTaskStatus
         pauseTaskButton?.let { button ->
             val canPause = currentTaskStatus == "Speaking" || currentTaskStatus == "Paused"
             button.text = if (speechPaused) "Resume" else "Pause"
@@ -748,9 +779,18 @@ class KojoOverlayService : Service() {
 
     private fun restoreIslandHeight() {
         if (!menuExpandedIsland) return
-        islandParams?.let { params ->
-            params.height = dp(80)
-            island?.let { view -> runCatching { windowManager.updateViewLayout(view, params) } }
+        val root = islandRoot
+        val params = islandParams
+        if (root != null && params != null) {
+            android.animation.ValueAnimator.ofInt(params.height, dp(80)).apply {
+                duration = 230L
+                interpolator = android.view.animation.PathInterpolator(0.4f, 0f, 0.2f, 1f)
+                addUpdateListener { animation ->
+                    params.height = animation.animatedValue as Int
+                    runCatching { windowManager.updateViewLayout(root, params) }
+                }
+                start()
+            }
         }
         menuExpandedIsland = false
     }
@@ -758,12 +798,13 @@ class KojoOverlayService : Service() {
     private fun closeIslandMenu() {
         islandMenu?.let { panel ->
             for (i in 0 until panel.childCount) panel.getChildAt(i).isEnabled = false
-            panel.animate().alpha(0f).scaleX(0.96f).scaleY(0.86f).setDuration(140L)
-                .withEndAction { runCatching { windowManager.removeView(panel) } }
+            panel.animate().alpha(0f).translationY(-dp(6).toFloat()).setDuration(150L)
+                .withEndAction { islandRoot?.removeView(panel) }
                 .start()
         }
         islandMenu = null
         taskBriefView = null
+        taskStatusView = null
         pauseTaskButton = null
         restoreIslandHeight()
     }
@@ -778,13 +819,14 @@ class KojoOverlayService : Service() {
         hideStatusRunnable?.let(statusHandler::removeCallbacks)
         hideStatusRunnable = null
         clearPendingSessionFinish()
-        island?.let { view ->
-            view.animate().alpha(0f).translationY(-dp(6).toFloat()).scaleX(0.96f).scaleY(0.96f)
+        islandRoot?.let { root ->
+            root.animate().alpha(0f).translationY(-dp(6).toFloat()).scaleX(0.97f).scaleY(0.97f)
                 .setDuration(180L)
-                .withEndAction { runCatching { windowManager.removeView(view) } }
+                .withEndAction { runCatching { windowManager.removeView(root) } }
                 .start()
         }
         island = null
+        islandRoot = null
         islandParams = null
     }
 
