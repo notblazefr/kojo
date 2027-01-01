@@ -1,6 +1,6 @@
 # KOJO BYOK API configuration specification
 
-**Status:** Agreed product direction; UI and implementation are planned, not implemented.
+**Status:** API connection UI, encrypted local storage, backup exclusions, and the OpenAI-compatible connection tester are implemented. The first shared text/voice conversation pipeline is being integrated on `feat/kojo-ai-chat-pipeline`. Natural-language phone-action proposals and native provider protocols remain later steps.
 
 KOJO is an AI client, not an AI provider. KOJO does not supply models, API credits, subscriptions, provider accounts, or a shared default API. Each user connects an API they obtain and pay for (if applicable) from a provider they choose. KOJO supplies the configuration UI, secure local storage, protocol adapters, request routing, and local safety validation.
 
@@ -98,7 +98,8 @@ The test must not trigger phone actions. A provider may not offer a harmless mod
 4. Implement the generic OpenAI-compatible adapter.
 5. Verify one custom endpoint and one preset end-to-end with user-supplied credentials.
 6. Add native provider adapters one at a time, each with protocol-specific tests.
-7. Connect AI responses to the existing local response schema and command validator; provider output never executes phone actions directly.
+7. Connect AI responses to the shared text/voice conversation path; provider output never executes phone actions directly.
+8. Add a separate, validated natural-language action-proposal path that routes only approved typed actions through the existing Android command executor.
 
 ## 8. Acceptance criteria
 
