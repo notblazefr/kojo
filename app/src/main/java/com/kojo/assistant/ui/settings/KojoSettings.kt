@@ -245,13 +245,13 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                             Thread {
                                 val result = runCatching { KojoModelBackupManager.importAll(context, uri) }
                                 mainHandler.post {
+                                    modelRevision++
+                                    piperModels.selectedQuality()?.let {
+                                        prefs.edit().putString(VoicePreferences.KEY_MODE, VoiceMode.PIPER.name).apply()
+                                        voiceMode = VoiceMode.PIPER
+                                    }
                                     val message = result.fold(
                                         { count ->
-                                            modelRevision++
-                                            piperModels.selectedQuality()?.let {
-                                                prefs.edit().putString(VoicePreferences.KEY_MODE, VoiceMode.PIPER.name).apply()
-                                                voiceMode = VoiceMode.PIPER
-                                            }
                                             com.kojo.assistant.ui.speech.VoskModelDownloadManager.refresh(context)
                                             "Import complete: $count model files restored."
                                         },
