@@ -35,6 +35,8 @@ class KojoOverlayService : Service() {
     private var buttonMotion: FloatingButtonMotion? = null
     private var buttonType = FloatingButtonType.DEFAULT
     private var buttonParams: WindowManager.LayoutParams? = null
+    private var buttonAttachRetryCount = 0
+    private var buttonAttachRetryRunnable: Runnable? = null
     /** Window position of the collapsed orb; restored after every collapse. */
     private var anchorX = 0
     private var anchorY = 0
@@ -113,6 +115,7 @@ class KojoOverlayService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!screenLocked && button == null) showFloatingButton()
         when (intent?.action) {
             ACTION_STATUS -> {
                 currentTaskBrief = intent.getStringExtra(EXTRA_BRIEF).orEmpty().ifBlank { currentTaskBrief }
@@ -435,7 +438,26 @@ class KojoOverlayService : Service() {
         runCatching { windowManager.updateViewLayout(view, params) }
     }
 
+    private fun scheduleButtonAttachRetry() {
+        if (screenLocked || button != null || buttonAttachRetryRunnable != null ||
+            !android.provider.Settings.canDrawOverlays(this) || buttonAttachRetryCount >= 5
+        ) return
+        buttonAttachRetryCount++
+        val delay = (500L shl (buttonAttachRetryCount - 1)).coerceAtMost(8_000L)
+        android.util.Log.w(
+            "KojoOverlayService",
+            "Retrying floating button attachment (attempt $buttonAttachRetryCount/5) in ${delay}ms.",
+        )
+        buttonAttachRetryRunnable = Runnable {
+            buttonAttachRetryRunnable = null
+            if (!screenLocked && button == null) showFloatingButton()
+        }.also { statusHandler.postDelayed(it, delay) }
+    }
+
     private fun hideFloatingButton() {
+        buttonAttachRetryRunnable?.let(statusHandler::removeCallbacks)
+        buttonAttachRetryRunnable = null
+        buttonAttachRetryCount = 0
         stopMoving()
         phase = OrbPhase.COLLAPSED
         button?.let { view ->
@@ -556,18 +578,22 @@ class KojoOverlayService : Service() {
             button = view
             buttonMotion = view as FloatingButtonMotion
             buttonParams = params
+            buttonAttachRetryCount = 0
+            buttonAttachRetryRunnable?.let(statusHandler::removeCallbacks)
+            buttonAttachRetryRunnable = null
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, true).apply()
             android.util.Log.i("KojoOverlayService", "Floating KOJO button attached.")
         } catch (error: Exception) {
             button = null
             buttonMotion = null
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, false).apply()
-            android.util.Log.e("KojoOverlayService", "Unable to attach floating KOJO button.", error)
+            buttonParams = null
+            android.util.Log.e("KojoOverlayService", "Unable to attach floating KOJO button; scheduling a bounded retry.", error)
             android.widget.Toast.makeText(
                 this,
                 "KOJO floating button couldn't appear: ${error.message ?: "overlay error"}",
                 android.widget.Toast.LENGTH_LONG,
             ).show()
+            scheduleButtonAttachRetry()
         }
     }
 
@@ -933,6 +959,7 @@ class KojoOverlayService : Service() {
             .unregisterOnSharedPreferenceChangeListener(buttonTypeListener)
         endVoiceSession()
         statusHandler.removeCallbacksAndMessages(null)
+        buttonAttachRetryRunnable = null
         runCatching { unregisterReceiver(screenReceiver) }
         hideFloatingButton()
         hideStatus()
