@@ -29,6 +29,8 @@ class PiperInstallerTest {
             assertFalse(PiperDownloadPolicy.shouldReuseArchive(archive))
             archive.writeBytes(ByteArray(1_000_001))
             assertTrue(PiperDownloadPolicy.shouldReuseArchive(archive))
+            assertTrue(PiperDownloadPolicy.shouldPromoteCompletePartial(archive, 1_000_001L))
+            assertFalse(PiperDownloadPolicy.shouldPromoteCompletePartial(archive, 1_000_002L))
         } finally {
             root.deleteRecursively()
         }
