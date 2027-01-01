@@ -690,6 +690,7 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     )
                     AiProviderSettings()
                 }
+                Section.ACCESSIBILITY -> AccessibilitySettings()
                 Section.GENERAL -> {
                     Link("Notifications", "Open Android notification settings") {
                         context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
