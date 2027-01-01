@@ -44,7 +44,7 @@ tasks.register("exportEngineFixture") {
             fun extract(entryName: String, destination: File) {
                 val entry = zip.getEntry(entryName) ?: error("Missing $entryName in fixture AAR")
                 destination.parentFile.mkdirs()
-                zip.getInputStream(entry).use { input -> destination.outputStream().use(input::copyTo) }
+                zip.getInputStream(entry).use { input -> destination.outputStream().use { output -> input.copyTo(output) } }
             }
             extract("classes.jar", classesJar)
             nativeByAbi.forEach { (abi, destination) ->
