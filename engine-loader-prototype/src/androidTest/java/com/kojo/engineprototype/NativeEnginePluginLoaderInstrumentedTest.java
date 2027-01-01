@@ -45,7 +45,15 @@ public final class NativeEnginePluginLoaderInstrumentedTest {
         KojoEnginePlugin plugin = new NativeEnginePluginLoader(context).load(packageDirectory, manifest);
         assertEquals("dex-jni-fixture", plugin.getEngineId());
         assertTrue("JNI health check must return true through DexClassLoader", plugin.healthCheck());
-        plugin.close();
+        KojoEngineSession session = plugin.open(context.getFilesDir(), "fixture.onnx", 1);
+        try {
+            KojoEngineAudio audio = session.synthesize("fixture", 1.0f);
+            assertEquals(22050, audio.getSampleRate());
+            assertEquals(3, audio.getSamples().length);
+        } finally {
+            session.close();
+            plugin.close();
+        }
     }
 
     @Test
