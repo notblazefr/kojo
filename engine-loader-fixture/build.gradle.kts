@@ -68,7 +68,8 @@ tasks.register<JavaExec>("convertFixtureClassesToDex") {
 tasks.register("exportEngineFixture") {
     dependsOn("assembleDebug", "convertFixtureClassesToDex")
     val outputDirectory = layout.buildDirectory.dir("generated/engine-fixture")
-    outputs.dir(outputDirectory)
+    val testAssetsDirectory = project(":engine-loader-prototype").file("src/androidTest/assets/engine-fixture")
+    outputs.dir(testAssetsDirectory)
     doLast {
         val output = outputDirectory.get().asFile
         output.mkdirs()
@@ -91,7 +92,8 @@ tasks.register("exportEngineFixture") {
             }
         }
         val dexOutput = fixtureDexOutput.get().asFile
-        val assets = File(output, "assets/engine-fixture").apply { mkdirs() }
+        testAssetsDirectory.deleteRecursively()
+        val assets = testAssetsDirectory.apply { mkdirs() }
         File(dexOutput, "classes.dex").copyTo(File(assets, "plugin.dex"), overwrite = true)
         nativeByAbi.forEach { (abi, native) ->
             native.copyTo(File(assets, "lib-$abi.so"), overwrite = true)
