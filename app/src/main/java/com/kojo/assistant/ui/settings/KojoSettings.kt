@@ -7,6 +7,8 @@ import com.kojo.voice.VoiceSettings
 import com.kojo.voice.VoiceMode
 import com.kojo.voice.PiperVoiceModelManager
 import com.kojo.voice.PiperVoiceQuality
+import com.kojo.voice.PiperInstaller
+import com.kojo.voice.InstallStage
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -21,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -116,7 +119,24 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     val current = remember(version) {
                         IslandAnimation.fromStored(prefs.getString(IslandAnimation.KEY, null))
                     }
-                    Text("Choose one island animation. The same effect works across every KOJO theme.",
+                    Text("Compare the current 80dp Island with 60dp and 50dp. This preview does not change the live Island height.",
+                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    key(current) {
+                        listOf(80, 60, 50).forEach { height ->
+                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("${height} dp", style = MaterialTheme.typography.labelLarge)
+                                AndroidView(
+                                    factory = {
+                                        KojoIslandView(it, current, height).apply {
+                                            setStatus("Listening…", true, "listening")
+                                        }
+                                    },
+                                    modifier = Modifier.width(250.dp).height(height.dp),
+                                )
+                            }
+                        }
+                    }
+                    Text("Choose one Island animation. The same effect works across every KOJO theme.",
                         fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     IslandAnimation.entries.forEach { kind ->
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -167,6 +187,20 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     var backupBusy by remember { mutableStateOf(false) }
                     var backupStatus by remember { mutableStateOf("") }
                     val mainHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
+                    var install by remember { mutableStateOf(PiperInstaller.state) }
+                    DisposableEffect(Unit) {
+                        val stop = PiperInstaller.observe { state ->
+                            mainHandler.post {
+                                install = state
+                                if (state.stage == InstallStage.COMPLETED) modelRevision++
+                            }
+                        }
+                        onDispose { stop() }
+                    }
+                    val installRunning = install.stage in setOf(
+                        InstallStage.DOWNLOADING, InstallStage.DOWNLOADED, InstallStage.EXTRACTING,
+                        InstallStage.VALIDATING, InstallStage.INSTALLING, InstallStage.ACTIVATING,
+                    )
                     val exportBackup = androidx.activity.compose.rememberLauncherForActivityResult(
                         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/zip"),
                     ) { uri ->
@@ -211,9 +245,7 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                             }.start()
                         }
                     }
-                    var downloadingQuality by remember { mutableStateOf<PiperVoiceQuality?>(null) }
-                    var downloadPercent by remember { mutableIntStateOf(0) }
-                    var downloadError by remember { mutableStateOf("") }
+                    var voiceError by remember { mutableStateOf("") }
                     var speed by remember(version) {
                         mutableFloatStateOf(prefs.getFloat(VoicePreferences.KEY_RATE, 1f))
                     }
@@ -287,42 +319,54 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                                 if (selected) Text("✓ Active", color = MaterialTheme.colorScheme.primary)
                                 else if (installed) Text("Downloaded", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            if (downloadingQuality == quality) {
-                                LinearProgressIndicator(
-                                    progress = { downloadPercent / 100f },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Text("Downloading… $downloadPercent%", fontSize = 12.sp)
+                            if (install.quality == quality) {
+                                when (install.stage) {
+                                    InstallStage.DOWNLOADING -> {
+                                        LinearProgressIndicator(
+                                            progress = { install.percent / 100f },
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                        Text("Downloading… ${install.percent}%", fontSize = 12.sp)
+                                    }
+                                    InstallStage.DOWNLOADED, InstallStage.EXTRACTING, InstallStage.VALIDATING,
+                                    InstallStage.INSTALLING, InstallStage.ACTIVATING -> {
+                                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                        Text(install.message.ifBlank { install.stage.name }, fontSize = 12.sp)
+                                    }
+                                    InstallStage.FAILED -> Text(
+                                        install.message, color = MaterialTheme.colorScheme.error, fontSize = 12.sp,
+                                    )
+                                    InstallStage.CANCELLED -> Text(
+                                        "Download cancelled. Partial data is kept for retry.", fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    InstallStage.COMPLETED -> Text(
+                                        "Installed and activated.", fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    InstallStage.IDLE -> Unit
+                                }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(
                                     onClick = {
-                                        downloadingQuality = quality
-                                        downloadPercent = 0
-                                        downloadError = ""
-                                        piperModels.download(
-                                            quality,
-                                            onProgress = { progress ->
-                                                android.os.Handler(android.os.Looper.getMainLooper()).post {
-                                                    downloadPercent = progress.percent
-                                                }
-                                            },
-                                            onComplete = { result ->
-                                                android.os.Handler(android.os.Looper.getMainLooper()).post {
-                                                    downloadingQuality = null
-                                                    result.onSuccess {
-                                                        prefs.edit().putString(VoicePreferences.KEY_MODE, VoiceMode.PIPER.name).apply()
-                                                        voiceMode = VoiceMode.PIPER
-                                                        modelRevision++
-                                                    }.onFailure { error ->
-                                                        downloadError = error.message ?: "Voice download failed."
-                                                    }
-                                                }
-                                            },
-                                        )
+                                        voiceError = ""
+                                        PiperInstaller.start(context, quality)
                                     },
-                                    enabled = downloadingQuality == null && !installed,
-                                ) { Text(if (installed) "Downloaded" else if (downloadingQuality == quality) "Downloading" else "Download") }
+                                    enabled = !installRunning && !installed,
+                                ) {
+                                    Text(
+                                        when {
+                                            installed -> "Downloaded"
+                                            install.quality == quality && install.stage == InstallStage.FAILED -> "Retry"
+                                            install.quality == quality && install.stage == InstallStage.DOWNLOADING -> "Downloading"
+                                            else -> "Download"
+                                        }
+                                    )
+                                }
+                                if (install.quality == quality && install.stage == InstallStage.DOWNLOADING) {
+                                    TextButton(onClick = { PiperInstaller.cancel() }) { Text("Cancel") }
+                                }
                                 if (installed && !selected) {
                                     OutlinedButton(
                                         onClick = {
@@ -331,7 +375,7 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                                             voiceMode = VoiceMode.PIPER
                                             modelRevision++
                                         },
-                                        enabled = downloadingQuality == null,
+                                        enabled = !installRunning,
                                     ) { Text("Apply") }
                                 }
                                 if (installed) {
@@ -340,15 +384,12 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                                             piperModels.delete(quality)
                                             modelRevision++
                                         },
-                                        enabled = downloadingQuality == null,
+                                        enabled = !installRunning,
                                     ) { Text("Delete") }
                                 }
                             }
                         }
                         HorizontalDivider()
-                    }
-                    if (downloadError.isNotBlank()) {
-                        Text(downloadError, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
                     }
                     Text(
                         piperModels.selectedQuality()?.let { "Active offline voice: Lessac · ${it.label}" }
@@ -357,9 +398,8 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     ThemedRow("Active voice",
-                        if (voiceMode == VoiceMode.PIPER && piperModels.selectedQuality() != null)
-                            "Piper · Lessac · " + piperModels.selectedQuality()!!.label
-                        else "Android device voice")
+                        piperModels.selectedQuality()?.let { "Piper · Lessac · ${it.label}" }
+                            ?: "No Piper voice installed")
                     Text("Speech speed · ${"%.1f".format(speed)}×")
                     Slider(
                         value = speed,
@@ -375,12 +415,16 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                         valueRange = 0.8f..1.2f,
                     )
                     Text(
-                        "Piper models run locally on your phone. If the selected model fails, KOJO automatically switches that response to the Android device voice.",
+                        "Piper models run locally on your phone. If the selected model fails, KOJO reports the error and does not switch to another voice.",
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (voiceError.isNotBlank()) {
+                        Text(voiceError, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                    }
                     Button(
                         onClick = {
+                            voiceError = ""
                             engine.speak(
                                 "Hello. I'm KOJO. Your voice engine is ready.",
                                 VoiceSettings(
@@ -390,6 +434,13 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                                     speechRate = speed,
                                     pitch = pitch,
                                 ),
+                                onState = { state ->
+                                    if (state == com.kojo.voice.VoicePlaybackState.ERROR) {
+                                        mainHandler.post {
+                                            voiceError = engine.lastError ?: "Piper speech synthesis failed."
+                                        }
+                                    }
+                                },
                             )
                         },
                         enabled = outputEnabled,
