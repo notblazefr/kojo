@@ -85,7 +85,7 @@ The initial native command catalog, without Accessibility Service, includes: ope
 
 ## AI boundary and request types
 
-AI is an optional subsystem controlled by an explicit user setting. When disabled, the app must bypass the AI adapter/backend entirely while preserving deterministic local command matching and execution. The AI setting must not be conflated with the main KOJO enable/disable control.
+AI is an optional subsystem controlled by an explicit user setting. When disabled, the app must bypass the AI adapter, provider, and any optional proxy entirely while preserving deterministic local command matching and execution. The AI setting must not be conflated with the main KOJO enable/disable control.
 
 The AI layer has two responsibilities: conversational responses and typed proposals for supported actions. It does not execute actions.
 
@@ -123,7 +123,7 @@ Keep presets and adapters versioned and provider-neutral. Recheck model availabi
 
 ### Conversation context and privacy
 
-Keep temporary conversation context on-device only: at most the latest 10 turns, expiring after 30 minutes of inactivity. Clear it when the user starts a New conversation, disables AI, or the app session/process is reset. Do not persist conversation transcripts on the backend or in analytics. Persistent conversational memory is deferred. Send only the minimum transcript/context required; raw audio is not sent when text is sufficient. Do not log raw audio, credentials, or sensitive transcripts by default. Before selecting a provider, disclose and evaluate that provider's own processing, retention, and training-use terms; on-device context expiry does not itself guarantee provider-side deletion.
+Keep temporary conversation context on-device only: at most the latest 10 turns, expiring after 30 minutes of inactivity. Clear it when the user starts a New conversation, disables AI, or the app session/process is reset. Do not persist conversation transcripts in any KOJO-operated service or in analytics. Persistent conversational memory is deferred. Send only the minimum transcript/context required; raw audio is not sent when text is sufficient. Do not log raw audio, credentials, or sensitive transcripts by default. Before selecting a provider, disclose and evaluate that provider's own processing, retention, and training-use terms; on-device context expiry does not itself guarantee provider-side deletion.
 
 Never embed KOJO-owned provider secrets or shared proxy credentials in a distributed APK. User-supplied BYOK keys may be stored only in encrypted Android Keystore-backed storage; direct-provider use still carries runtime/compromised-device exposure risks.
 
