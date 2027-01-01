@@ -2,6 +2,8 @@ package com.kojo.assistant.ui.settings
 
 import android.content.Context
 import android.net.Uri
+import com.kojo.voice.PiperVoiceModelManager
+import com.kojo.voice.PiperVoiceQuality
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.File
@@ -82,6 +84,10 @@ internal object KojoModelBackupManager {
                             requireSafeArchiveName(name, "Backup contains an unsafe file path.")
                             val parts = name.split('/').filter { it.isNotBlank() && it != "." }
                             val rootName = parts.firstOrNull().orEmpty()
+                            if (rootName.endsWith(".onnx", ignoreCase = true) ||
+                                rootName.endsWith(".onnx.json", ignoreCase = true)) {
+                                error("This standalone .onnx pair is not supported by KOJO's current Piper runtime. Import a complete Lessac model folder containing the .onnx file, tokens.txt and espeak-ng-data/.")
+                            }
                             val isKojoRoot = rootName == PIPER_ROOT || rootName == SPEECH_ROOT
                             val isRawPiper = rootName.startsWith("vits-piper-en_US-lessac-")
                             require(isKojoRoot || isRawPiper) {
@@ -128,31 +134,41 @@ internal object KojoModelBackupManager {
             }
             require(hasManifest || importedFiles > 0) { "This file is not a supported KOJO ZIP or Piper TAR archive." }
             require(importedFiles > 0) { "The backup doesn't contain any model files." }
-            val piperValid = listOf("low", "medium", "high").any { quality ->
-                val modelDir = File(piperStage, "vits-piper-en_US-lessac-$quality")
-                File(modelDir, "en_US-lessac-$quality.onnx").isFile &&
-                    File(modelDir, "tokens.txt").isFile && File(modelDir, "espeak-ng-data").isDirectory
+            val qualityDirectories = PiperVoiceQuality.entries.mapNotNull { quality ->
+                File(piperStage, quality.directoryName).takeIf { it.isDirectory }?.let { quality to it }
+            }
+            val hasPiperFiles = piperStage.exists() && piperStage.walkTopDown().any { file ->
+                file.isFile && (file.name.endsWith(".onnx", true) || file.name == "tokens.txt")
             }
             val speechValid = File(speechStage, "vosk-model-small-en-in-0.4/am/final.mdl").isFile
-            require(piperValid || speechValid) {
-                "No supported Piper or Vosk model was found in this backup."
-            }
-            if (piperValid) {
-                val destination = File(context.filesDir, PIPER_ROOT)
-                replaceDirectory(piperStage, destination)
-                val selected = listOf("low", "medium", "high").firstOrNull { quality ->
-                    File(destination, "vits-piper-en_US-lessac-$quality/en_US-lessac-$quality.onnx").isFile
-                }
-                if (selected != null) {
-                    context.getSharedPreferences("kojo_piper_voice", Context.MODE_PRIVATE)
-                        .edit().putString("selected_quality", selected).apply()
+            require(qualityDirectories.isNotEmpty() || speechValid) {
+                if (hasPiperFiles) {
+                    "Piper import is incomplete. Each supported Lessac folder must contain its matching .onnx file, tokens.txt and espeak-ng-data/."
+                } else {
+                    "No supported Piper or Vosk model was found in this backup."
                 }
             }
+
+            // Restore Vosk independently before reporting any Piper import errors.
             if (speechValid) {
                 replaceDirectory(speechStage, File(context.filesDir, SPEECH_ROOT))
                 context.getSharedPreferences("speech_engine_evaluation", Context.MODE_PRIVATE)
                     .edit().putString("vosk_model_download_state", "installed")
                     .remove("vosk_model_download_error").apply()
+            }
+
+            if (qualityDirectories.isNotEmpty()) {
+                val manager = PiperVoiceModelManager(context)
+                val errors = mutableListOf<String>()
+                var installed = 0
+                qualityDirectories.forEach { (quality, directory) ->
+                    runCatching { manager.installVerified(directory, quality) }
+                        .onSuccess { installed++ }
+                        .onFailure { errors += "${quality.label}: ${it.message ?: "invalid model"}" }
+                }
+                check(errors.isEmpty()) {
+                    "Installed $installed Piper voice(s). Rejected: ${errors.joinToString("; ")}"
+                }
             }
             return importedFiles
         } finally {
