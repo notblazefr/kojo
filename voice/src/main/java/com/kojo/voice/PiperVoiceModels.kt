@@ -147,11 +147,15 @@ class PiperVoiceModelManager(context: Context) {
 
     fun activate(quality: PiperVoiceQuality): Boolean {
         if (!installed(quality)) return false
-        preferences.edit()
+        val editor = preferences.edit()
             .putString(KEY_SELECTED, quality.id)
-            .putString(KEY_SELECTED_SPEAKER, PiperSpeaker.LESSAC.slug)
             .putLong(KEY_REVISION, revision() + 1L)
-            .apply()
+        if (quality == PiperVoiceQuality.MEDIUM) {
+            editor.putString(KEY_SELECTED_SPEAKER, PiperSpeaker.LESSAC.slug)
+        } else {
+            editor.remove(KEY_SELECTED_SPEAKER)
+        }
+        editor.apply()
         return true
     }
 
@@ -280,8 +284,14 @@ class PiperVoiceModelManager(context: Context) {
                 check(
                     preferences.edit()
                         .putString(KEY_SELECTED, quality.id)
-                        .putString(KEY_SELECTED_SPEAKER, PiperSpeaker.LESSAC.slug)
                         .putLong(KEY_REVISION, nextRevision)
+                        .apply {
+                            if (quality == PiperVoiceQuality.MEDIUM) {
+                                putString(KEY_SELECTED_SPEAKER, PiperSpeaker.LESSAC.slug)
+                            } else {
+                                remove(KEY_SELECTED_SPEAKER)
+                            }
+                        }
                         .commit()
                 ) { "Couldn't activate the voice." }
             },
