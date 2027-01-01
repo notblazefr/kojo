@@ -312,7 +312,10 @@ class KojoOverlayService : Service() {
         val islandWidth = dp(OrbDock.islandWidth(screenWidthDp()))
         islandParams?.let { params ->
             params.width = islandWidth
-            islandRoot?.let { runCatching { windowManager.updateViewLayout(it, params) } }
+            islandRoot?.let { root ->
+                runCatching { windowManager.updateViewLayout(root, params) }
+                resizeExpandedIsland()
+            }
         }
     }
 
