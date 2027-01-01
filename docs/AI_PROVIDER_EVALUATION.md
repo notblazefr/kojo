@@ -189,8 +189,7 @@ Do not send raw audio when transcript text is sufficient. Do not log API keys, r
 
 1. What numeric monthly backend spending cap should apply? Free-tier-first and no surprise paid fallback are agreed; the exact cap remains open.
 2. Voice and typed text are both in scope; both use the same conversation pipeline.
-3. Should users be able to disable AI while retaining local commands?
-4. Which backend hosting model is acceptable to maintain?
-5. How long should conversation context exist, and what should users be told about retention?
+3. Which backend hosting model is acceptable to maintain?
+4. How long should conversation context exist, and what should users be told about retention?
 
-The response style and free-tier-first cost direction are agreed. Resolve the remaining operational questions before the implementation gate.
+The response style, free-tier-first cost direction, and user-disableable AI setting are agreed. When AI is disabled, no AI backend/provider requests are made and local commands continue normally. Resolve the remaining operational questions before the implementation gate.
