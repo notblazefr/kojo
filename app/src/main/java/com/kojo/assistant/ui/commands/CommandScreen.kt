@@ -36,6 +36,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import com.kojo.assistant.ai.AiAssistantPreferences
+import com.kojo.assistant.ai.AiConversationClient
+import com.kojo.assistant.ai.AiConversationResult
+import com.kojo.assistant.ai.AiProviderConfigStore
+import com.kojo.assistant.ai.AiProviderMessage
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -90,6 +96,9 @@ fun CommandScreen(
     val context = LocalContext.current
     val handler = remember { Handler(Looper.getMainLooper()) }
     val executor = remember(context) { AndroidCommandExecutor(context) }
+    val aiProviderStore = remember(context) { AiProviderConfigStore(context) }
+    val aiConversation = remember { mutableStateListOf<AiProviderMessage>() }
+    var aiRequestInFlight by remember { mutableStateOf(false) }
     val voicePreferences = remember(context) {
         context.getSharedPreferences(com.kojo.assistant.ui.theme.KojoAppearance.PREFS, android.content.Context.MODE_PRIVATE)
     }
@@ -339,6 +348,43 @@ fun CommandScreen(
         if (!speechSequenceActive) displayedStatus = status
     }
 
+    fun askAi(text: String) {
+        if (!AiAssistantPreferences.isEnabled(context)) {
+            status = "I don't recognize that command yet. Enable AI in Settings to chat with your API."
+            return
+        }
+        val config = aiProviderStore.active()
+        if (config == null || !config.credentialAvailable || config.apiKey.isBlank()) {
+            status = "Add and activate an API connection in Settings → AI Providers."
+            return
+        }
+        if (aiRequestInFlight) {
+            status = "KOJO is still waiting for the previous AI reply."
+            return
+        }
+        aiRequestInFlight = true
+        status = "Thinking…"
+        displayedStatus = status
+        val history = aiConversation.toList()
+        Thread {
+            val result = AiConversationClient.reply(config, history, text)
+            handler.post {
+                aiRequestInFlight = false
+                when (result) {
+                    is AiConversationResult.Success -> {
+                        aiConversation.add(AiProviderMessage("user", text.take(700)))
+                        aiConversation.add(AiProviderMessage("assistant", result.text.take(700)))
+                        while (aiConversation.size > 8) aiConversation.removeAt(0)
+                        // Do not save the user's conversational prompt in command history.
+                        CommandHistory.record(context, "AI conversation", "Answered")
+                        status = result.text
+                    }
+                    is AiConversationResult.Failure -> status = result.message
+                }
+            }
+        }.start()
+    }
+
     fun handleText(text: String, closeOnSuccess: Boolean = false) {
         transcript = text
         when (val parsed = CommandParser.parse(text)) {
@@ -347,10 +393,7 @@ fun CommandScreen(
                 CommandHistory.record(context, text, "Not understood")
                 status = parsed.message
             }
-            CommandParseResult.Unsupported -> {
-                CommandHistory.record(context, text, "Unsupported")
-                status = "I don't recognize that command yet."
-            }
+            CommandParseResult.Unsupported -> askAi(text)
         }
     }
 
