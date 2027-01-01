@@ -1,6 +1,6 @@
 # KOJO Project Structure Guide
 
-This guide defines where code belongs and how the repository should stay understandable as KOJO grows. The structure below is the agreed starting layout; it is a plan, not a claim that these source files already exist.
+This guide defines where code belongs and how the repository should stay understandable as KOJO grows. The four-module layout below reflects the current Gradle project; individual feature files may evolve as responsibilities are separated.
 
 ## Starting layout
 
@@ -36,7 +36,7 @@ KOJO/
 └── settings.gradle.kts
 ```
 
-Gradle module inclusion and exact source-set details will be finalized when the Android project is created. Keep package paths consistent with the application ID and module namespaces.
+Gradle module inclusion and source sets are established in the current Android project. Keep package paths consistent with the application ID and module namespaces.
 
 ## What belongs where
 
