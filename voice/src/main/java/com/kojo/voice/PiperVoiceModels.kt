@@ -6,6 +6,8 @@ import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
+import com.github.csukuangfj.piper.phonemize.piperPhonemizeInitialize
+import com.github.csukuangfj.piper.phonemize.piperPhonemizeText
 import java.io.File
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
@@ -114,10 +116,11 @@ class PiperVoiceModelManager(context: Context) {
     }
 
     internal fun createTtsFrom(dir: File, quality: PiperVoiceQuality, numThreads: Int = 1): OfflineTts {
+        // Sherpa 2.x ignores VITS dataDir. Piper text must be phonemized separately.
+        PiperTextPhonemizer.initialize(appContext)
         val vits = OfflineTtsVitsModelConfig(
             model = File(dir, quality.modelFile).absolutePath,
             tokens = File(dir, "tokens.txt").absolutePath,
-            dataDir = File(dir, "espeak-ng-data").absolutePath,
         )
         val modelConfig = OfflineTtsModelConfig(
             vits = vits,
@@ -182,9 +185,10 @@ class PiperVoiceModelManager(context: Context) {
 
         val engine = createTtsFrom(staged, quality, 1)
         try {
+            val phonemes = PiperTextPhonemizer.phonemize(engine, "Ready.")
             val audio = engine.generateWithConfig(
-                "Ready.",
-                GenerationConfig().apply { sid = 0; speed = 1f },
+                "",
+                GenerationConfig(phonemeCodepoints = phonemes).apply { sid = 0; speed = 1f },
             )
             check(audio.samples.isNotEmpty()) { "Piper loaded the model but produced no audio." }
         } finally {
@@ -217,5 +221,33 @@ class PiperVoiceModelManager(context: Context) {
         private const val PREFS = "kojo_piper_voice"
         private const val KEY_SELECTED = "selected_quality"
         private const val KEY_REVISION = "install_revision"
+    }
+}
+
+
+/** Piper's eSpeak frontend is separate from Sherpa ONNX in v2.x. */
+internal object PiperTextPhonemizer {
+    @Volatile private var initialized = false
+
+    @Synchronized
+    fun initialize(context: Context) {
+        if (!initialized) {
+            piperPhonemizeInitialize(context.applicationContext)
+            initialized = true
+        }
+    }
+
+    fun phonemize(tts: OfflineTts, text: String): Array<IntArray> {
+        val language = tts.lang().takeIf { it.isNotBlank() } ?: "en-us"
+        val result = piperPhonemizeText(text, language)
+            ?: error("Piper couldn't phonemize the text for language $language.")
+        return try {
+            Array(result.numSentences) { index -> result.getPhonemes(index) }
+                .filter { it.isNotEmpty() }
+                .toTypedArray()
+                .also { check(it.isNotEmpty()) { "Piper returned no phonemes." } }
+        } finally {
+            result.close()
+        }
     }
 }
