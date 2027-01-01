@@ -18,6 +18,7 @@ class PiperTtsProvider(context: Context) : SpeechOutputProvider {
     @Volatile private var activeTrack: AudioTrack? = null
     @Volatile private var cancelled = AtomicBoolean(false)
     @Volatile private var loadedQuality: PiperVoiceQuality? = null
+    @Volatile private var loadedRevision: Long = -1L
     @Volatile private var tts: OfflineTts? = null
 
     override fun isAvailable(): Boolean = manager.selectedQuality() != null
@@ -38,10 +39,12 @@ class PiperTtsProvider(context: Context) : SpeechOutputProvider {
         executor.execute {
             try {
                 val engine = synchronized(this) {
-                    if (tts == null || loadedQuality != quality) {
+                    val revision = manager.revision()
+                    if (tts == null || loadedQuality != quality || loadedRevision != revision) {
                         tts?.release()
                         tts = manager.createTts(quality, numThreads = 1)
                         loadedQuality = quality
+                        loadedRevision = revision
                     }
                     tts ?: error("Piper engine failed to initialize.")
                 }
@@ -128,6 +131,7 @@ class PiperTtsProvider(context: Context) : SpeechOutputProvider {
             tts?.release()
             tts = null
             loadedQuality = null
+            loadedRevision = -1L
         }
     }
 }
