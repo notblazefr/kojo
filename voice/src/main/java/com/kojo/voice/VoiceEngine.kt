@@ -97,6 +97,7 @@ class KojoVoiceEngine(context: Context) : AutoCloseable {
         if (replaceQueue) {
             generation++
             piper.stop()
+            androidTts.stop()
             queue.clear()
             current = null
             paused = false
@@ -114,6 +115,7 @@ class KojoVoiceEngine(context: Context) : AutoCloseable {
         current = null
         generation++
         piper.stop()
+        androidTts.stop()
         stateCallback(VoicePlaybackState.PAUSED)
     }
 
@@ -208,7 +210,7 @@ class KojoVoiceEngine(context: Context) : AutoCloseable {
         )
     }
 
-    private fun androidTtsErrorMessage(): String? = null
+    private fun androidTtsErrorMessage(): String? = androidTts.errorMessage
 
     @Synchronized
     private fun finishCurrent(result: VoicePlaybackState, token: Int) {
