@@ -68,15 +68,16 @@ Phase 3 adds two connected capabilities:
 
 These capabilities share an AI foundation, but they must remain separate from Android execution. Phase 3 does not grant the model unrestricted control of the phone, and it does not add persistent personal memory or arbitrary cross-app automation.
 
-### 3.1 — Provider-neutral foundation and security
+### 3.1 — Provider-neutral foundation, BYOK, and security
 1. Define a provider-independent AI interface and a versioned request/response contract.
-2. Compare multiple providers before choosing one. Initial candidates: Google Gemini, Mistral, Groq, and Anthropic Claude as an additional conversation-quality comparator. Recheck model availability, tool/function calling, structured output, pricing, rate limits, privacy, data-retention terms, regional availability, and reliability at implementation time.
-3. Keep provider-specific SDKs, model names, and request formats behind adapters. Do not make the Android app depend directly on one provider.
-4. Design a secure backend/proxy for provider credentials, authentication, rate limiting, abuse protection, and usage/cost limits. Never embed long-lived provider API keys in the APK.
-5. Keep provider selection open until a repeatable KOJO-specific benchmark is complete.
-6. Use Cloudflare Workers as the provisional first backend prototype, not an irreversible provider/hosting lock-in. Validate free-tier limits, CPU budget, latency from India, secret handling, abuse resistance, and operational fit before production approval. Keep the backend adapter portable.
-7. Store provider keys only as encrypted platform secrets (never plaintext configuration or APK resources). Do not treat a shared secret embedded in the Android app as client authentication.
-8. Before production, design a credible per-install/user authentication and abuse-control strategy. If robust client identity cannot be established, keep the service private/test-only rather than exposing an unrestricted public proxy.
+2. Implement user-managed provider settings: add, edit, test, select, and delete API configurations.
+3. Provide presets for popular providers (including NVIDIA NIM, OpenRouter, Gemini, Groq, and Mistral where supported) and a custom OpenAI-compatible endpoint option.
+4. Each configuration allows endpoint/base URL, API key, and model ID; expose protocol-specific fields only where a provider adapter requires them.
+5. Support OpenAI-compatible APIs through a generic adapter and add native adapters for providers whose API format is not compatible. Publish a compatibility list; do not promise literally every API will work.
+6. Connect directly to the user-selected provider by default. A KOJO-hosted proxy is optional, not mandatory; evaluate a trusted user-configured relay only where needed.
+7. Store user-supplied keys encrypted with Android Keystore-backed protection. Never put keys in source code, APK resources, logs, analytics, crash reports, or ordinary backups. Mask secrets in the UI and allow users to replace/delete them.
+8. Warn users that direct BYOK sends prompts/context to the configured provider, that the provider's own data and billing terms apply, and that charges may be incurred on the user's provider account. Never silently switch provider, endpoint, model, or paid route.
+9. Disclose that local encrypted storage does not make a key invulnerable on a compromised device; avoid claiming perfect secret protection.
 
 ### 3.2 — Request routing and local-first behavior
 1. Route known supported commands through deterministic local matching first.
