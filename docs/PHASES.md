@@ -80,10 +80,11 @@ These capabilities share an AI foundation, but they must remain separate from An
 4. If the network, backend, provider, or quota is unavailable, preserve local command functionality and explain that AI features are temporarily unavailable.
 
 ### 3.3 — Conversational engine
-1. Support general questions and natural back-and-forth conversation.
-2. Maintain bounded, temporary context within the active conversation session so follow-up questions can refer to recent turns.
-3. Provide a clear session reset/new-conversation behavior and limit context length and retention.
-4. Do not add persistent conversational memory, long-term personal profiles, or cross-session learning in Phase 3; those require a separate privacy and product decision.
+1. Support general questions and natural back-and-forth conversation through both voice and typed text input.
+2. Route voice transcripts and typed messages through the same conversation pipeline so they share context, response formatting, and safety rules.
+3. Maintain bounded, temporary context within the active conversation session so follow-up questions can refer to recent turns.
+4. Provide a clear session reset/new-conversation behavior and limit context length and retention.
+5. Do not add persistent conversational memory, long-term personal profiles, or cross-session learning in Phase 3; those require a separate privacy and product decision.
 5. Use concise spoken responses by default, while keeping the full answer visible where appropriate. Reuse the existing speech-output controls and user preferences.
 
 ### 3.4 — Natural-language command interpretation
