@@ -41,4 +41,33 @@ class EnginePackagePathTest {
         assertFalse(EnginePackageFiles.isNativeLibraryName("libbad.dll"))
         assertFalse(EnginePackageFiles.isNativeLibraryName("libbad.so/../../escape"))
     }
+    @Test
+    fun validatesSha256AndEntryPointNames() {
+        assertTrue(EnginePackageFiles.isSha256("a".repeat(64)))
+        assertTrue(EnginePackageFiles.isSha256("0123456789abcdef".repeat(4)))
+        assertFalse(EnginePackageFiles.isSha256("not-a-hash"))
+        assertFalse(EnginePackageFiles.isSha256("a".repeat(63)))
+
+        assertTrue(EnginePackageFiles.isClassName("com.kojo.fixture.NativePlugin"))
+        assertFalse(EnginePackageFiles.isClassName("NativePlugin"))
+        assertFalse(EnginePackageFiles.isClassName("../NativePlugin"))
+        assertFalse(EnginePackageFiles.isClassName("com.kojo;Runtime"))
+    }
+
+    @Test
+    fun nativeDirectoryMustExactlyMatchManifest() {
+        val root = Files.createTempDirectory("kojo-native-root").toFile()
+        val native = File(root, "lib").apply { mkdirs() }
+        try {
+            File(native, "libfixture.so").writeBytes(byteArrayOf(1, 2, 3))
+            assertTrue(EnginePackageFiles.nativeDirectoryMatchesManifest(native, setOf("libfixture.so")))
+            assertFalse(EnginePackageFiles.nativeDirectoryMatchesManifest(native, setOf("libother.so")))
+
+            File(native, "unlisted.bin").writeText("unexpected")
+            assertFalse(EnginePackageFiles.nativeDirectoryMatchesManifest(native, setOf("libfixture.so")))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
 }
