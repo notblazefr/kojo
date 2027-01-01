@@ -15,11 +15,11 @@ class VoicePolicyTest {
     }
 
     @Test fun selectedPiperIsUsedWhenModelIsInstalled() {
-        assertEquals(VoiceProvider.PIPER, HybridProviderPolicy.choose(true))
+        assertEquals(VoiceProvider.PIPER, HybridProviderPolicy.choose())
     }
 
     @Test fun selectedPiperFallsBackToDeviceWhenModelIsMissing() {
-        assertEquals(VoiceProvider.PIPER, HybridProviderPolicy.choose(false))
+        assertEquals(VoiceProvider.PIPER, HybridProviderPolicy.choose())
     }
 
 
