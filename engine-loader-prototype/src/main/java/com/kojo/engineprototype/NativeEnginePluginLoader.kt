@@ -91,8 +91,27 @@ class NativeEnginePluginLoader(context: Context) {
             appContext.codeCacheDir,
             "speech-engines/" + manifest.dexSha256.lowercase(),
         ).apply { check(mkdirs() || isDirectory) { "Cannot create DEX optimization directory." } }
+        // Android 14+ rejects DEX files that are writable at the time DexClassLoader opens them.
+        // Stage a verified, app-private, read-only copy instead of loading from the package directory.
+        val stagedDex = File(optimized, "plugin.dex")
+        if (!stagedDex.isFile || sha256(stagedDex) != manifest.dexSha256.lowercase() || stagedDex.canWrite()) {
+            stagedDex.delete()
+            val temporaryDex = File(optimized, "plugin.dex.tmp")
+            temporaryDex.delete()
+            dex.copyTo(temporaryDex, overwrite = true)
+            require(sha256(temporaryDex) == manifest.dexSha256.lowercase()) {
+                "Staged engine DEX checksum mismatch."
+            }
+            check(temporaryDex.setReadable(true, true) && temporaryDex.setWritable(false, true) && !temporaryDex.canWrite()) {
+                "Cannot make staged engine DEX read-only."
+            }
+            check(temporaryDex.renameTo(stagedDex)) { "Cannot publish staged engine DEX." }
+        }
+        require(stagedDex.isFile && !stagedDex.canWrite() && sha256(stagedDex) == manifest.dexSha256.lowercase()) {
+            "Staged engine DEX is writable or has an invalid checksum."
+        }
         val loader = DexClassLoader(
-            dex.absolutePath,
+            stagedDex.absolutePath,
             optimized.absolutePath,
             nativeDirectory.absolutePath,
             KojoEnginePlugin::class.java.classLoader,
