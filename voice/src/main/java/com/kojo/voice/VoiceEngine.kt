@@ -15,7 +15,7 @@ enum class VoiceProvider { PIPER }
 enum class VoiceMode { PIPER }
 
 object HybridProviderPolicy {
-    fun choose(piperAvailable: Boolean): VoiceProvider = VoiceProvider.PIPER
+    fun choose(): VoiceProvider = VoiceProvider.PIPER
 }
 
 data class VoiceSettings(
@@ -71,6 +71,8 @@ class KojoVoiceEngine(context: Context) : AutoCloseable {
     private var settings = VoiceSettings()
     private var stateCallback: (VoicePlaybackState) -> Unit = {}
     private var providerCallback: (VoiceProvider) -> Unit = {}
+    @Volatile var lastError: String? = null
+        private set
     @Volatile var activeProvider: VoiceProvider? = null
         private set
 
@@ -124,7 +126,6 @@ class KojoVoiceEngine(context: Context) : AutoCloseable {
         queue.clear()
         current = null
         piper.stop()
-        android.stop()
         stateCallback(VoicePlaybackState.IDLE)
     }
 
@@ -137,7 +138,7 @@ class KojoVoiceEngine(context: Context) : AutoCloseable {
         }
         current = next
         val token = generation
-        when (HybridProviderPolicy.choose(piper.isAvailable())) {
+        when (HybridProviderPolicy.choose()) {
             VoiceProvider.PIPER -> usePiper(next, token)
         }
     }
@@ -157,6 +158,7 @@ class KojoVoiceEngine(context: Context) : AutoCloseable {
             onError = { error ->
                 if (token == generation) {
                     activeProvider = null
+                    lastError = error.message ?: "Piper speech synthesis failed."
                     stateCallback(VoicePlaybackState.ERROR)
                     finishCurrent(VoicePlaybackState.ERROR, token)
                 }
