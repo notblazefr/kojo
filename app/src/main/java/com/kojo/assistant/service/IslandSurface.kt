@@ -8,6 +8,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.os.SystemClock
 import android.widget.FrameLayout
+import android.view.View
 import com.kojo.assistant.island.anim.IslandAnimation
 import com.kojo.assistant.island.anim.IslandEffectRenderer
 import com.kojo.assistant.island.anim.IslandPalette
@@ -45,7 +46,7 @@ class IslandSurface(context: Context) : FrameLayout(context) {
         setWillNotDraw(false)
         clipChildren = false
         clipToPadding = false
-        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
     }
 
     fun setExpandedHeight(height: Int) {
