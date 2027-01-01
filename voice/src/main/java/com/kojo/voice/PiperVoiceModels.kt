@@ -1,13 +1,6 @@
 package com.kojo.voice
 
 import android.content.Context
-import com.k2fsa.sherpa.onnx.GenerationConfig
-import com.k2fsa.sherpa.onnx.OfflineTts
-import com.k2fsa.sherpa.onnx.OfflineTtsConfig
-import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
-import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
-import com.github.csukuangfj.piper.phonemize.piperPhonemizeInitialize
-import com.github.csukuangfj.piper.phonemize.piperPhonemizeText
 import java.io.File
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
@@ -171,35 +164,18 @@ class PiperVoiceModelManager(context: Context) {
 
     fun modelDirectory(quality: PiperVoiceQuality): File = File(root, quality.directoryName)
 
-    fun createTts(quality: PiperVoiceQuality, numThreads: Int = 1): OfflineTts {
+    fun createEngine(quality: PiperVoiceQuality, numThreads: Int = 1): PiperEngineSession {
         check(installed(quality)) { "Piper ${quality.label.lowercase()} voice is not installed." }
-        return createTtsFrom(modelDirectory(quality), quality.modelFile, numThreads)
+        return BundledSherpaPiperEngineBackend(appContext).open(modelDirectory(quality), quality.modelFile, numThreads)
     }
 
-    fun createTts(speaker: PiperSpeaker, numThreads: Int = 1): OfflineTts {
+    fun createEngine(speaker: PiperSpeaker, numThreads: Int = 1): PiperEngineSession {
         check(installed(speaker)) { "Piper ${speaker.label} voice is not installed." }
-        return createTtsFrom(speakerDirectory(speaker), speaker.modelFile, numThreads)
+        return BundledSherpaPiperEngineBackend(appContext).open(speakerDirectory(speaker), speaker.modelFile, numThreads)
     }
 
-    internal fun createTtsFrom(dir: File, modelFile: String, numThreads: Int = 1): OfflineTts {
-        // Sherpa 2.x ignores VITS dataDir. Piper text must be phonemized separately.
-        PiperTextPhonemizer.initialize(appContext)
-        val vits = OfflineTtsVitsModelConfig(
-            model = File(dir, modelFile).absolutePath,
-            tokens = File(dir, "tokens.txt").absolutePath,
-        )
-        val modelConfig = OfflineTtsModelConfig(
-            vits = vits,
-            numThreads = numThreads.coerceIn(1, 2),
-            debug = false,
-            provider = "cpu",
-        )
-        val config = OfflineTtsConfig(
-            model = modelConfig,
-            maxNumSentences = 1,
-        )
-        return OfflineTts(config = config)
-    }
+    internal fun createEngineFrom(dir: File, modelFile: String, numThreads: Int = 1): PiperEngineSession =
+        BundledSherpaPiperEngineBackend(appContext).open(dir, modelFile, numThreads)
 
     internal fun locateModelDirectory(root: File, quality: PiperVoiceQuality): File? {
         if (File(root, quality.directoryName).isDirectory) return File(root, quality.directoryName)
@@ -259,16 +235,9 @@ class PiperVoiceModelManager(context: Context) {
         }
         check(File(staged, "espeak-ng-data").isDirectory) { "Missing folder: espeak-ng-data" }
 
-        val engine = createTtsFrom(staged, quality.modelFile, 1)
-        try {
-            val phonemes = PiperTextPhonemizer.phonemize(engine, "Ready.")
-            val audio = engine.generateWithConfig(
-                "",
-                GenerationConfig(phonemeCodepoints = phonemes).apply { sid = 0; speed = 1f },
-            )
+        createEngineFrom(staged, quality.modelFile, 1).use { engine ->
+            val audio = engine.synthesize("Ready.", 1f)
             check(audio.samples.isNotEmpty()) { "Piper loaded the model but produced no audio." }
-        } finally {
-            engine.release()
         }
 
         onStage(InstallStage.INSTALLING)
@@ -306,16 +275,9 @@ class PiperVoiceModelManager(context: Context) {
             check(file.isFile && file.length() > 0L) { "Missing or empty file: $name" }
         }
         check(File(staged, "espeak-ng-data").isDirectory) { "Missing folder: espeak-ng-data" }
-        val engine = createTtsFrom(staged, speaker.modelFile, 1)
-        try {
-            val phonemes = PiperTextPhonemizer.phonemize(engine, "Ready.")
-            val audio = engine.generateWithConfig(
-                "",
-                GenerationConfig(phonemeCodepoints = phonemes).apply { sid = 0; speed = 1f },
-            )
+        createEngineFrom(staged, speaker.modelFile, 1).use { engine ->
+            val audio = engine.synthesize("Ready.", 1f)
             check(audio.samples.isNotEmpty()) { "Piper voice failed its audio test." }
-        } finally {
-            engine.release()
         }
         onStage(InstallStage.INSTALLING)
         root.mkdirs()
