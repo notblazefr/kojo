@@ -1,6 +1,8 @@
 name: KOJO Signed Release Build
 
 on:
+  push:
+    branches: ["feat/kojo-island-animations-jan1-baseline"]
   workflow_dispatch:
 
 permissions:
@@ -38,6 +40,7 @@ jobs:
         shell: bash
         env:
           KOJO_KEYSTORE_BASE64: ${{ secrets.KOJO_KEYSTORE_BASE64 }}
+          KOJO_KEYSTORE_PASSWORD: ${{ secrets.KOJO_KEYSTORE_PASSWORD }}
         run: |
           test -n "$KOJO_KEYSTORE_BASE64" || { echo "::error::KOJO_KEYSTORE_BASE64 is not configured"; exit 1; }
           printf '%s' "$KOJO_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/kojo-release.p12"
