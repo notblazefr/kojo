@@ -2,7 +2,7 @@ name: KOJO V2 Android CI
 
 on:
   push:
-    branches: ["feat/kojo-v2-ui", "feat/kojo-electric-border", "feat/kojo-plasma-orb", "feat/kojo-reference-orb", "feat/kojo-activation-themes", "feat/kojo-home-interaction", "feat/kojo-floating-orb", "feat/kojo-floating-orb-polish", "feat/kojo-floating-orb-alignment-fix", "feat/kojo-overlay-host-cleanup", "feat/kojo-floating-button-types", "feat/kojo-voice-engine", "fix/kojo-island-speech-lifecycle", "feat/kojo-piper-voice-downloads", "fix/kojo-piper-voice-selection", "feat/kojo-model-import-export", "fix/kojo-speech-island-sync", "feat/kojo-island-task-panel", "fix/kojo-model-export-picker", "feat/kojo-island-animations-jan1-baseline"]
+    branches: ["feat/kojo-v2-ui", "feat/kojo-electric-border", "feat/kojo-plasma-orb", "feat/kojo-reference-orb", "feat/kojo-activation-themes", "feat/kojo-home-interaction", "feat/kojo-floating-orb", "feat/kojo-floating-orb-polish", "feat/kojo-floating-orb-alignment-fix", "feat/kojo-overlay-host-cleanup", "feat/kojo-floating-button-types", "feat/kojo-voice-engine", "fix/kojo-island-speech-lifecycle", "feat/kojo-piper-voice-downloads", "fix/kojo-piper-voice-selection", "feat/kojo-model-import-export", "fix/kojo-speech-island-sync", "feat/kojo-island-task-panel", "fix/kojo-model-export-picker", "feat/kojo-island-animations-jan1-baseline", "maintenance/**", "integration/**", "kojo/**"]
   workflow_dispatch:
 
 concurrency:
