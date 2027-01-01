@@ -85,6 +85,7 @@ class KojoVoiceEngine(context: Context) : AutoCloseable {
         replaceQueue: Boolean = true,
     ) {
         if (!settings.enabled) return
+        lastError = null
         val chunks = SpeechText.chunks(text)
         if (chunks.isEmpty()) return
         this.settings = settings
