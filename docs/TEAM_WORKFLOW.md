@@ -2,33 +2,21 @@
 
 This guide applies when more than one developer or AI assistant is contributing to KOJO.
 
-## Current collaboration split
+## Shared collaboration model
 
-The split is by feature ownership to reduce overlapping edits. It is a working assignment, not a permanent restriction; coordinate before changing ownership.
+KOJO is developed collaboratively by the project owner and contributing developers/AI assistants. Work is coordinated by feature and current task, not by permanent ownership of a person or assistant.
 
-### Primary KOJO maintainer (current ChatGPT/GitHub workflow)
-
-Owns:
-- Platform-independent command parsing, command models, validation, and core tests in `core/`.
-- Android command execution and device integrations in `platform/`.
-- Command pipeline integration, speech-to-command behavior, and shared app lifecycle wiring in `app/ui/commands/`, `CommandActivity.kt`, and `MainActivity.kt`.
-- Safety rules, command catalog, architecture decisions, CI/build integration, and AI/API integration planning and implementation.
-- Reviewing integration PRs and keeping the decision log and architecture docs accurate.
-
-### Second developer
-
-Owns:
-- Floating activation button and overlay presentation in `app/.../service/KojoOverlayService.kt`.
-- Visual/UI work in `app/.../ui/home/`, `app/.../ui/permissions/`, `app/.../ui/components/`, and `app/.../ui/theme/`.
-- UI polish, accessibility of the interface, overlay layout/drag behavior, and UI-focused device test notes.
-- Proposing improvements to the Dynamic Island-style status presentation. Coordinate changes to the status/command contract before editing command-flow code.
-
-The second developer should not independently change `core/`, `platform/`, `CommandScreen.kt`, `CommandActivity.kt`, `MainActivity.kt`, manifests, Gradle files, or GitHub Actions unless the maintainers agree first. The primary maintainer should not make UI/overlay changes in the second developer's owned files without coordinating.
+1. Either contributor may take the next agreed task. Before editing, inspect the latest repository state, open PRs, and recent commits.
+2. The active task owner states the intended behavior, files likely to change, and acceptance checks.
+3. Coordinate before editing files that another open PR or active task is also changing, especially shared overlay, navigation, command, manifest, Gradle, and CI files.
+4. Prefer one agreed integration baseline and small feature branches. Do not assume an older primary-work or UI branch is the latest base.
+5. Keep changes focused and preserve existing working behavior. The other contributor reviews the diff and test evidence before integration.
+6. A successful CI build is not proof of device behavior. Keep device-only acceptance checks explicitly pending until tested.
 
 ## Branch and pull-request rules
 
-1. Never work directly on `main` or another person's feature branch.
-2. Start a personal feature branch from the agreed integration base. For the current floating-assistant milestone, coordinate the base with the maintainers; the intended integration target is `phase-1/floating-assistant-experience`.
+1. Do not work directly on `main` or another contributor's feature branch unless explicitly agreed.
+2. Start a descriptive feature or maintenance branch from the latest agreed integration baseline. Confirm the base with the other contributor before branching.
 3. Use a descriptive branch name, for example `feature/ui-overlay-polish` or `feature/permissions-screen`.
 4. Open a pull request into the agreed integration branch. Keep it draft until the work builds and the author has checked the diff.
 5. Do not merge a PR without explicit agreement from the project owner.
@@ -70,4 +58,4 @@ The second developer should not independently change `core/`, `platform/`, `Comm
 
 When a contributor uses a separate AI assistant, give it the prompt below and ask it to follow this guide:
 
-> You are contributing to KOJO, an existing Kotlin Android voice-assistant project in the private GitHub repository `notblazefr/kojo`. Work through GitHub and GitHub Actions; do not assume Android Studio or a local Android SDK is available. First inspect the current repository branch, open PRs, README, and relevant docs. Treat repository documentation and current code as the source of truth, not guesses or stale chat history. You are the second developer and your assigned ownership is the floating activation/overlay service and UI presentation: `app/.../service/KojoOverlayService.kt`, `app/.../ui/home/`, `app/.../ui/permissions/`, `app/.../ui/components/`, and `app/.../ui/theme/`. Do not independently edit `core/`, `platform/`, `CommandScreen.kt`, `CommandActivity.kt`, `MainActivity.kt`, manifests, Gradle files, or CI workflows without first coordinating with the primary maintainer. Create your own feature branch from the integration base agreed by the project owner; for the current milestone the intended PR target is `phase-1/floating-assistant-experience`. Never work directly on main or another contributor's branch, and never merge your PR. Keep changes focused, preserve existing interfaces, and ask before changing shared contracts. Wake-word activation is explicitly deferred; do not implement it. Do not add Accessibility Service in this phase. Preserve microphone, call/lock-screen, overlay-permission, and emergency-call safety requirements. Before significant work, explain the plan, touched files, and acceptance checks. Run tests/build/lint through GitHub Actions and report exact results; do not claim device behavior is verified unless it was tested on a real Android device. Update relevant docs in your PR and include a clear summary, tests, device checks, and limitations. If a requirement conflicts with current code or documentation, stop and ask the project owner rather than silently changing project scope.
+> You are contributing to KOJO, an existing Kotlin Android voice-assistant project in the GitHub repository `notblazefr/kojo`. Work through GitHub and GitHub Actions; do not assume Android Studio or a local Android SDK is available. First inspect the current repository branch, open PRs, README, and relevant docs. Treat repository documentation and current code as the source of truth, not guesses or stale chat history. You are one of the contributors working collaboratively on KOJO. There is no permanent feature ownership split. Inspect the latest repository state, open PRs, and recent commits first. Coordinate overlapping edits before changing shared files such as the overlay service, command flow, navigation, manifests, Gradle files, and CI workflows. Create a descriptive feature branch from the latest integration baseline agreed with the other contributor. Do not work directly on main or another contributor's branch, and never merge your PR. Keep changes focused, preserve existing interfaces, and ask before changing shared contracts. Wake-word activation is explicitly deferred; do not implement it. Do not add Accessibility Service in this phase. Preserve microphone, call/lock-screen, overlay-permission, and emergency-call safety requirements. Before significant work, explain the plan, touched files, and acceptance checks. Run tests/build/lint through GitHub Actions and report exact results; do not claim device behavior is verified unless it was tested on a real Android device. Update relevant docs in your PR and include a clear summary, tests, device checks, and limitations. If a requirement conflicts with current code or documentation, stop and ask the project owner rather than silently changing project scope.

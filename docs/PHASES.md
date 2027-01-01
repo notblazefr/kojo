@@ -15,7 +15,7 @@ For each phase, follow this loop before moving on:
 Do not silently skip a failed check or treat an untested feature as verified.
 
 ## Phase 0 — Foundation and technical decisions
-**Status: In progress (planning baseline).**
+**Status: Implemented; documentation and baseline reconciliation remain.**
 
 1. Inspect repository state and establish the agreed three-module Android structure (`app`, `core`, `platform`), following [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 2. Confirm supported Android versions and minimum SDK.
@@ -33,7 +33,7 @@ Do not silently skip a failed check or treat an untested feature as verified.
 **Exit criteria:** clean project build; documented Android baseline and dependencies; repeatable test workflow; initial native command behavior agreed and per-command Android API/permission mapping validated; debug APK produced and tested on the Android 12 phone.
 
 ## Phase 1 — Native Android control
-**Status: Not started.**
+**Status: Implemented in the current codebase; full device acceptance and regression coverage remain.**
 
 1. Build the app shell and basic settings/status UI.
 2. Implement a command model and registry independent of the UI.
@@ -45,7 +45,7 @@ Do not silently skip a failed check or treat an untested feature as verified.
 **Exit criteria:** initial agreed commands work without Accessibility Service; permission denial and unsupported actions fail safely.
 
 ## Phase 2 — Voice engine
-**Status: Not started.**
+**Status: Implemented in the current codebase, including speech recognition and speech output; performance and device verification remain.**
 
 1. Implement push-to-talk input.
 2. Integrate speech-to-text and show recognized transcripts.
@@ -58,7 +58,7 @@ Do not silently skip a failed check or treat an untested feature as verified.
 **Exit criteria:** push-to-talk works end-to-end; supported commands can be spoken and receive spoken feedback; wake-word support is verified on target devices or its limitations are documented.
 
 ## Phase 3 — Hybrid intelligence and AI API
-**Status: Planned.**
+**Status: Planned / not yet implemented.**
 
 1. Define a strict, versioned intent/action schema with typed parameters.
 2. Run deterministic local matching first for known commands.
@@ -76,7 +76,7 @@ Do not silently skip a failed check or treat an untested feature as verified.
 **Why here?** The app first needs a stable transcript-to-command pipeline and a defined action vocabulary. AI can then translate unfamiliar phrasing into known intents instead of being wired directly into unfinished device-control code.
 
 ## Phase 4 — Accessibility Service
-**Status: Deferred / Not started.**
+**Status: Deferred / not started.**
 
 1. Identify use cases native APIs/intents cannot support.
 2. Design explicit opt-in onboarding and explain the powerful access involved.
@@ -89,7 +89,7 @@ Do not silently skip a failed check or treat an untested feature as verified.
 **Exit criteria:** user explicitly enables the service; only documented interactions run; user can disable it; limitations and failures are visible.
 
 ## Phase 5 — Advanced release hardening
-**Status: Not started.**
+**Status: In progress.** Current work includes integration cleanup, CI reliability, model integrity, compatibility, performance, privacy, and device acceptance.
 
 1. Review privacy disclosures, permissions, and data retention.
 2. Run compatibility, performance, battery, and accessibility checks.
@@ -103,3 +103,10 @@ Do not silently skip a failed check or treat an untested feature as verified.
 ## Future — Full edition (deferred)
 
 Potential work: rich AI conversations, persistent conversational memory, user-defined routines, multi-step task planning, and more advanced automation. These need separate product and privacy decisions.
+
+
+## Current implementation notes
+
+The repository now contains four Gradle modules: `app`, `core`, `platform`, and `voice`. The app includes the floating assistant and Dynamic Island-style UI, command history, configurable themes/orbs, voice settings, and model management. The voice module contains Piper speech-output support. Offline speech recognition and native command handling are also present. These implementation notes do not imply that every feature has passed real-device acceptance; use the current CI run and device test record as evidence.
+
+The offline command guide exists on the `kojo/primary-work` line but is not yet present in the newest UI/voice baseline. Reconcile it as a focused integration change rather than merging old branches wholesale.

@@ -1,10 +1,10 @@
 # KOJO Architecture Guide
 
-This describes the intended architecture, not components already implemented. Keep voice input, interpretation, validation, and Android execution independently testable.
+This guide describes the current architecture and intended boundaries. Some components are implemented while AI interpretation and Accessibility interaction remain future work. Keep voice input, interpretation, validation, and Android execution independently testable.
 
-## Initial module boundaries
+## Current module boundaries
 
-The starting project uses three modules: `app`, `core`, and `platform`. Their responsibilities and dependency rules are documented in [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md). Add a dedicated `voice` module when voice-engine implementation begins, rather than creating it prematurely.
+The project currently uses four modules: `app`, `core`, `platform`, and `voice`. Their responsibilities and dependency rules are documented in [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md). Speech output is in `voice`; speech recognition remains in `app` for now and should only move through a separately scoped change.
 
 ## High-level flow
 
