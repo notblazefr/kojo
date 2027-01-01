@@ -145,7 +145,11 @@ class PiperVoiceModelManager(context: Context) {
 
     fun activate(quality: PiperVoiceQuality): Boolean {
         if (!installed(quality)) return false
-        preferences.edit().putString(KEY_SELECTED, quality.id).apply()
+        preferences.edit()
+            .putString(KEY_SELECTED, quality.id)
+            .putString(KEY_SELECTED_SPEAKER, PiperSpeaker.LESSAC.slug)
+            .putLong(KEY_REVISION, revision() + 1L)
+            .apply()
         return true
     }
 
@@ -154,6 +158,9 @@ class PiperVoiceModelManager(context: Context) {
         if (preferences.getString(KEY_SELECTED, null) == quality.id) {
             preferences.edit().remove(KEY_SELECTED).apply()
         }
+        if (quality == PiperVoiceQuality.MEDIUM &&
+            preferences.getString(KEY_SELECTED_SPEAKER, null) == PiperSpeaker.LESSAC.slug
+        ) preferences.edit().remove(KEY_SELECTED_SPEAKER).putLong(KEY_REVISION, revision() + 1L).apply()
     }
 
     fun modelDirectory(quality: PiperVoiceQuality): File = File(root, quality.directoryName)
@@ -271,6 +278,7 @@ class PiperVoiceModelManager(context: Context) {
                 check(
                     preferences.edit()
                         .putString(KEY_SELECTED, quality.id)
+                        .putString(KEY_SELECTED_SPEAKER, PiperSpeaker.LESSAC.slug)
                         .putLong(KEY_REVISION, nextRevision)
                         .commit()
                 ) { "Couldn't activate the voice." }
