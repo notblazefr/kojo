@@ -10,6 +10,7 @@ enum class IslandAnimation(val id: String, val title: String, val subtitle: Stri
     STATIC("static", "Static", "No animation");
 
     companion object {
+        const val KEY = "island_animation"
         val DEFAULT = PLASMA_FLOW
 
         /** Accepts new ids and the old names (any case, spaces or underscores). */
