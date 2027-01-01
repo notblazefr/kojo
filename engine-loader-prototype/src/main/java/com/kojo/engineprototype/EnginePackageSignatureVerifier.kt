@@ -13,7 +13,7 @@ import java.security.Signature
  */
 object EnginePackageSignatureVerifier {
     private const val SIGNATURE_ALGORITHM = "SHA256withECDSA"
-    private const val DOMAIN = "KOJO-ENGINE-PACKAGE-MANIFEST-V1"
+    private const val DOMAIN = "KOJO-ENGINE-PACKAGE-MANIFEST-V2"
 
     @JvmStatic
     fun verify(
@@ -42,6 +42,8 @@ object EnginePackageSignatureVerifier {
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { out ->
             out.writeUTF(DOMAIN)
+            out.writeUTF(manifest.engineId)
+            out.writeUTF(manifest.engineVersion)
             out.writeInt(manifest.hostApiVersion)
             out.writeUTF(manifest.entryPoint)
             out.writeUTF(manifest.dexFile)
