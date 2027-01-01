@@ -2,18 +2,33 @@ package com.kojo.engineprototype
 
 import java.io.File
 import java.nio.file.Files
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EnginePackagePathTest {
     @Test
-    fun canonicalChildCheckRejectsTraversal() {
+    fun resolvesOnlyChildrenInsidePackageRoot() {
         val root = Files.createTempDirectory("kojo-engine-root").toFile().canonicalFile
         try {
-            val outside = File(root.parentFile, "outside.dex").canonicalFile
-            assertFalse(outside.toPath().startsWith(root.toPath()))
-            assertTrue(File(root, "engine.dex").canonicalFile.toPath().startsWith(root.toPath()))
+            val child = EnginePackageFiles.resolveChild(root, "payload/engine.dex")
+            assertEquals(File(root, "payload/engine.dex").canonicalFile, child)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsTraversalAndAbsolutePaths() {
+        val root = Files.createTempDirectory("kojo-engine-root").toFile().canonicalFile
+        try {
+            assertFalse(runCatching {
+                EnginePackageFiles.resolveChild(root, "../outside.dex")
+            }.isSuccess)
+            assertFalse(runCatching {
+                EnginePackageFiles.resolveChild(root, File(root.parentFile, "outside.dex").absolutePath)
+            }.isSuccess)
         } finally {
             root.deleteRecursively()
         }
@@ -21,9 +36,9 @@ class EnginePackagePathTest {
 
     @Test
     fun nativeLibraryNamesMustBeSharedObjects() {
-        val valid = Regex("lib[A-Za-z0-9_.-]+\\.so")
-        assertTrue(valid.matches("libsherpa-onnx-jni.so"))
-        assertFalse(valid.matches("../libbad.so"))
-        assertFalse(valid.matches("libbad.dll"))
+        assertTrue(EnginePackageFiles.isNativeLibraryName("libsherpa-onnx-jni.so"))
+        assertFalse(EnginePackageFiles.isNativeLibraryName("../libbad.so"))
+        assertFalse(EnginePackageFiles.isNativeLibraryName("libbad.dll"))
+        assertFalse(EnginePackageFiles.isNativeLibraryName("libbad.so/../../escape"))
     }
 }
