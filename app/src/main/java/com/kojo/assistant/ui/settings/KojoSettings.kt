@@ -7,6 +7,8 @@ import com.kojo.voice.VoiceSettings
 import com.kojo.voice.VoiceMode
 import com.kojo.voice.PiperVoiceModelManager
 import com.kojo.voice.PiperVoiceQuality
+import com.kojo.voice.PiperSpeaker
+import com.kojo.voice.PiperSpeakerInstaller
 import com.kojo.voice.PiperInstaller
 import com.kojo.voice.InstallStage
 import com.kojo.voice.PiperImportStatus
@@ -186,6 +188,16 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     }
                     val piperModels = remember(context) { PiperVoiceModelManager(context) }
                     var modelRevision by remember { mutableIntStateOf(0) }
+                    var speakerInstall by remember { mutableStateOf(PiperSpeakerInstaller.state) }
+                    DisposableEffect(Unit) {
+                        val stop = PiperSpeakerInstaller.observe { state ->
+                            mainHandler.post {
+                                speakerInstall = state
+                                if (state.stage == InstallStage.COMPLETED) modelRevision++
+                            }
+                        }
+                        onDispose { stop() }
+                    }
                     var backupBusy by remember { mutableStateOf(PiperImportStatus.state.busy) }
                     var backupStatus by remember { mutableStateOf(PiperImportStatus.state.message) }
                     val mainHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
@@ -216,6 +228,9 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                         onDispose { stop() }
                     }
                     val installRunning = install.stage in setOf(
+                        InstallStage.DOWNLOADING, InstallStage.DOWNLOADED, InstallStage.EXTRACTING,
+                        InstallStage.VALIDATING, InstallStage.INSTALLING, InstallStage.ACTIVATING,
+                    ) || speakerInstall.stage in setOf(
                         InstallStage.DOWNLOADING, InstallStage.DOWNLOADED, InstallStage.EXTRACTING,
                         InstallStage.VALIDATING, InstallStage.INSTALLING, InstallStage.ACTIVATING,
                     )
@@ -426,8 +441,107 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                         }
                         HorizontalDivider()
                     }
+                    Text("Piper speaker · Medium quality", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        piperModels.selectedQuality()?.let { "Active offline voice: Lessac · ${it.label}" }
+                        "Choose the actual speaker voice. Each model is downloaded separately (about 64 MB) and can be kept, activated or deleted independently.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    PiperSpeaker.entries.forEach { speaker ->
+                        val installedSpeaker = remember(modelRevision) { piperModels.installed(speaker) }
+                        val selectedSpeaker = remember(modelRevision) { piperModels.selectedSpeaker() == speaker }
+                        Column(
+                            Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(speaker.label, style = MaterialTheme.typography.bodyLarge)
+                                    Text(
+                                        when (speaker) {
+                                            PiperSpeaker.LESSAC -> "American English · existing Lessac voice"
+                                            PiperSpeaker.AMY -> "American English · female voice"
+                                            PiperSpeaker.HFC_FEMALE -> "American English · female voice"
+                                            PiperSpeaker.RYAN -> "American English · male voice"
+                                        },
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (selectedSpeaker) Text("✓ Active", color = MaterialTheme.colorScheme.primary)
+                                else if (installedSpeaker) Text("Downloaded", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (speakerInstall.speaker == speaker) {
+                                when (speakerInstall.stage) {
+                                    InstallStage.DOWNLOADING -> {
+                                        LinearProgressIndicator(
+                                            progress = { speakerInstall.percent / 100f },
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                        Text("Downloading… ${speakerInstall.percent}%", fontSize = 12.sp)
+                                    }
+                                    InstallStage.DOWNLOADED, InstallStage.EXTRACTING, InstallStage.VALIDATING,
+                                    InstallStage.INSTALLING, InstallStage.ACTIVATING -> {
+                                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                        Text(speakerInstall.message, fontSize = 12.sp)
+                                    }
+                                    InstallStage.FAILED -> Text(
+                                        speakerInstall.message, color = MaterialTheme.colorScheme.error, fontSize = 12.sp,
+                                    )
+                                    InstallStage.CANCELLED -> Text(speakerInstall.message, fontSize = 12.sp)
+                                    InstallStage.COMPLETED -> Text(
+                                        "Installed and activated.", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp,
+                                    )
+                                    InstallStage.IDLE -> Unit
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = {
+                                        voiceError = ""
+                                        PiperSpeakerInstaller.start(context, speaker)
+                                    },
+                                    enabled = !installRunning && !installedSpeaker,
+                                ) {
+                                    Text(
+                                        when {
+                                            installedSpeaker -> "Downloaded"
+                                            speakerInstall.speaker == speaker && speakerInstall.stage == InstallStage.FAILED -> "Retry"
+                                            speakerInstall.speaker == speaker && speakerInstall.stage == InstallStage.DOWNLOADING -> "Downloading"
+                                            else -> "Download"
+                                        }
+                                    )
+                                }
+                                if (speakerInstall.speaker == speaker && speakerInstall.stage == InstallStage.DOWNLOADING) {
+                                    TextButton(onClick = { PiperSpeakerInstaller.cancel() }) { Text("Cancel") }
+                                }
+                                if (installedSpeaker && !selectedSpeaker) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            piperModels.activate(speaker)
+                                            prefs.edit().putString(VoicePreferences.KEY_MODE, VoiceMode.PIPER.name).apply()
+                                            voiceMode = VoiceMode.PIPER
+                                            modelRevision++
+                                        },
+                                        enabled = !installRunning,
+                                    ) { Text("Apply") }
+                                }
+                                if (installedSpeaker) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            piperModels.delete(speaker)
+                                            modelRevision++
+                                        },
+                                        enabled = !installRunning && !selectedSpeaker,
+                                    ) { Text("Delete") }
+                                }
+                            }
+                        }
+                        HorizontalDivider()
+                    }
+                    Text(
+                        piperModels.selectedSpeaker()?.let { "Active Piper speaker: ${it.label} · Medium" }
+                            ?: piperModels.selectedQuality()?.let { "Active legacy Lessac · ${it.label}" }
                             ?: "No Piper voice installed. Download a model to use Piper.",
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -435,7 +549,8 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     ThemedRow(
                         "Selected engine",
                         if (voiceMode == VoiceMode.ANDROID_TTS) "Android TTS"
-                        else piperModels.selectedQuality()?.let { "Piper · Lessac · ${it.label}" }
+                        else piperModels.selectedSpeaker()?.let { "Piper · ${it.label} · Medium" }
+                            ?: piperModels.selectedQuality()?.let { "Piper · Lessac · ${it.label}" }
                             ?: "Piper unavailable; Android TTS fallback",
                     )
                     Text("Speech speed · ${"%.1f".format(speed)}×")
