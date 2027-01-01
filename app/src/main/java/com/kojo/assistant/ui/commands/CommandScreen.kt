@@ -163,6 +163,11 @@ fun CommandScreen(
             onState = { next ->
                 handler.post {
                     speechState = next
+                    if (next == VoicePlaybackState.ERROR) {
+                        val detail = voiceEngine.lastError ?: "Piper speech synthesis failed."
+                        status = "Piper voice error: $detail"
+                        displayedStatus = status
+                    }
                     if (next == VoicePlaybackState.IDLE || next == VoicePlaybackState.ERROR) {
                         if (pendingSpeechResponses.isNotEmpty()) {
                             // Keep the current Island content locked during the pause.
@@ -190,7 +195,11 @@ fun CommandScreen(
                             action = KojoOverlayService.ACTION_STATUS
                             putExtra(KojoOverlayService.EXTRA_STATUS, overlayText)
                             putExtra(KojoOverlayService.EXTRA_SESSION_ID, sessionId)
-                            putExtra(KojoOverlayService.EXTRA_BRIEF, activeSpeechText.take(150))
+                            putExtra(
+                                KojoOverlayService.EXTRA_BRIEF,
+                                if (next == VoicePlaybackState.ERROR) (voiceEngine.lastError ?: "Piper speech synthesis failed.").take(150)
+                                else activeSpeechText.take(150),
+                            )
                         })
                     }
                 }
