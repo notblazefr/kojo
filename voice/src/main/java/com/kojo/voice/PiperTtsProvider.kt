@@ -84,7 +84,7 @@ class PiperTtsProvider(context: Context) : SpeechOutputProvider {
                         AudioFormat.ENCODING_PCM_16BIT,
                     )
                     check(minBuffer > 0) { "Piper audio format is not supported on this device." }
-                    output = AudioTrack.Builder()
+                    val track = AudioTrack.Builder()
                         .setAudioAttributes(
                             AudioAttributes.Builder()
                                 .setUsage(AudioAttributes.USAGE_ASSISTANT)
@@ -101,19 +101,20 @@ class PiperTtsProvider(context: Context) : SpeechOutputProvider {
                         .setBufferSizeInBytes(maxOf(minBuffer, 64 * 1024))
                         .setTransferMode(AudioTrack.MODE_STREAM)
                         .build()
-                    activeTrack = output
+                    output = track
+                    activeTrack = track
                     if (token.get() || closed.get()) return@execute
                     onStarted()
-                    output.play()
+                    track.play()
                     var offset = 0
                     while (offset < pcm.size && !token.get() && !closed.get()) {
                         val count = minOf(4096, pcm.size - offset)
-                        val written = output.write(pcm, offset, count, AudioTrack.WRITE_BLOCKING)
+                        val written = track.write(pcm, offset, count, AudioTrack.WRITE_BLOCKING)
                         if (token.get() || closed.get()) break
                         check(written > 0) { "Piper audio playback stopped while writing." }
                         offset += written
                     }
-                    while (!token.get() && !closed.get() && output.playbackHeadPosition < pcm.size) {
+                    while (!token.get() && !closed.get() && track.playbackHeadPosition < pcm.size) {
                         Thread.sleep(12L)
                     }
                     if (!token.get() && !closed.get()) onFinished()
