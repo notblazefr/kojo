@@ -105,6 +105,7 @@ fun CommandScreen(
     var transcript by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Type a command or use offline voice input.") }
     var displayedStatus by remember { mutableStateOf("Type a command or use offline voice input.") }
+    var homeSubmissionPending by remember { mutableStateOf(false) }
     var listening by remember { mutableStateOf(false) }
     var pendingCommand by remember { mutableStateOf<KojoCommand?>(null) }
     var pendingListen by remember { mutableStateOf(false) }
@@ -628,12 +629,20 @@ fun CommandScreen(
                 transcript = transcript,
                 status = displayedStatus,
                 send = { text ->
+                    if (homeSubmissionPending || text.isBlank()) return@HomeAssistant
+                    homeSubmissionPending = true
                     // A fresh typed command takes priority over any queued or active reply.
                     stopSpeech()
                     endSession()
                     transcript = text
                     status = "Processing command…"
-                    handler.postDelayed({ handleText(text) }, 220L)
+                    handler.postDelayed({
+                        try {
+                            handleText(text)
+                        } finally {
+                            homeSubmissionPending = false
+                        }
+                    }, 220L)
                 },
                 startVoice = { startAndroidVoice() },
                 endVoice = { endSession() },
