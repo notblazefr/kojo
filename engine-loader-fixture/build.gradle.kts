@@ -25,8 +25,49 @@ dependencies {
     compileOnly(project(":engine-loader-prototype"))
 }
 
-tasks.register("exportEngineFixture") {
+val fixtureOutput = layout.buildDirectory.dir("generated/engine-fixture")
+val fixtureAar = layout.buildDirectory.file("outputs/aar/engine-loader-fixture-debug.aar")
+val fixtureClassesJar = layout.buildDirectory.file("generated/engine-fixture/classes.jar")
+val fixtureDexOutput = layout.buildDirectory.dir("generated/engine-fixture/dex")
+val androidSdk = File(
+    System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
+        ?: error("ANDROID_HOME or ANDROID_SDK_ROOT must be set")
+)
+
+tasks.register<JavaExec>("convertFixtureClassesToDex") {
     dependsOn("assembleDebug")
+    val d8Jar = File(androidSdk, "build-tools/36.0.0/lib/d8.jar")
+    val androidJar = File(androidSdk, "platforms/android-37.1/android.jar")
+    classpath = files(d8Jar)
+    mainClass.set("com.android.tools.r8.D8")
+    val d8Arguments = mutableListOf(
+        "--min-api", "29",
+        "--lib", androidJar.absolutePath,
+        "--output", fixtureDexOutput.get().asFile.absolutePath,
+        fixtureClassesJar.get().asFile.absolutePath
+    )
+    configurations.getByName("debugCompileClasspath").files.forEach { dependency ->
+        d8Arguments.add(d8Arguments.size - 2, "--classpath")
+        d8Arguments.add(d8Arguments.size - 2, dependency.absolutePath)
+    }
+    args(d8Arguments)
+    doFirst {
+        check(d8Jar.isFile) { "D8 not found at $d8Jar" }
+        check(androidJar.isFile) { "Android API jar not found at $androidJar" }
+        val output = fixtureClassesJar.get().asFile
+        output.parentFile.mkdirs()
+        ZipFile(fixtureAar.get().asFile).use { zip ->
+            val entry = zip.getEntry("classes.jar") ?: error("Missing classes.jar in fixture AAR")
+            zip.getInputStream(entry).use { input ->
+                output.outputStream().use { destination -> input.copyTo(destination) }
+            }
+        }
+        fixtureDexOutput.get().asFile.mkdirs()
+    }
+}
+
+tasks.register("exportEngineFixture") {
+    dependsOn("assembleDebug", "convertFixtureClassesToDex")
     val outputDirectory = layout.buildDirectory.dir("generated/engine-fixture")
     outputs.dir(outputDirectory)
     doLast {
@@ -51,20 +92,7 @@ tasks.register("exportEngineFixture") {
                 extract("jni/$abi/libfixture.so", destination)
             }
         }
-        val dexOutput = File(output, "dex").apply { mkdirs() }
-        val d8Jar = File(android.sdkDirectory, "build-tools/36.0.0/lib/d8.jar")
-        check(d8Jar.isFile) { "D8 not found at $d8Jar" }
-        val androidJar = File(android.sdkDirectory, "platforms/android-37.1/android.jar")
-        val d8Arguments = mutableListOf("--min-api", "29", "--lib", androidJar.absolutePath)
-        configurations.getByName("debugCompileClasspath").files.forEach { dependency ->
-            d8Arguments += listOf("--classpath", dependency.absolutePath)
-        }
-        d8Arguments += listOf("--output", dexOutput.absolutePath, classesJar.absolutePath)
-        project.javaexec {
-            classpath = files(d8Jar)
-            mainClass.set("com.android.tools.r8.D8")
-            args(d8Arguments)
-        }
+        val dexOutput = fixtureDexOutput.get().asFile
         val assets = File(output, "assets/engine-fixture").apply { mkdirs() }
         File(dexOutput, "classes.dex").copyTo(File(assets, "plugin.dex"), overwrite = true)
         nativeByAbi.forEach { (abi, native) ->
