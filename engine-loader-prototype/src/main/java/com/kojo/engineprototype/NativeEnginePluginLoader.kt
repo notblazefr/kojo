@@ -102,5 +102,5 @@ internal object EnginePackageFiles {
     }
 
     fun isNativeLibraryName(name: String): Boolean =
-        name.matches(Regex("lib[A-Za-z0-9_.-]+\\\\.so"))
+        name.matches(Regex("lib[A-Za-z0-9_.-]+\\.so"))
 }
