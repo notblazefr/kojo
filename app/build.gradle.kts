@@ -20,6 +20,23 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        create("kojoRelease") {
+            storeFile = file(System.getenv("KOJO_KEYSTORE_PATH") ?: "missing-kojo-release.p12")
+            storePassword = System.getenv("KOJO_KEYSTORE_PASSWORD") ?: ""
+            keyAlias = "kojo"
+            keyPassword = System.getenv("KOJO_KEYSTORE_PASSWORD") ?: ""
+            storeType = "pkcs12"
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("kojoRelease")
+            isMinifyEnabled = false
+        }
+    }
+
     buildFeatures { compose = true }
 
     compileOptions {
