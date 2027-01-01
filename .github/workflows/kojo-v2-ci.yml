@@ -2,7 +2,7 @@ name: KOJO V2 Android CI
 
 on:
   push:
-    branches: ["feat/kojo-v2-ui", "feat/kojo-electric-border", "feat/kojo-plasma-orb", "feat/kojo-reference-orb", "feat/kojo-activation-themes", "feat/kojo-home-interaction", "feat/kojo-floating-orb", "feat/kojo-floating-orb-polish", "feat/kojo-floating-orb-alignment-fix", "feat/kojo-overlay-host-cleanup", "feat/kojo-floating-button-types", "feat/kojo-voice-engine", "fix/kojo-island-speech-lifecycle", "feat/kojo-piper-voice-downloads", "fix/kojo-piper-voice-selection", "feat/kojo-model-import-export", "fix/kojo-speech-island-sync", "feat/kojo-island-task-panel", "fix/kojo-model-export-picker", "feat/kojo-island-animations-jan1-baseline"]
+    branches: ["feat/kojo-v2-ui", "feat/kojo-electric-border", "feat/kojo-plasma-orb", "feat/kojo-reference-orb", "feat/kojo-activation-themes", "feat/kojo-home-interaction", "feat/kojo-floating-orb", "feat/kojo-floating-orb-polish", "feat/kojo-floating-orb-alignment-fix", "feat/kojo-overlay-host-cleanup", "feat/kojo-floating-button-types", "feat/kojo-voice-engine", "fix/kojo-island-speech-lifecycle", "feat/kojo-piper-voice-downloads", "fix/kojo-piper-voice-selection", "feat/kojo-model-import-export", "fix/kojo-speech-island-sync", "feat/kojo-island-task-panel", "fix/kojo-model-export-picker", "feat/kojo-island-animations-jan1-baseline", "feat/kojo-voice-ux-controls"]
   workflow_dispatch:
 
 concurrency:
@@ -83,9 +83,14 @@ jobs:
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          ACTUAL="$(apksigner verify --print-certs "$APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr -d ':')"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$APKSIGNER" || { echo "::error::Android apksigner was not found in the installed build-tools"; exit 1; }
+          CERT_OUTPUT="$("$APKSIGNER" verify --print-certs "$APK" 2>&1)"
+          printf '%s\\n' "$CERT_OUTPUT"
+          ACTUAL="$(printf '%s\\n' "$CERT_OUTPUT" | sed -nE 's/.*certificate SHA-256 digest:[[:space:]]*([[:xdigit:]:]+).*/\\1/ip' | head -n 1 | tr -d ':' | tr '[:lower:]' '[:upper:]')"
           EXPECTED="358BA875AE3C73A23C92CE96CB8AB85D618130A0C2F93C14166F3940D726629"
           echo "Release certificate SHA-256: $ACTUAL"
+          test -n "$ACTUAL" || { echo "::error::Could not read the release APK signing certificate digest"; exit 1; }
           test "$ACTUAL" = "$EXPECTED" || { echo "::error::APK is not signed with the approved KOJO release key"; exit 1; }
 
       - name: Upload signed release APK
