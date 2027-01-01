@@ -45,8 +45,13 @@ object PiperSpeakerInstaller {
             val part = File(root, speaker.archiveName + ".part")
             val staging = File(root, speaker.directoryName + ".staging")
             try {
-                if (!archive.isFile || archive.length() != speaker.archiveBytes) {
-                    download(speaker, part)
+                if (archive.isFile && archive.length() != speaker.archiveBytes) archive.delete()
+                if (!archive.isFile) {
+                    if (part.isFile && part.length() == speaker.archiveBytes) {
+                        emit(PiperSpeakerInstallState(speaker, InstallStage.DOWNLOADED, 100, "Recovered completed download."))
+                    } else {
+                        download(speaker, part)
+                    }
                     check(part.length() == speaker.archiveBytes) { "Downloaded archive size does not match the release asset." }
                     check(part.renameTo(archive) || run {
                         part.copyTo(archive, overwrite = true)
