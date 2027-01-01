@@ -6,7 +6,7 @@ import dalvik.system.DexClassLoader
 import java.io.File
 import java.security.MessageDigest
 
-/** Experimental loader. Authenticate downloaded packages before calling this. */
+/** Experimental loader; downloaded packages must enter through loadVerified(). */
 class NativeEnginePluginLoader(context: Context) {
     private val appContext = context.applicationContext
 
@@ -20,7 +20,24 @@ class NativeEnginePluginLoader(context: Context) {
         val nativeLibraries: Map<String, String>,
     )
 
-    fun load(packageDirectory: File, manifest: Manifest): KojoEnginePlugin {
+    /**
+     * Public activation entry point. Signature verification happens before package files are
+     * inspected or any DEX code can be loaded. The trusted key must be pinned by the host.
+     */
+    fun loadVerified(
+        packageDirectory: File,
+        manifest: Manifest,
+        detachedSignature: ByteArray,
+        trustedPublisherKey: java.security.PublicKey,
+    ): KojoEnginePlugin {
+        require(EnginePackageSignatureVerifier.verify(manifest, detachedSignature, trustedPublisherKey)) {
+            "Engine package publisher signature is invalid."
+        }
+        return loadAuthenticatedPackage(packageDirectory, manifest)
+    }
+
+    /** Internal-only primitive for instrumentation fixtures and already-authenticated callers. */
+    internal fun loadAuthenticatedPackage(packageDirectory: File, manifest: Manifest): KojoEnginePlugin {
         val root = packageDirectory.canonicalFile
         require(root.isDirectory) { "Engine package directory is missing." }
         require(manifest.hostApiVersion == KojoEngineApi.VERSION) {
