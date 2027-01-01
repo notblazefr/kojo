@@ -103,7 +103,7 @@ This records agreed project direction. Provisional technology choices remain ope
 | Build toolchain | AGP 9.4.0; Gradle 9.6.0; Kotlin 2.5.0; JDK 17 | Initial baseline; verify with clean build |
 | Minimum Android version | Android 10 (API 29) | Accepted |
 | Application ID | `com.kojo.assistant` | Accepted |
-| AI credential protection / backend | Evaluate before integration | Open |
+| AI API configuration | BYOK-first; encrypted user keys and provider-neutral adapters | Accepted (D-099) |
 | Speech model | English / Indian English model; evaluate availability, size, license, and recognition quality; download during setup rather than bundling in APK | Open; engine/model not selected |
 
 ## Changing a decision
