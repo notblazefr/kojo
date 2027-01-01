@@ -19,7 +19,7 @@ import com.kojo.assistant.island.anim.IslandPalette
 class KojoIslandView(
     context: Context,
     private val previewKind: IslandAnimation? = null,
-    private val heightDp: Int = 80,
+    private val heightDp: Int = 56,
     private val drawChrome: Boolean = true,
 ) : View(context) {
     private val prefs = context.getSharedPreferences(
