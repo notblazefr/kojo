@@ -16,7 +16,12 @@ import com.kojo.assistant.island.anim.IslandPalette
  * Theme-independent island animation host. Exactly one selected effect is rendered;
  * the theme contributes only its accent palette and island shape.
  */
-class KojoIslandView(context: Context, private val previewKind: IslandAnimation? = null) : View(context) {
+class KojoIslandView(
+    context: Context,
+    private val previewKind: IslandAnimation? = null,
+    private val heightDp: Int = 80,
+    private val drawChrome: Boolean = true,
+) : View(context) {
     private val prefs = context.getSharedPreferences(
         com.kojo.assistant.ui.theme.KojoAppearance.PREFS, Context.MODE_PRIVATE,
     )
@@ -78,7 +83,7 @@ class KojoIslandView(context: Context, private val previewKind: IslandAnimation?
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val desiredWidth = (250f * density).toInt()
-        val desiredHeight = (80f * density).toInt()
+        val desiredHeight = (heightDp.coerceAtLeast(40) * density).toInt()
         setMeasuredDimension(
             resolveSize(desiredWidth, widthMeasureSpec),
             resolveSize(desiredHeight, heightMeasureSpec),
@@ -93,15 +98,17 @@ class KojoIslandView(context: Context, private val previewKind: IslandAnimation?
         pill.set(10f * d, 7f * d, w - 10f * d, h - 7f * d)
         val corner = (pill.height() * theme.islandCorner).coerceAtLeast(4f * d)
 
-        pillPaint.color = theme.surface.toInt()
-        pillPaint.style = Paint.Style.FILL
-        canvas.drawRoundRect(pill, corner, corner, pillPaint)
+        if (drawChrome) {
+            pillPaint.color = theme.surface.toInt()
+            pillPaint.style = Paint.Style.FILL
+            canvas.drawRoundRect(pill, corner, corner, pillPaint)
 
-        // One renderer branch only: no legacy ElectricBorder or secondary equalizer motion.
-        renderer.draw(
-            canvas, pill, if (moving) SystemClock.uptimeMillis() else 0L,
-            d, palette, if (moving) kind else IslandAnimation.STATIC,
-        )
+            // One renderer branch only: no legacy ElectricBorder or secondary equalizer motion.
+            renderer.draw(
+                canvas, pill, if (moving) SystemClock.uptimeMillis() else 0L,
+                d, palette, if (moving) kind else IslandAnimation.STATIC,
+            )
+        }
 
         dotPaint.color = theme.accent.toInt()
         canvas.drawCircle(pill.left + 12f * d, pill.centerY(), 3.5f * d, dotPaint)
