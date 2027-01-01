@@ -44,6 +44,18 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps the user-enabled floating KOJO activation control visible over other apps." />
         </service>
+        <service
+            android:name=".accessibility.KojoAccessibilityService"
+            android:label="KOJO optional phone control"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/kojo_accessibility_service" />
+        </service>
         <activity
             android:name=".SpeechEngineTestActivity"
             android:exported="false" />
