@@ -629,20 +629,21 @@ fun CommandScreen(
                 transcript = transcript,
                 status = displayedStatus,
                 send = { text ->
-                    if (homeSubmissionPending || text.isBlank()) return@HomeAssistant
-                    homeSubmissionPending = true
-                    // A fresh typed command takes priority over any queued or active reply.
-                    stopSpeech()
-                    endSession()
-                    transcript = text
-                    status = "Processing command…"
-                    handler.postDelayed({
-                        try {
-                            handleText(text)
-                        } finally {
-                            homeSubmissionPending = false
-                        }
-                    }, 220L)
+                    if (!homeSubmissionPending && text.isNotBlank()) {
+                        homeSubmissionPending = true
+                        // A fresh typed command takes priority over any queued or active reply.
+                        stopSpeech()
+                        endSession()
+                        transcript = text
+                        status = "Processing command…"
+                        handler.postDelayed({
+                            try {
+                                handleText(text)
+                            } finally {
+                                homeSubmissionPending = false
+                            }
+                        }, 220L)
+                    }
                 },
                 startVoice = { startAndroidVoice() },
                 endVoice = { endSession() },
