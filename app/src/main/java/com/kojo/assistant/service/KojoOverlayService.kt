@@ -591,11 +591,11 @@ class KojoOverlayService : Service() {
             view = newView
             val root = IslandSurface(this).apply {
                 addView(newView, FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT, dp(60), Gravity.TOP,
+                    FrameLayout.LayoutParams.MATCH_PARENT, dp(56), Gravity.TOP,
                 ))
             }
             val params = WindowManager.LayoutParams(
-                dp(OrbDock.islandWidth(screenWidthDp())), dp(60),
+                dp(OrbDock.islandWidth(screenWidthDp())), dp(56),
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
@@ -716,6 +716,23 @@ class KojoOverlayService : Service() {
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT,
         ).apply { bottomMargin = dp(14) })
 
+        val dividerColor = theme.accent.toInt()
+        panel.addView(View(this).apply {
+            setBackgroundColor(Color.argb(
+                72,
+                Color.red(dividerColor),
+                Color.green(dividerColor),
+                Color.blue(dividerColor),
+            ))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(1),
+        ).apply {
+            marginStart = dp(4)
+            marginEnd = dp(4)
+            bottomMargin = dp(12)
+        })
+
         fun actionButton(title: String, closeAfterAction: Boolean = true, action: () -> Unit) = TextView(this).apply {
             text = title
             contentDescription = title
@@ -754,7 +771,7 @@ class KojoOverlayService : Service() {
         root.addView(panel, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP,
         ).apply {
-            topMargin = dp(60)
+            topMargin = dp(56)
             bottomMargin = dp(7)
         })
         islandMenu = panel
@@ -785,8 +802,8 @@ class KojoOverlayService : Service() {
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
         )
-        val targetHeight = dp(60) + panel.measuredHeight + dp(7)
-        val availableHeight = (resources.displayMetrics.heightPixels - dp(28)).coerceAtLeast(dp(60))
+        val targetHeight = dp(56) + panel.measuredHeight + dp(7)
+        val availableHeight = (resources.displayMetrics.heightPixels - dp(28)).coerceAtLeast(dp(56))
         val overflows = targetHeight > availableHeight
         if (overflows && !islandOverflowReported) {
             android.widget.Toast.makeText(
@@ -845,8 +862,8 @@ class KojoOverlayService : Service() {
                     taskStatusView = null
                     pauseTaskButton = null
                     root.progress = 0f
-                    root.setExpandedHeight(dp(60))
-                    params.height = dp(60)
+                    root.setExpandedHeight(dp(56))
+                    params.height = dp(56)
                     runCatching { windowManager.updateViewLayout(root, params) }
                     menuAnimator = null
                 }
