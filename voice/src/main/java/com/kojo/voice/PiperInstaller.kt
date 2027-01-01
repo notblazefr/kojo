@@ -159,3 +159,27 @@ object PiperInstaller {
         }
     }
 }
+
+
+data class ModelImportState(
+    val busy: Boolean = false,
+    val message: String = "",
+    val failed: Boolean = false,
+)
+
+object PiperImportStatus {
+    private val listeners = java.util.concurrent.CopyOnWriteArraySet<(ModelImportState) -> Unit>()
+    @Volatile var state: ModelImportState = ModelImportState()
+        private set
+
+    fun observe(listener: (ModelImportState) -> Unit): () -> Unit {
+        listeners.add(listener)
+        listener(state)
+        return { listeners.remove(listener) }
+    }
+
+    fun update(next: ModelImportState) {
+        state = next
+        listeners.forEach { listener -> runCatching { listener(next) } }
+    }
+}
