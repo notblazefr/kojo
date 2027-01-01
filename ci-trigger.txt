@@ -1,1 +1,2 @@
 Temporary CI trigger for KOJO activation and appearance validation.
+Piper-only speech validation after removing Android TTS fallback.
