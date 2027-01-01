@@ -70,6 +70,8 @@ tasks.named("preBuild").configure {
 dependencies {
     // Official Android AAR includes the JNI wrapper and ABI-specific .so files.
     implementation(files(sherpaOnnxAar))
+    // Sherpa 2.x no longer bundles eSpeak/Piper phonemization; this Android AAR provides it.
+    implementation("com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.6.1")
     implementation("org.apache.commons:commons-compress:1.27.1")
     testImplementation("junit:junit:4.13.2")
 }
