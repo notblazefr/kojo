@@ -26,9 +26,15 @@ data class VoiceSettings(
     val voiceMode: VoiceMode = VoiceMode.PIPER,
     val speechRate: Float = 1f,
     val pitch: Float = 1f,
+    val androidLanguageTag: String = "",
 )
 
-data class SpeechRequest(val text: String, val speechRate: Float = 1f, val pitch: Float = 1f)
+data class SpeechRequest(
+    val text: String,
+    val speechRate: Float = 1f,
+    val pitch: Float = 1f,
+    val androidLanguageTag: String = "",
+)
 
 internal class SpeechRequestQueue {
     private val requests = ArrayDeque<SpeechRequest>()
@@ -105,7 +111,9 @@ class KojoVoiceEngine(context: Context) : AutoCloseable {
             paused = false
         }
         stopped = false
-        chunks.forEach { queue.enqueue(SpeechRequest(it, settings.speechRate, settings.pitch)) }
+        chunks.forEach {
+            queue.enqueue(SpeechRequest(it, settings.speechRate, settings.pitch, settings.androidLanguageTag))
+        }
         stateCallback(VoicePlaybackState.PROCESSING)
         startNext()
     }
