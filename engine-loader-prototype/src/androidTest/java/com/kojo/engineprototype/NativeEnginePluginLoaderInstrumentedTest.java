@@ -1,0 +1,134 @@
+package com.kojo.engineprototype;
+
+import android.content.Context;
+import android.os.Build;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.io.File;
+import java.io.InputStream;
+import java.security.MessageDigest;
+import java.util.Collections;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+@RunWith(AndroidJUnit4.class)
+public final class NativeEnginePluginLoaderInstrumentedTest {
+    @Test
+    public void loadsSeparateDexAndCallsJniThroughDexClassLoader() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        File packageDirectory = preparePackage(context);
+        String abi = selectedAbi();
+        File nativeDirectory = new File(packageDirectory, "lib");
+        nativeDirectory.mkdirs();
+        copyAsset(context, "engine-fixture/lib-" + abi + ".so",
+                new File(nativeDirectory, "libfixture.so"));
+
+        File dex = new File(packageDirectory, "plugin.dex");
+        File nativeLibrary = new File(nativeDirectory, "libfixture.so");
+        NativeEnginePluginLoader.Manifest manifest = new NativeEnginePluginLoader.Manifest(
+                "com.kojo.fixture.NativePlugin",
+                KojoEngineApi.VERSION,
+                Collections.singleton(abi),
+                dex.getName(),
+                sha256(dex),
+                "lib",
+                Collections.singletonMap("libfixture.so", sha256(nativeLibrary))
+        );
+
+        KojoEnginePlugin plugin = new NativeEnginePluginLoader(context).load(packageDirectory, manifest);
+        assertEquals("dex-jni-fixture", plugin.getEngineId());
+        assertTrue("JNI health check must return true through DexClassLoader", plugin.healthCheck());
+        plugin.close();
+    }
+
+    @Test
+    public void rejectsUnhealthyPluginAndAttemptsClose() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        File packageDirectory = preparePackage(context);
+        String abi = selectedAbi();
+        File nativeDirectory = new File(packageDirectory, "lib");
+        nativeDirectory.mkdirs();
+        copyAsset(context, "engine-fixture/lib-" + abi + ".so",
+                new File(nativeDirectory, "libfixture.so"));
+
+        File marker = new File(context.getCacheDir(), "fixture-close-marker");
+        marker.delete();
+        System.setProperty("kojo.fixture.closeMarker", marker.getAbsolutePath());
+        try {
+            File dex = new File(packageDirectory, "plugin.dex");
+            File nativeLibrary = new File(nativeDirectory, "libfixture.so");
+            NativeEnginePluginLoader.Manifest manifest = new NativeEnginePluginLoader.Manifest(
+                    "com.kojo.fixture.FailingPlugin",
+                    KojoEngineApi.VERSION,
+                    Collections.singleton(abi),
+                    dex.getName(),
+                    sha256(dex),
+                    "lib",
+                    Collections.singletonMap("libfixture.so", sha256(nativeLibrary))
+            );
+            try {
+                new NativeEnginePluginLoader(context).load(packageDirectory, manifest);
+                fail("An unhealthy plugin must not be activated.");
+            } catch (IllegalStateException expected) {
+                assertTrue(expected.getMessage().contains("health check failed"));
+            }
+            assertTrue("Loader should call close() after a failed health check", marker.isFile());
+        } finally {
+            System.clearProperty("kojo.fixture.closeMarker");
+            marker.delete();
+        }
+    }
+
+    private static File preparePackage(Context context) throws Exception {
+        File root = new File(context.getCacheDir(), "engine-fixture-package");
+        deleteRecursively(root);
+        root.mkdirs();
+        copyAsset(context, "engine-fixture/plugin.dex", new File(root, "plugin.dex"));
+        return root;
+    }
+
+    private static String selectedAbi() {
+        for (String supported : Build.SUPPORTED_ABIS) {
+            if ("arm64-v8a".equals(supported) || "x86_64".equals(supported)) return supported;
+        }
+        throw new AssertionError("No ABI supported by the fixture: " + java.util.Arrays.toString(Build.SUPPORTED_ABIS));
+    }
+
+    private static void copyAsset(Context context, String asset, File destination) throws Exception {
+        destination.getParentFile().mkdirs();
+        try (InputStream input = context.getAssets().open(asset)) {
+            destination.getParentFile().mkdirs();
+            try (java.io.FileOutputStream output = new java.io.FileOutputStream(destination)) {
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = input.read(buffer)) >= 0) output.write(buffer, 0, count);
+            }
+        }
+    }
+
+    private static String sha256(File file) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (InputStream input = new java.io.FileInputStream(file)) {
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = input.read(buffer)) >= 0) digest.update(buffer, 0, count);
+        }
+        StringBuilder result = new StringBuilder();
+        for (byte value : digest.digest()) result.append(String.format("%02x", value & 0xff));
+        return result.toString();
+    }
+
+    private static void deleteRecursively(File file) {
+        if (!file.exists()) return;
+        File[] children = file.listFiles();
+        if (children != null) for (File child : children) deleteRecursively(child);
+        file.delete();
+    }
+}
