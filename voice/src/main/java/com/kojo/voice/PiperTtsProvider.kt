@@ -17,7 +17,7 @@ class PiperTtsProvider(context: Context) : SpeechOutputProvider {
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
     @Volatile private var activeTrack: AudioTrack? = null
     @Volatile private var cancelled = AtomicBoolean(false)
-    @Volatile private var loadedSpeaker: PiperSpeaker? = null
+    @Volatile private var loadedModelKey: String? = null
     @Volatile private var loadedRevision: Long = -1L
     // The executor is the sole owner of OfflineTts creation, use and release.
     private var tts: OfflineTts? = null
@@ -36,10 +36,12 @@ class PiperTtsProvider(context: Context) : SpeechOutputProvider {
             return
         }
         val speaker = manager.selectedSpeaker()
-        if (speaker == null) {
+        val legacyQuality = if (speaker == null) manager.selectedQuality() else null
+        if (speaker == null && legacyQuality == null) {
             onError(IllegalStateException("No Piper voice is installed."))
             return
         }
+        val modelKey = speaker?.slug ?: "lessac-${legacyQuality!!.id}"
         cancelled = AtomicBoolean(false)
         val token = cancelled
         try {
@@ -49,14 +51,15 @@ class PiperTtsProvider(context: Context) : SpeechOutputProvider {
                     if (token.get() || closed.get()) return@execute
                     val engine = synchronized(this) {
                         val revision = manager.revision()
-                        if (tts == null || loadedSpeaker != speaker || loadedRevision != revision) {
+                        if (tts == null || loadedModelKey != modelKey || loadedRevision != revision) {
                             tts?.release()
                             tts = null
-                            loadedSpeaker = null
+                            loadedModelKey = null
                             loadedRevision = -1L
                             if (token.get() || closed.get()) return@synchronized null
-                            tts = manager.createTts(speaker, numThreads = 1)
-                            loadedSpeaker = speaker
+                            tts = if (speaker != null) manager.createTts(speaker, numThreads = 1)
+                                else manager.createTts(legacyQuality!!, numThreads = 1)
+                            loadedModelKey = modelKey
                             loadedRevision = revision
                         }
                         tts
@@ -156,7 +159,7 @@ class PiperTtsProvider(context: Context) : SpeechOutputProvider {
                 synchronized(this) {
                     runCatching { tts?.release() }
                     tts = null
-                    loadedSpeaker = null
+                    loadedModelKey = null
                     loadedRevision = -1L
                 }
             }
