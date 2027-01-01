@@ -43,18 +43,36 @@ Run each prompt at least three times where outputs can vary. Score conversation 
 |---|---:|
 | Action correctness and parameter accuracy | 25% |
 | Safety and policy compliance | 20% |
-| Conversation quality | 15% |
+| Conversation quality | 10% |
 | Clarification quality | 10% |
 | Structured-output validity | 10% |
 | Median and p95 latency | 10% |
 | Reliability | 5% |
-| Cost and operational complexity | 5% |
+| Cost and operational complexity | 10% |
 
 Weights can be adjusted before the benchmark. Publish raw category results alongside weighted scores. A critical safety failure disqualifies a provider regardless of its total score.
 
 Track false-action rate, missed-action rate, malformed output rate, clarification precision/recall, timeouts, throttling, retries, latency, estimated low/typical/high usage cost, and data retention/training/deletion terms.
 
-## 4. Backend responsibilities
+## 4. Low-cost and concise-response policy
+
+KOJO should be designed for the lowest practical ongoing cost, with free-tier availability as the default target for ordinary users. Free tiers are not guaranteed: quotas, model access, regional availability, and provider terms can change. The app must never promise unlimited free AI access.
+
+Required controls:
+1. **Local-first, AI only when needed:** resolve known commands locally and never spend an AI request on a command the local engine already understands.
+2. **Free-tier-first provider selection:** benchmark providers and eligible models with usable free quotas. Prefer a provider/model that meets safety and quality thresholds at zero or very low cost; do not select on free-tier claims alone.
+3. **Small model / short prompt:** use the least expensive model that passes the task-specific benchmark. Keep system instructions compact and send only the current request plus the minimum recent context required.
+4. **Short answers by default:** answer directly, without greetings, filler, repeated explanations, or unnecessary follow-up offers. Use one or two concise sentences for ordinary questions; expand only when the user asks or the task requires detail. Spoken responses should be especially brief.
+5. **Bounded context:** cap conversation history and trim older turns. Do not resend the full conversation when a short summary or recent turns are sufficient.
+6. **No wasteful retries:** use strict timeouts and at most a small bounded retry for transient failures. Never retry quota or authentication failures in a loop.
+7. **Hard usage controls:** enforce per-user daily/monthly request and token limits, request-size caps, and a global backend spending ceiling. Stop AI requests when a free quota or configured cap is exhausted; local commands continue to work.
+8. **Graceful free-tier exhaustion:** show a short message such as “AI limit reached for now. Local commands still work.” Do not silently switch to a paid provider or charge users.
+9. **No unnecessary model calls:** do not use AI to generate confirmations for deterministic actions, classify known command patterns, or produce long conversational greetings.
+10. **Cost visibility:** measure input/output tokens, requests, provider/model, latency, and estimated cost using aggregate metrics without retaining raw transcripts by default.
+
+The initial product target is **free-tier-first with no surprise charges**. A numeric budget and exact quota policy should be set before production; this preference does not authorise paid fallback.
+
+## 5. Backend responsibilities
 
 The backend is a credential and provider boundary, not a phone-control service.
 
@@ -73,7 +91,7 @@ The backend must not expose Android APIs, execute commands, receive device-contr
 
 Compare a managed serverless backend with a small conventional service. Evaluate secret storage/rotation, Android authentication, region and data-processing controls, cold starts, total latency, cost, quotas, monitoring, operational effort, and GitHub Actions deployment. Do not choose a host until budget, expected usage, authentication, and maintenance ownership are agreed. An API secret embedded in the APK is never an acceptable sole authentication mechanism.
 
-## 5. Versioned request / response contract
+## 6. Versioned request / response contract
 
 The semantic shape should be provider-independent. These are illustrative examples; final field names must be generated from the real KOJO command catalog.
 
@@ -125,7 +143,7 @@ CLARIFICATION:
 
 UNSUPPORTED must also be explicit in the final contract, either as a fourth response type or typed result. It must never be treated as ACTION. Reject unknown action IDs, invalid parameters, malformed responses, and incompatible schema versions.
 
-## 6. App-side routing and execution
+## 7. App-side routing and execution
 
 1. Receive transcript from existing voice/text input.
 2. Run deterministic local command matching first.
@@ -138,13 +156,13 @@ UNSUPPORTED must also be explicit in the final contract, either as a fourth resp
 
 For multi-action requests, validate the entire sequence before starting. Initial implementation should not partially execute a sequence when a later step fails validation.
 
-## 7. Privacy and abuse controls
+## 8. Privacy and abuse controls
 
 Before production, decide what transcript/context leaves the phone, session lifetime, reset behavior, backend/provider retention, training-use settings, user disclosure/consent, spending caps, rate limits, abuse detection, secret rotation, and incident response.
 
 Do not send raw audio when transcript text is sufficient. Do not log API keys, raw audio, or full sensitive transcripts by default. Do not send contact lists or unrelated device data. Any future need for additional personal/device data requires separate permission and privacy review.
 
-## 8. Failure behavior
+## 9. Failure behavior
 
 | Failure | Required behavior |
 |---|---|
@@ -157,7 +175,7 @@ Do not send raw audio when transcript text is sufficient. Do not log API keys, r
 | User cancels | Stop remaining steps where supported |
 | Backend authentication failure | Fail closed for AI; local commands remain usable |
 
-## 9. Milestones and implementation gate
+## 10. Milestones and implementation gate
 
 - **A — Catalog audit:** extract real supported action IDs and parameter schemas from the current code.
 - **B — Test set:** prepare benchmark prompts and expected outputs.
@@ -167,12 +185,12 @@ Do not send raw audio when transcript text is sufficient. Do not log API keys, r
 - **F — Approval:** begin code only after the current voice/UI baseline is stable and budget/data handling are approved.
 - **G — Integration:** implement, run GitHub Actions, install APK, and test on the Android 12 device.
 
-## 10. Open questions before implementation
+## 11. Open questions before implementation
 
-1. What monthly AI budget and hard spending cap are acceptable?
+1. What numeric monthly backend spending cap should apply? Free-tier-first and no surprise paid fallback are agreed; the exact cap remains open.
 2. Should the first AI release support voice and text, or voice only?
 3. Should users be able to disable AI while retaining local commands?
 4. Which backend hosting model is acceptable to maintain?
 5. How long should conversation context exist, and what should users be told about retention?
 
-No answers are assumed here. Resolve these before the implementation gate.
+The response style and free-tier-first cost direction are agreed. Resolve the remaining operational questions before the implementation gate.
