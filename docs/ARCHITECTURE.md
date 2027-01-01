@@ -83,9 +83,43 @@ The initial native command catalog, without Accessibility Service, includes: ope
 7. Provider-specific code stays behind an interface.
 8. Do not log raw microphone audio or sensitive transcripts by default.
 
-## AI boundary
+## AI boundary and request types
 
-The AI adapter receives a bounded request and returns a typed intent proposal. It must not receive Android context or direct device-control tools. The app validates the proposal, checks permissions, and dispatches only catalogued actions. Never embed a long-lived provider secret in a distributed APK; evaluate a backend proxy or other secure credential strategy before provider selection.
+The AI layer has two responsibilities: conversational responses and typed proposals for supported actions. It does not execute actions.
+
+Classify every AI result into one of three top-level response types:
+- **CHAT** — a conversational answer with no device action.
+- **ACTION** — one or more typed proposals for actions in the registered command catalog.
+- **CLARIFICATION** — a focused question because required information is missing or ambiguous.
+
+An unsupported request should produce a clear unsupported result rather than an invented action. Do not treat ordinary assistant prose as an executable instruction.
+
+### Command execution boundary
+
+The AI adapter receives only the minimum transcript and bounded session context needed for interpretation. It must not receive Android context, direct device-control tools, shell access, or arbitrary code execution capability.
+
+For an ACTION response:
+1. Parse against a versioned schema.
+2. Validate action identifiers against the local allowlist/command catalog.
+3. Validate required parameters, types, ranges, and destination resolution.
+4. Check current permission and device constraints locally.
+5. Ask the user to clarify if any required value is ambiguous.
+6. Dispatch only the validated proposal through the existing command dispatcher.
+7. Report the actual execution result; never infer success from the model response.
+
+For a multi-step proposal, validate every step and the sequence before execution. Reject the full sequence if it contains an unsupported or disallowed step unless a future explicitly designed partial-execution policy is approved.
+
+### Provider and backend boundary
+
+Keep provider-specific code behind a provider-neutral interface. The Android app should communicate with KOJO's authenticated backend rather than carrying a long-lived provider secret. The backend is responsible for provider credentials, provider selection, rate limits, abuse controls, and usage accounting. The backend must not become an alternate path to Android execution: it returns data to the app, and the app performs local validation and dispatch.
+
+The provider is not selected yet. Gemini, Mistral, Groq, and Claude are benchmark candidates, not permanent architectural dependencies. Re-evaluate current model capabilities and terms before implementation.
+
+### Conversation context and privacy
+
+Phase 3 uses temporary, bounded context within an active conversation session. Provide a way to start a fresh session and avoid silently retaining conversations across sessions. Persistent conversational memory is deferred. Send only the minimum transcript/context required; raw audio is not sent when text is sufficient. Do not log raw audio, credentials, or sensitive transcripts by default.
+
+Never embed a long-lived provider secret in a distributed APK. A secure backend/credential strategy is a prerequisite for production provider integration.
 
 ## Notifications
 
