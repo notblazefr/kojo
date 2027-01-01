@@ -640,7 +640,8 @@ class KojoOverlayService : Service() {
                 root.scaleY = 0.97f
                 root.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
                     .setDuration(260L).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
-            } catch (_: RuntimeException) {
+            } catch (error: RuntimeException) {
+                android.util.Log.e("KojoOverlayService", "Unable to attach Island status window.", error)
                 island = null
                 islandRoot = null
                 islandParams = null
