@@ -70,14 +70,26 @@ internal object KojoModelBackupManager {
                             val entry = zip.nextEntry ?: break
                             entryCount++
                             require(entryCount <= MAX_ENTRIES) { "Backup contains too many files." }
-                            val name = entry.name.replace('\\', '/')
+                            val rawName = entry.name.replace('\\', '/')
+                            if (rawName == MANIFEST) {
+                                hasManifest = true
+                                zip.closeEntry()
+                                continue
+                            }
+                            // Accept KOJO backup paths, raw Piper model-folder ZIPs, and
+                            // older KOJO exports that embedded the device's private path.
+                            val name = normalizeLegacyBackupEntry(rawName)
                             requireSafeArchiveName(name, "Backup contains an unsafe file path.")
-                            if (name == MANIFEST) { hasManifest = true; zip.closeEntry(); continue }
-                            val rootName = name.substringBefore('/')
-                            require(rootName == PIPER_ROOT || rootName == SPEECH_ROOT) { "This ZIP is not a KOJO model backup." }
-                            val relative = name.substringAfter('/', "")
+                            val parts = name.split('/').filter { it.isNotBlank() && it != "." }
+                            val rootName = parts.firstOrNull().orEmpty()
+                            val isKojoRoot = rootName == PIPER_ROOT || rootName == SPEECH_ROOT
+                            val isRawPiper = rootName.startsWith("vits-piper-en_US-lessac-")
+                            require(isKojoRoot || isRawPiper) {
+                                "This ZIP is not a KOJO backup or supported Piper model ZIP. Entry: '${name.take(180)}'"
+                            }
+                            val relative = if (isKojoRoot) parts.drop(1).joinToString("/") else parts.joinToString("/")
                             if (relative.isNotBlank() && !entry.isDirectory) {
-                                val root = if (rootName == PIPER_ROOT) piperStage else speechStage
+                                val root = if (rootName == SPEECH_ROOT) speechStage else piperStage
                                 val target = safeChild(root, relative, "Backup contains an unsafe file path.")
                                 target.parentFile?.mkdirs()
                                 target.outputStream().buffered().use { zip.copyTo(it) }
@@ -156,7 +168,7 @@ internal object KojoModelBackupManager {
      * The device path is discarded; only the model-relative suffix is ever extracted.
      */
     private fun normalizeLegacyBackupEntry(rawName: String): String {
-        val normalized = rawName.replace('\\\\', '/')
+        val normalized = rawName.replace('\\', '/')
         if (!normalized.startsWith("$PIPER_ROOT/") || !normalized.contains("/../")) return normalized
         val marker = "/user/0/com.kojo.assistant/files/$PIPER_ROOT/"
         val markerIndex = normalized.lastIndexOf(marker)
