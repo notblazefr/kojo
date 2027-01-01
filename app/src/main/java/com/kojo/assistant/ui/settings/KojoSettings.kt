@@ -432,9 +432,12 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    ThemedRow("Active voice",
-                        piperModels.selectedQuality()?.let { "Piper · Lessac · ${it.label}" }
-                            ?: "Piper unavailable; Android TTS fallback")
+                    ThemedRow(
+                        "Selected engine",
+                        if (voiceMode == VoiceMode.ANDROID_TTS) "Android TTS"
+                        else piperModels.selectedQuality()?.let { "Piper · Lessac · ${it.label}" }
+                            ?: "Piper unavailable; Android TTS fallback",
+                    )
                     Text("Speech speed · ${"%.1f".format(speed)}×")
                     Slider(
                         value = speed,
