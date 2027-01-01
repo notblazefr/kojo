@@ -1,0 +1,89 @@
+# KOJO Modular Piper Engine Package — Phase 3 Audit
+
+Status: design/audit checkpoint. This document does not claim that a modular runtime package has been built.
+
+## Goal
+
+Move the concrete Sherpa ONNX + Piper implementation out of the base APK while keeping the KOJO-owned voice interfaces and model-management logic in the host. The existing bundled backend remains the fallback until an independently installed package passes real synthesis tests.
+
+## Current dependency coupling
+
+The current `:voice` Android library directly declares:
+
+- Official Sherpa ONNX Android AAR 2.0.4, downloaded and SHA-256 pinned by `voice/build.gradle.kts`.
+- `com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.6.1`.
+- Apache Commons Compress 1.27.1.
+
+`voice/src/main/java/com/kojo/voice/PiperEngineBackend.kt` directly imports Sherpa ONNX classes (`OfflineTts`, model/config and generation types) and Piper phonemizer functions. Therefore, simply extracting native `.so` files cannot make the engine optional: the concrete implementation and its Java/Kotlin dependency classes must also leave the host's runtime dependency graph.
+
+The host-facing boundary already exists as KOJO-owned types:
+
+- `PiperEngineBackend`
+- `PiperEngineSession`
+- `PiperEngineAudio`
+
+The experimental DEX plugin API is separate and must be adapted to this voice boundary only after a verified runtime package is loadable.
+
+## Target package contents
+
+A real engine package must contain, for the selected ABI:
+
+1. A DEX payload containing the concrete Piper/Sherpa adapter and any runtime classes that are not supplied by the host API.
+2. The Piper phonemizer runtime classes and required resources.
+3. The Sherpa ONNX Java/Kotlin runtime classes not supplied by the host.
+4. All required native libraries, including the Sherpa ONNX JNI wrapper, ONNX Runtime, Piper phonemizer and any transitive native dependencies required by the selected release.
+5. A manifest declaring engine ID/version, host API version, entry point, supported ABIs, DEX path/hash, native directory, and exact native filename/hash map.
+6. A detached signature over the canonical manifest, produced by the release publisher. The host must verify it against a public key pinned in the host app, never a key shipped inside the package.
+
+Do not assume the Sherpa AAR's JNI files are the complete native dependency set. Inspect the actual AAR and resolved Piper phonemizer AAR/JAR contents, then inspect the final package and load it on-device.
+
+## Required implementation sequence
+
+### 3.1 Dependency and ABI inventory
+
+- Inspect the pinned Sherpa AAR entries and record all `classes.jar`, resources, and `jni/<abi>/*.so` entries.
+- Resolve Piper phonemizer v1.6.1 and inspect its Android artifact, transitive dependencies, Java classes, resources and JNI libraries.
+- Record ELF dependencies for every native library with Android NDK tooling.
+- Confirm the full native dependency closure for arm64-v8a.
+- Identify duplicate classes/native library names and licensing/redistribution requirements.
+- Do not alter the existing `:voice` dependencies during this audit.
+
+### 3.2 Package builder
+
+- Add a reproducible Gradle task that assembles the selected runtime artifacts into a deterministic package layout.
+- Generate hashes from the final staged bytes, not from source artifacts or expected values.
+- Generate the manifest from the actual staged file inventory.
+- Fail on missing, duplicate, unexpected or unsupported files.
+- Sign only in a controlled release environment; never commit private signing material.
+
+### 3.3 Host integration
+
+- Load the package only through signature verification and payload integrity validation.
+- Adapt the verified plugin to `PiperEngineBackend`.
+- Register it before constructing `PiperVoiceModelManager`, `PiperTtsProvider`, `KojoVoiceEngine`, or starting `PiperInstaller`, because these objects capture their backend at construction.
+- Keep bundled fallback available during migration.
+
+### 3.4 Acceptance gates
+
+A package is not considered complete until all of these pass:
+
+- Fresh install can import/install the engine without a bundled engine present.
+- Lessac can be installed separately and synthesize successfully.
+- At least one additional Piper voice can be installed and synthesize successfully.
+- Engine install, update, removal, failed install, rollback and recovery are tested.
+- API 29 and API 35 instrumentation tests pass on actual emulator jobs.
+- ARM64 native dependency closure is verified.
+- Base APK size is measured from the actual produced APK and is below 100 MB after modular dependencies are removed.
+- Existing upgrade paths and the bundled fallback are regression-tested before any dependency removal.
+
+## Non-goals for this checkpoint
+
+- Do not remove Sherpa/Piper from `:voice` yet.
+- Do not register the DEX backend at app startup yet.
+- Do not claim an APK size reduction.
+- Do not create or invent the production publisher key.
+- Do not merge this prototype branch into `main`.
+
+## Immediate next task
+
+Complete the dependency/ABI inventory and build a package-layout proof from the pinned artifacts. Only then implement the package builder. This avoids designing around assumed AAR contents or missing native dependencies.
