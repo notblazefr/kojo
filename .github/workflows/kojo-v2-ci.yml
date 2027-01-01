@@ -1,3 +1,4 @@
+# CI validation for KOJO island animations and debug APK.
 name: KOJO V2 Android CI
 
 on:
