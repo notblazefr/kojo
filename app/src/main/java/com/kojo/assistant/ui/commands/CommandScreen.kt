@@ -269,7 +269,7 @@ fun CommandScreen(
                 launchAckTimeout[0] = Runnable {
                     launchAckTimeout[0] = null
                     if (afterSpeechCompletion != null) {
-                        afterSpeechCompletion = null
+                        stopSpeech()
                         executeCommand(command, closeOnSuccess, openingApp)
                     }
                 }.also { handler.postDelayed(it, 2_500L) }
