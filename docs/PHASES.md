@@ -17,7 +17,7 @@ Do not silently skip a failed check or treat an untested feature as verified.
 ## Phase 0 — Foundation and technical decisions
 **Status: Implemented; documentation and baseline reconciliation remain.**
 
-1. Inspect repository state and establish the agreed three-module Android structure (`app`, `core`, `platform`), following [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
+1. Inspect repository state and maintain the current four-module Android structure (`app`, `core`, `platform`, `voice`), following [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 2. Confirm supported Android versions and minimum SDK.
 3. Apply the agreed initial toolchain baseline (AGP 9.4.0, Gradle 9.6.0, Kotlin 2.5.0, JDK 17) and verify it with a clean build when the scaffold is created.
 4. Confirm UI approach (Jetpack Compose is the current preference).
@@ -45,7 +45,7 @@ Do not silently skip a failed check or treat an untested feature as verified.
 **Exit criteria:** initial agreed commands work without Accessibility Service; permission denial and unsupported actions fail safely.
 
 ## Phase 2 — Voice engine
-**Status: Not started.**
+**Status: Implemented in the current codebase, including Android speech recognition, Vosk offline recognition, Piper/Android TTS, and response controls; concise feedback and device verification remain.**
 
 1. Implement push-to-talk input.
 2. Integrate speech-to-text and show recognized transcripts.
@@ -89,7 +89,7 @@ Do not silently skip a failed check or treat an untested feature as verified.
 **Exit criteria:** user explicitly enables the service; only documented interactions run; user can disable it; limitations and failures are visible.
 
 ## Phase 5 — Advanced release hardening
-**Status: Not started.**
+**Status: In progress.**
 
 1. Review privacy disclosures, permissions, and data retention.
 2. Run compatibility, performance, battery, memory, storage, and accessibility checks.
@@ -104,6 +104,10 @@ Do not silently skip a failed check or treat an untested feature as verified.
 
 Potential work: rich AI conversations, persistent conversational memory, user-defined routines, multi-step task planning, and more advanced automation. These need separate product and privacy decisions.
 
+
+## Current implementation notes
+
+The current app includes native Android commands, Android speech recognition, Vosk offline recognition, Piper/Android TTS, the floating assistant and Dynamic Island-style UI, themes/orb customisation, command history, voice settings, and model management. Implementation does not mean every feature has passed real-device acceptance. The offline command guide still needs integration into this latest baseline.
 
 ## Near-term reliability backlog
 
