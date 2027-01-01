@@ -25,4 +25,23 @@ class VoicePolicyTest {
     @Test fun androidTtsCanBeSelectedExplicitly() {
         assertEquals(VoiceProvider.ANDROID_TTS, HybridProviderPolicy.choose(VoiceMode.ANDROID_TTS, true))
     }
+    @Test fun mediumPiperSpeakerArchivesHaveIndependentModelPaths() {
+        assertEquals(
+            listOf("lessac", "amy", "hfc_female", "ryan"),
+            PiperSpeaker.entries.map { it.slug },
+        )
+        PiperSpeaker.entries.forEach { speaker ->
+            assertTrue(speaker.url.endsWith("/${speaker.archiveName}"))
+            assertTrue(speaker.modelFile.endsWith("-medium.onnx"))
+            assertTrue(speaker.directoryName.startsWith("vits-piper-en_US-"))
+        }
+    }
+
+    @Test fun mediumPiperSpeakerArchiveSizesArePinned() {
+        assertEquals(67_230_653L, PiperSpeaker.LESSAC.archiveBytes)
+        assertEquals(67_223_746L, PiperSpeaker.AMY.archiveBytes)
+        assertEquals(67_228_166L, PiperSpeaker.HFC_FEMALE.archiveBytes)
+        assertEquals(67_213_100L, PiperSpeaker.RYAN.archiveBytes)
+    }
+
 }
