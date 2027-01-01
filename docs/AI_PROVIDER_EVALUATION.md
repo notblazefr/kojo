@@ -158,7 +158,9 @@ For multi-action requests, validate the entire sequence before starting. Initial
 
 ## 8. Privacy and abuse controls
 
-Before production, decide what transcript/context leaves the phone, session lifetime, reset behavior, backend/provider retention, training-use settings, user disclosure/consent, spending caps, rate limits, abuse detection, secret rotation, and incident response.
+**Session policy:** keep conversation context on-device only, capped at the latest 10 turns and expired after 30 minutes of inactivity. Clear it on explicit New conversation, AI disable, or app session/process reset. Do not persist chat transcripts on the backend or in usage analytics. Send only the current request and minimum recent context needed. Raw audio is not sent when transcript text is sufficient.
+
+Before production, disclose what transcript/context leaves the phone, evaluate provider retention and training-use settings, obtain appropriate user consent, and define spending caps, rate limits, abuse detection, secret rotation, and incident response. On-device expiry does not guarantee provider-side deletion; provider terms and any available retention controls must be checked.
 
 Do not send raw audio when transcript text is sufficient. Do not log API keys, raw audio, or full sensitive transcripts by default. Do not send contact lists or unrelated device data. Any future need for additional personal/device data requires separate permission and privacy review.
 
@@ -188,8 +190,7 @@ Do not send raw audio when transcript text is sufficient. Do not log API keys, r
 ## 11. Open questions before implementation
 
 1. What numeric monthly backend spending cap should apply? Free-tier-first and no surprise paid fallback are agreed; the exact cap remains open.
-2. Voice and typed text are both in scope; both use the same conversation pipeline.
-3. Which backend hosting model is acceptable to maintain?
-4. How long should conversation context exist, and what should users be told about retention?
+2. How should per-install/user authentication work without embedding a shared secret in the APK? This is a production blocker.
+3. What exact provider-side retention/training terms are acceptable? Compare them before provider selection.
 
-The response style, free-tier-first cost direction, and user-disableable AI setting are agreed. When AI is disabled, no AI backend/provider requests are made and local commands continue normally. Resolve the remaining operational questions before the implementation gate.
+The response style, free-tier-first cost direction, user-disableable AI setting, provisional Cloudflare Workers prototype target, and on-device-only 10-turn / 30-minute session policy are agreed. Hosting and provider selection remain subject to prototype and privacy/security validation; resolve the remaining operational questions before the implementation gate.
