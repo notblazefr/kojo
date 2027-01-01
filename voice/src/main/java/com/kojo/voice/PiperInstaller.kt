@@ -174,8 +174,10 @@ object PiperInstaller {
             val contentRangeTotal = connection.getHeaderField("Content-Range")
                 ?.substringAfterLast('/')?.toLongOrNull()
             val responseLength = connection.contentLengthLong
-            val total = contentRangeTotal ?: quality.downloadBytes.takeIf { it > 0L }
-                ?: if (responseLength > 0L) existing + responseLength else -1L
+            val total = contentRangeTotal
+                ?: if (code == HttpURLConnection.HTTP_OK && responseLength > 0L) responseLength
+                else quality.downloadBytes.takeIf { it > 0L }
+                    ?: if (responseLength > 0L) existing + responseLength else -1L
             var downloaded = existing
             var lastPercent = -1
             connection.inputStream.use { input ->
