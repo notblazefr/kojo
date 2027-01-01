@@ -379,7 +379,11 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     )
                     PiperVoiceQuality.entries.forEach { quality ->
                         val installed = remember(modelRevision) { piperModels.installed(quality) }
-                        val selected = remember(modelRevision) { piperModels.selectedQuality() == quality }
+                        val selected = remember(modelRevision) {
+                            val speaker = piperModels.selectedSpeaker()
+                            if (speaker != null) speaker == PiperSpeaker.LESSAC && quality == PiperVoiceQuality.MEDIUM
+                            else piperModels.selectedQuality() == quality
+                        }
                         Column(
                             Modifier.fillMaxWidth().padding(vertical = 5.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
