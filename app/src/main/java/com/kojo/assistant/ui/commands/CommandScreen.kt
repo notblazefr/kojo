@@ -106,6 +106,7 @@ fun CommandScreen(
     var status by remember { mutableStateOf("Type a command or use offline voice input.") }
     var displayedStatus by remember { mutableStateOf("Type a command or use offline voice input.") }
     var homeSubmissionPending by remember { mutableStateOf(false) }
+    var afterSpeechCompletion by remember { mutableStateOf<(() -> Unit)?>(null) }
     var listening by remember { mutableStateOf(false) }
     var pendingCommand by remember { mutableStateOf<KojoCommand?>(null) }
     var pendingListen by remember { mutableStateOf(false) }
@@ -182,6 +183,9 @@ fun CommandScreen(
                         } else {
                             speechSequenceActive = false
                             activeSpeechText = ""
+                            val completed = afterSpeechCompletion
+                            afterSpeechCompletion = null
+                            completed?.invoke()
                         }
                     }
                     if (overlaySession && next != VoicePlaybackState.IDLE) {
@@ -209,9 +213,13 @@ fun CommandScreen(
         )
     }
 
-    fun playResponse(text: String) {
+    fun playResponse(text: String, onComplete: (() -> Unit)? = null) {
         val settings = VoicePreferences.read(voicePreferences)
-        if (!settings.enabled || text.isBlank()) return
+        if (!settings.enabled || text.isBlank()) {
+            onComplete?.invoke()
+            return
+        }
+        if (onComplete != null) afterSpeechCompletion = onComplete
         lastSpokenResponse = text
         pendingSpeechResponses.addLast(text)
         startNextResponse()
@@ -225,6 +233,7 @@ fun CommandScreen(
         speechAdvance[0]?.let(handler::removeCallbacks)
         speechAdvance[0] = null
         pendingSpeechResponses.clear()
+        afterSpeechCompletion = null
         speechSequenceActive = false
         activeSpeechText = ""
         voiceEngine.stop()
@@ -243,8 +252,22 @@ fun CommandScreen(
             status = acknowledgement
             displayedStatus = acknowledgement
             val voiceSettings = VoicePreferences.read(voicePreferences)
-            if (voiceSettings.enabled && voiceSettings.autoSpeak) playResponse(acknowledgement)
+            if (voiceSettings.enabled && voiceSettings.autoSpeak) {
+                stopSpeech()
+                playResponse(acknowledgement) {
+                    executeCommand(command, closeOnSuccess, openingApp)
+                }
+                return
+            }
         }
+        executeCommand(command, closeOnSuccess, openingApp)
+    }
+
+    fun executeCommand(
+        command: KojoCommand,
+        closeOnSuccess: Boolean,
+        openingApp: KojoCommand.OpenApp?,
+    ) {
         when (val result = executor.execute(command)) {
             CommandResult.Success -> {
                 CommandHistory.record(context, transcript.ifBlank { command.toString() }, "Completed")
