@@ -78,7 +78,7 @@ class KojoIslandView(context: Context, private val previewKind: IslandAnimation?
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val desiredWidth = (250f * density).toInt()
-        val desiredHeight = (104f * density).toInt()
+        val desiredHeight = (80f * density).toInt()
         setMeasuredDimension(
             resolveSize(desiredWidth, widthMeasureSpec),
             resolveSize(desiredHeight, heightMeasureSpec),
@@ -90,7 +90,7 @@ class KojoIslandView(context: Context, private val previewKind: IslandAnimation?
         val d = density
         val w = width.toFloat()
         val h = height.toFloat()
-        pill.set(10f * d, 10f * d, w - 10f * d, h - 10f * d)
+        pill.set(10f * d, 7f * d, w - 10f * d, h - 7f * d)
         val corner = (pill.height() * theme.islandCorner).coerceAtLeast(4f * d)
 
         pillPaint.color = theme.surface.toInt()
