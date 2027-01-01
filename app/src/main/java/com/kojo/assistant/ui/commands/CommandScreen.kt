@@ -685,6 +685,7 @@ fun CommandScreen(
                         endSession()
                         transcript = text
                         status = "Processing command…"
+                        displayedStatus = status
                         handler.postDelayed({
                             try {
                                 handleText(text)
