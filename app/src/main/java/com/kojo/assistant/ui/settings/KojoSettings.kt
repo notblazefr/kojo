@@ -282,10 +282,23 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     }
                     Text("Voice engine", style = MaterialTheme.typography.titleMedium)
                     Choice("Piper neural voice",
-                        "KOJO uses the installed Piper model only. If it cannot load or synthesize, speech reports an error instead of switching to Android.",
-                        true, { voiceMode = VoiceMode.PIPER
+                        "Offline neural speech. If Piper is missing or fails, KOJO reports the reason and falls back to Android TTS for that request.",
+                        voiceMode == VoiceMode.PIPER, {
+                            voiceMode = VoiceMode.PIPER
                             prefs.edit().putString(VoicePreferences.KEY_MODE, VoiceMode.PIPER.name).apply()
                         }) {}
+                    Choice("Android TTS",
+                        "Use the speech engine and installed voice languages provided by Android.",
+                        voiceMode == VoiceMode.ANDROID_TTS, {
+                            voiceMode = VoiceMode.ANDROID_TTS
+                            prefs.edit().putString(VoicePreferences.KEY_MODE, VoiceMode.ANDROID_TTS.name).apply()
+                        }) {}
+                    Text("Android TTS", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Android uses the system's selected speech voice and language. Install or change voice data in Android Settings → Text-to-speech output. KOJO applies the speech speed and pitch controls below.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     Text("Model backup", style = MaterialTheme.typography.titleMedium)
                     Text(
                         "Export or restore downloaded Piper voices and the Vosk speech-recognition model in one ZIP file. This lets you move models between KOJO installs without downloading them again.",
@@ -421,7 +434,7 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     )
                     ThemedRow("Active voice",
                         piperModels.selectedQuality()?.let { "Piper · Lessac · ${it.label}" }
-                            ?: "No Piper voice installed")
+                            ?: "Piper unavailable; Android TTS fallback")
                     Text("Speech speed · ${"%.1f".format(speed)}×")
                     Slider(
                         value = speed,
@@ -437,7 +450,7 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                         valueRange = 0.8f..1.2f,
                     )
                     Text(
-                        "Piper models run locally on your phone. If the selected model fails, KOJO reports the error and does not switch to another voice.",
+                        "Piper runs locally on your phone. If its model is missing or synthesis fails, KOJO reports the Piper error and tries Android TTS for that request. Your saved engine preference remains unchanged, so Piper is retried on the next request.",
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
