@@ -16,9 +16,10 @@ enum class IslandAnimation(val id: String, val title: String, val subtitle: Stri
         fun fromStored(value: String?): IslandAnimation {
             val key = value?.trim()?.lowercase()?.replace(' ', '_') ?: return DEFAULT
             return when (key) {
-                "electric_border" -> DISCHARGE
-                "energy_pulse" -> SONAR
-                "minimal_glow" -> ORBIT_BEAM
+                "electric_border", "electric" -> DISCHARGE
+                "none" -> STATIC
+                "energy_pulse", "pulse" -> SONAR
+                "minimal_glow", "glow" -> ORBIT_BEAM
                 else -> values().firstOrNull { it.id == key } ?: DEFAULT
             }
         }
