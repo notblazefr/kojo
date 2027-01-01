@@ -55,13 +55,7 @@ class NativeEnginePluginLoader(context: Context) {
         require(manifest.nativeLibraries.values.all(EnginePackageFiles::isSha256)) {
             "A native library checksum is invalid."
         }
-        val declaredLibraries = manifest.nativeLibraries.keys
-        val actualLibraries = nativeDirectory.listFiles()
-            ?.filter { it.isFile }
-            ?.map { it.name }
-            ?.toSet()
-            ?: error("Cannot list engine native libraries.")
-        require(actualLibraries == declaredLibraries) {
+        require(EnginePackageFiles.nativeDirectoryMatchesManifest(nativeDirectory, manifest.nativeLibraries.keys)) {
             "Engine native directory contains missing or undeclared files."
         }
         manifest.nativeLibraries.forEach { (name, expectedHash) ->
@@ -138,4 +132,9 @@ internal object EnginePackageFiles {
 
     fun isClassName(value: String): Boolean =
         value.matches(Regex("[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)+"))
+
+    fun nativeDirectoryMatchesManifest(directory: File, declared: Set<String>): Boolean {
+        val entries = directory.listFiles() ?: return false
+        return entries.all(File::isFile) && entries.map(File::getName).toSet() == declared
+    }
 }
