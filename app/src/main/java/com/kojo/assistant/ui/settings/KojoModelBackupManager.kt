@@ -33,7 +33,7 @@ internal object KojoModelBackupManager {
             zip.closeEntry()
             roots.forEach { (archiveRoot, directory) ->
                 val base = directory.canonicalFile
-                directory.walkTopDown().forEach { file ->
+                base.walkTopDown().forEach { file ->
                     if (file.isFile) {
                         val relative = file.relativeTo(base).invariantSeparatorsPath
                         zip.putNextEntry(ZipEntry("$archiveRoot/$relative"))
@@ -146,6 +146,28 @@ internal object KojoModelBackupManager {
         } finally {
             stagingRoot.deleteRecursively()
         }
+    }
+
+
+    /**
+     * Older KOJO exports could contain absolute-device paths prefixed by traversal
+     * segments after piper-voices/. Recover only the known KOJO app-private layout:
+     * piper-voices/../../.../user/0/com.kojo.assistant/files/piper-voices/<model>.
+     * The device path is discarded; only the model-relative suffix is ever extracted.
+     */
+    private fun normalizeLegacyBackupEntry(rawName: String): String {
+        val normalized = rawName.replace('\\\\', '/')
+        if (!normalized.startsWith("$PIPER_ROOT/") || !normalized.contains("/../")) return normalized
+        val marker = "/user/0/com.kojo.assistant/files/$PIPER_ROOT/"
+        val markerIndex = normalized.lastIndexOf(marker)
+        require(markerIndex >= 0) {
+            "Backup contains an unsafe file path. Entry: '${normalized.take(180)}'"
+        }
+        val suffix = normalized.substring(markerIndex + marker.length)
+        require(suffix.isNotBlank() && suffix.split('/').none { it == ".." || it.isBlank() || it == "." }) {
+            "Backup contains an unsafe file path. Entry: '${normalized.take(180)}'"
+        }
+        return "$PIPER_ROOT/$suffix"
     }
 
     /** Normalize harmless redundant path segments while rejecting traversal and absolute paths. */
