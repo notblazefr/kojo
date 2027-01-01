@@ -628,6 +628,8 @@ fun CommandScreen(
                 transcript = transcript,
                 status = displayedStatus,
                 send = { text ->
+                    // A fresh typed command takes priority over any queued or active reply.
+                    stopSpeech()
                     endSession()
                     transcript = text
                     status = "Processing command…"
