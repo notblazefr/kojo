@@ -27,6 +27,18 @@ enum class PiperVoiceQuality(
     val url: String get() = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$archiveName"
 }
 
+enum class PiperSpeaker(val label: String, val slug: String, val archiveBytes: Long) {
+    LESSAC("Lessac", "lessac", 67_230_653L),
+    AMY("Amy", "amy", 67_223_746L),
+    HFC_FEMALE("HFC Female", "hfc_female", 67_228_166L),
+    RYAN("Ryan", "ryan", 67_213_100L);
+
+    val directoryName: String get() = "vits-piper-en_US-$slug-medium"
+    val archiveName: String get() = "$directoryName.tar.bz2"
+    val modelFile: String get() = "en_US-$slug-medium.onnx"
+    val url: String get() = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$archiveName"
+}
+
 data class PiperDownloadProgress(val quality: PiperVoiceQuality, val downloaded: Long, val total: Long) {
     val percent: Int get() = if (total > 0) ((downloaded * 100) / total).toInt().coerceIn(0, 100) else 0
 }
@@ -95,6 +107,42 @@ class PiperVoiceModelManager(context: Context) {
             PiperVoiceQuality.entries.firstOrNull { it.id == id && installed(it) }
         }
 
+    fun installed(speaker: PiperSpeaker): Boolean {
+        val dir = speakerDirectory(speaker)
+        return File(dir, speaker.modelFile).isFile &&
+            File(dir, "tokens.txt").isFile && File(dir, "espeak-ng-data").isDirectory
+    }
+
+    fun installedSpeakers(): Set<PiperSpeaker> = PiperSpeaker.entries.filter(::installed).toSet()
+
+    fun selectedSpeaker(): PiperSpeaker? =
+        preferences.getString(KEY_SELECTED_SPEAKER, null)?.let { id ->
+            PiperSpeaker.entries.firstOrNull { it.slug == id && installed(it) }
+        } ?: if (preferences.getString(KEY_SELECTED_SPEAKER, null) == null) {
+            // Existing Lessac installations remain the default after upgrading.
+            selectedQuality()?.let { PiperSpeaker.LESSAC }
+        } else null
+
+    fun activate(speaker: PiperSpeaker): Boolean {
+        if (!installed(speaker)) return false
+        val editor = preferences.edit()
+            .putString(KEY_SELECTED_SPEAKER, speaker.slug)
+            .putLong(KEY_REVISION, revision() + 1L)
+        if (speaker == PiperSpeaker.LESSAC) {
+            // Keep legacy quality metadata intact; new speaker selection is independent.
+        }
+        return editor.commit()
+    }
+
+    fun delete(speaker: PiperSpeaker) {
+        speakerDirectory(speaker).deleteRecursively()
+        if (preferences.getString(KEY_SELECTED_SPEAKER, null) == speaker.slug) {
+            preferences.edit().remove(KEY_SELECTED_SPEAKER).putLong(KEY_REVISION, revision() + 1L).apply()
+        }
+    }
+
+    fun speakerDirectory(speaker: PiperSpeaker): File = File(root, speaker.directoryName)
+
     fun activate(quality: PiperVoiceQuality): Boolean {
         if (!installed(quality)) return false
         preferences.edit().putString(KEY_SELECTED, quality.id).apply()
@@ -112,14 +160,19 @@ class PiperVoiceModelManager(context: Context) {
 
     fun createTts(quality: PiperVoiceQuality, numThreads: Int = 1): OfflineTts {
         check(installed(quality)) { "Piper ${quality.label.lowercase()} voice is not installed." }
-        return createTtsFrom(modelDirectory(quality), quality, numThreads)
+        return createTtsFrom(modelDirectory(quality), quality.modelFile, numThreads)
     }
 
-    internal fun createTtsFrom(dir: File, quality: PiperVoiceQuality, numThreads: Int = 1): OfflineTts {
+    fun createTts(speaker: PiperSpeaker, numThreads: Int = 1): OfflineTts {
+        check(installed(speaker)) { "Piper ${speaker.label} voice is not installed." }
+        return createTtsFrom(speakerDirectory(speaker), speaker.modelFile, numThreads)
+    }
+
+    internal fun createTtsFrom(dir: File, modelFile: String, numThreads: Int = 1): OfflineTts {
         // Sherpa 2.x ignores VITS dataDir. Piper text must be phonemized separately.
         PiperTextPhonemizer.initialize(appContext)
         val vits = OfflineTtsVitsModelConfig(
-            model = File(dir, quality.modelFile).absolutePath,
+            model = File(dir, modelFile).absolutePath,
             tokens = File(dir, "tokens.txt").absolutePath,
         )
         val modelConfig = OfflineTtsModelConfig(
@@ -183,7 +236,7 @@ class PiperVoiceModelManager(context: Context) {
         }
         check(File(staged, "espeak-ng-data").isDirectory) { "Missing folder: espeak-ng-data" }
 
-        val engine = createTtsFrom(staged, quality, 1)
+        val engine = createTtsFrom(staged, quality.modelFile, 1)
         try {
             val phonemes = PiperTextPhonemizer.phonemize(engine, "Ready.")
             val audio = engine.generateWithConfig(
@@ -215,11 +268,48 @@ class PiperVoiceModelManager(context: Context) {
         )
     }
 
+    @Synchronized
+    fun installVerified(staged: File, speaker: PiperSpeaker, onStage: (InstallStage) -> Unit = {}) {
+        onStage(InstallStage.VALIDATING)
+        listOf(speaker.modelFile, "tokens.txt").forEach { name ->
+            val file = File(staged, name)
+            check(file.isFile && file.length() > 0L) { "Missing or empty file: $name" }
+        }
+        check(File(staged, "espeak-ng-data").isDirectory) { "Missing folder: espeak-ng-data" }
+        val engine = createTtsFrom(staged, speaker.modelFile, 1)
+        try {
+            val phonemes = PiperTextPhonemizer.phonemize(engine, "Ready.")
+            val audio = engine.generateWithConfig(
+                "",
+                GenerationConfig(phonemeCodepoints = phonemes).apply { sid = 0; speed = 1f },
+            )
+            check(audio.samples.isNotEmpty()) { "Piper voice failed its audio test." }
+        } finally {
+            engine.release()
+        }
+        onStage(InstallStage.INSTALLING)
+        root.mkdirs()
+        val destination = speakerDirectory(speaker)
+        PiperModelFiles.install(
+            staged = staged,
+            destination = destination,
+            validate = { installed(speaker) },
+            activate = {
+                onStage(InstallStage.ACTIVATING)
+                check(preferences.edit()
+                    .putString(KEY_SELECTED_SPEAKER, speaker.slug)
+                    .putLong(KEY_REVISION, revision() + 1L)
+                    .commit()) { "Couldn't activate the voice." }
+            },
+        )
+    }
+
     fun revision(): Long = preferences.getLong(KEY_REVISION, 0L)
 
     companion object {
         private const val PREFS = "kojo_piper_voice"
         private const val KEY_SELECTED = "selected_quality"
+        private const val KEY_SELECTED_SPEAKER = "selected_speaker"
         private const val KEY_REVISION = "install_revision"
     }
 }
