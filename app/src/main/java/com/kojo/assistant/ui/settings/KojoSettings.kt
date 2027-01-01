@@ -318,21 +318,23 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text("Android TTS language", style = MaterialTheme.typography.bodyMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         listOf(
-                            "" to "Device",
-                            "en-US" to "English US",
-                            "en-GB" to "English UK",
-                            "hi-IN" to "Hindi",
-                        ).forEach { (tag, label) ->
-                            FilterChip(
-                                selected = androidLanguage == tag,
-                                onClick = {
-                                    androidLanguage = tag
-                                    prefs.edit().putString(VoicePreferences.KEY_ANDROID_LANGUAGE, tag).apply()
-                                },
-                                label = { Text(label) },
-                            )
+                            listOf("" to "Device", "en-US" to "English US"),
+                            listOf("en-GB" to "English UK", "hi-IN" to "Hindi"),
+                        ).forEach { options ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                options.forEach { (tag, label) ->
+                                    FilterChip(
+                                        selected = androidLanguage == tag,
+                                        onClick = {
+                                            androidLanguage = tag
+                                            prefs.edit().putString(VoicePreferences.KEY_ANDROID_LANGUAGE, tag).apply()
+                                        },
+                                        label = { Text(label) },
+                                    )
+                                }
+                            }
                         }
                     }
                     OutlinedButton(
