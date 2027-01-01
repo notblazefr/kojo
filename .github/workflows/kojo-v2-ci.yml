@@ -33,14 +33,14 @@ jobs:
         run: sdkmanager "platforms;android-37.1" "build-tools;36.0.0"
       - name: Verify Android SDK platform
         run: test -f "$ANDROID_HOME/platforms/android-37.1/android.jar"
-      - name: Build debug ABI APKs
+      - name: Build ARM64 debug APK
         run: ./gradlew :app:assembleDebug
-      - name: Verify Sherpa ONNX native libraries in each ABI APK
+      - name: Verify Sherpa ONNX native libraries in ARM64 APK
         shell: bash
         run: |
           set -euo pipefail
           APK_DIR="app/build/outputs/apk/debug"
-          for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
+          for ABI in arm64-v8a; do
             APK="$APK_DIR/app-$ABI-debug.apk"
             test -s "$APK" || { echo "::error::Missing debug APK for $ABI"; exit 1; }
             for LIB in libsherpa-onnx-jni.so libonnxruntime.so; do
@@ -53,10 +53,10 @@ jobs:
             SIZE="$(stat -c '%s' "$APK")"
             echo "$ABI APK: $SIZE bytes"
           done
-      - name: Upload debug ABI APKs
+      - name: Upload ARM64 debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: kojo-v2-debug-abi-apks
+          name: kojo-v2-debug-arm64-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
       - name: Run unit tests
@@ -76,7 +76,7 @@ jobs:
           chmod 600 "$RUNNER_TEMP/kojo-release.p12"
           keytool -list -keystore "$RUNNER_TEMP/kojo-release.p12" -storetype PKCS12 -storepass "$KOJO_KEYSTORE_PASSWORD" -alias kojo >/dev/null
 
-      - name: Build signed release ABI APKs
+      - name: Build signed ARM64 release APK
         env:
           KOJO_KEYSTORE_PATH: ${{ runner.temp }}/kojo-release.p12
           KOJO_KEYSTORE_PASSWORD: ${{ secrets.KOJO_KEYSTORE_PASSWORD }}
@@ -105,10 +105,10 @@ jobs:
             echo "$ABI signed APK: $SIZE bytes; signing certificate verified."
           done
 
-      - name: Upload signed release ABI APKs
+      - name: Upload signed ARM64 release APK
         uses: actions/upload-artifact@v4
         with:
-          name: kojo-signed-release-abi-apks
+          name: kojo-signed-release-arm64-apk
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30
