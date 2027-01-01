@@ -49,9 +49,6 @@ class NativeEnginePluginLoader(context: Context) {
         require(manifest.nativeLibraries.isNotEmpty()) {
             "Engine package declares no native libraries."
         }
-        require(manifest.nativeLibraries.keys.size == manifest.nativeLibraries.size) {
-            "Engine package declares duplicate native libraries."
-        }
         require(manifest.nativeLibraries.values.all(EnginePackageFiles::isSha256)) {
             "A native library checksum is invalid."
         }
@@ -68,8 +65,10 @@ class NativeEnginePluginLoader(context: Context) {
             }
         }
 
-        val optimized = File(appContext.codeCacheDir, "speech-engines/" + dex.nameWithoutExtension)
-            .apply { check(mkdirs() || isDirectory) { "Cannot create DEX optimization directory." } }
+        val optimized = File(
+            appContext.codeCacheDir,
+            "speech-engines/" + manifest.dexSha256.lowercase(),
+        ).apply { check(mkdirs() || isDirectory) { "Cannot create DEX optimization directory." } }
         val loader = DexClassLoader(
             dex.absolutePath,
             optimized.absolutePath,
@@ -82,13 +81,17 @@ class NativeEnginePluginLoader(context: Context) {
             "Engine entry point must be defined by the package DEX, not the host class loader."
         }
         val plugin = pluginClass.getDeclaredConstructor().newInstance()
-        require(plugin.hostApiVersion == KojoEngineApi.VERSION) {
-            "Loaded engine reports an incompatible host API."
-        }
-        val healthy = runCatching { plugin.healthCheck() }.getOrDefault(false)
-        if (!healthy) {
+        try {
+            require(plugin.hostApiVersion == KojoEngineApi.VERSION) {
+                "Loaded engine reports an incompatible host API."
+            }
+            plugin.initialize(appContext)
+            check(runCatching { plugin.healthCheck() }.getOrDefault(false)) {
+                "Engine plugin health check failed."
+            }
+        } catch (error: Throwable) {
             runCatching { plugin.close() }
-            throw IllegalStateException("Engine plugin health check failed.")
+            throw error
         }
         synchronized(activeLoaders) { activeLoaders += loader }
         return plugin
