@@ -21,6 +21,7 @@ class AndroidTtsProvider(context: Context) : SpeechOutputProvider {
     @Volatile private var engine: TextToSpeech? = null
     @Volatile private var initialized = false
     @Volatile private var initializationError: Throwable? = null
+    val errorMessage: String? get() = initializationError?.message
 
     private data class PendingSpeech(
         val request: SpeechRequest,
