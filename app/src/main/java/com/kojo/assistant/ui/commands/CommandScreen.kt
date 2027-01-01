@@ -248,6 +248,22 @@ fun CommandScreen(
         else if (speechState == VoicePlaybackState.SPEAKING) voiceEngine.pause()
     }
 
+    // Turning TTS off is an immediate stop, not just a preference for the next response.
+    DisposableEffect(voicePreferences) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == VoicePreferences.KEY_ENABLED || key == VoicePreferences.KEY_AUTO_SPEAK) {
+                handler.post {
+                    autoSpeakEnabled = voicePreferences.getBoolean(VoicePreferences.KEY_AUTO_SPEAK, true)
+                    if (key == VoicePreferences.KEY_ENABLED &&
+                        !voicePreferences.getBoolean(VoicePreferences.KEY_ENABLED, true)
+                    ) stopSpeech()
+                }
+            }
+        }
+        voicePreferences.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { voicePreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
     fun executeCommand(
         command: KojoCommand,
         closeOnSuccess: Boolean,
@@ -319,7 +335,10 @@ fun CommandScreen(
         val transient = response.isBlank() || listOf(
             "Type a command", "Listening", "Processing", "Starting", "Loading",
             "Speaking", "Speech paused", "Ready for your next", "Allow microphone",
-            "Download the Vosk", "I didn't hear a command", "Opening",
+            "Download the Vosk", "I didn't hear a command", "Opening", "Internet required",
+            "Didn't catch that", "Speech recognition unavailable", "Speech recognition failed",
+            "Couldn't start listening", "Microphone permission required", "Listening stopped",
+            "Task cancelled", "Task stopped",
         ).any { response.startsWith(it, ignoreCase = true) }
         val settings = VoicePreferences.read(voicePreferences)
         autoSpeakEnabled = settings.autoSpeak
@@ -366,14 +385,14 @@ fun CommandScreen(
 
     fun startAndroidVoice(preserveTranscript: Boolean = false) {
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-            status = "Android speech recognition isn't available on this device."
+            status = "Speech recognition unavailable."
             return
         }
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             pendingListen = true
             pendingEngine = "android"
             requestPermission?.invoke(Manifest.permission.RECORD_AUDIO)
-            status = "Allow microphone access to use Android voice recognition."
+            status = "Microphone permission required."
             return
         }
         stopVoice()
@@ -384,7 +403,7 @@ fun CommandScreen(
             recognizer.setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: android.os.Bundle?) {
                     listening = true
-                    status = "Android microphone is listening. Internet may be required by your phone's speech service."
+                    status = "Listening…"
                 }
                 override fun onBeginningOfSpeech() {
                     followUpStop[0]?.let(handler::removeCallbacks)
@@ -392,15 +411,15 @@ fun CommandScreen(
                 }
                 override fun onRmsChanged(rmsdB: Float) { }
                 override fun onBufferReceived(buffer: ByteArray?) { }
-                override fun onEndOfSpeech() { status = "Processing Android speech…" }
+                override fun onEndOfSpeech() { status = "Processing…" }
                 override fun onError(error: Int) {
                     listening = false
                     status = when (error) {
                         SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
-                            "Android speech service needs a working internet connection. Try Vosk for offline commands."
+                            "Internet required. Try Vosk offline."
                         SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
-                            "I couldn't understand that. Please try again."
-                        else -> "Android speech recognition failed (error $error). You can try Vosk offline."
+                            "Didn't catch that."
+                        else -> "Speech recognition failed. Try Vosk offline."
                     }
                     androidRecognizer?.destroy()
                     androidRecognizer = null
@@ -411,7 +430,7 @@ fun CommandScreen(
                     if (value.isNotBlank()) {
                         handleText(value)
                     } else {
-                        status = "I couldn't understand that. Try again."
+                        status = "Didn't catch that."
                     }
                     val receivedCommand = value.isNotBlank()
                     androidRecognizer?.destroy()
@@ -438,10 +457,10 @@ fun CommandScreen(
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
             }
             recognizer.startListening(intent)
-            status = "Starting Android microphone…"
+            status = "Starting…"
         } catch (error: Exception) {
             listening = false
-            status = "Couldn't start Android speech: ${error.message ?: "unknown error"}"
+            status = "Couldn't start listening."
             androidRecognizer?.destroy()
             androidRecognizer = null
         }
