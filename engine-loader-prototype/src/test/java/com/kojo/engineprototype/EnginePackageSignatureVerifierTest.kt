@@ -34,6 +34,18 @@ class EnginePackageSignatureVerifierTest {
     }
 
     @Test
+    fun rejectsEngineIdentityChangedAfterSigning() {
+        val publisher = keyPair()
+        val original = manifest()
+        val signature = sign(original, publisher)
+        val modified = original.copy(engineId = "attacker-engine", engineVersion = "999")
+
+        assertFalse(
+            EnginePackageSignatureVerifier.verify(modified, signature, publisher.public),
+        )
+    }
+
+    @Test
     fun rejectsSignatureFromDifferentPublisher() {
         val signer = keyPair()
         val otherPublisher = keyPair()
@@ -97,6 +109,8 @@ class EnginePackageSignatureVerifierTest {
         abis: Set<String> = setOf("arm64-v8a"),
         libraries: Map<String, String> = mapOf("libfixture.so" to "c".repeat(64)),
     ) = NativeEnginePluginLoader.Manifest(
+        engineId = "dex-jni-fixture",
+        engineVersion = "2",
         entryPoint = "com.kojo.fixture.NativePlugin",
         hostApiVersion = KojoEngineApi.VERSION,
         supportedAbis = abis,
