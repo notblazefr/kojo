@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VoicePolicyTest {
-    @Test fun defaultSettingsUsePiper() {
+    @Test fun defaultSettingsPreferPiper() {
         val settings = VoiceSettings()
         assertTrue(settings.enabled)
         assertTrue(settings.autoSpeak)
@@ -14,13 +14,15 @@ class VoicePolicyTest {
         assertEquals(1f, settings.pitch)
     }
 
-    @Test fun selectedPiperIsUsedWhenModelIsInstalled() {
-        assertEquals(VoiceProvider.PIPER, HybridProviderPolicy.choose())
+    @Test fun piperIsSelectedWhenPreferredAndInstalled() {
+        assertEquals(VoiceProvider.PIPER, HybridProviderPolicy.choose(VoiceMode.PIPER, true))
     }
 
-    @Test fun selectedPiperRemainsOnlyProviderWhenModelIsMissing() {
-        assertEquals(VoiceProvider.PIPER, HybridProviderPolicy.choose())
+    @Test fun androidTtsIsSelectedWhenPiperIsMissing() {
+        assertEquals(VoiceProvider.ANDROID_TTS, HybridProviderPolicy.choose(VoiceMode.PIPER, false))
     }
 
-
+    @Test fun androidTtsCanBeSelectedExplicitly() {
+        assertEquals(VoiceProvider.ANDROID_TTS, HybridProviderPolicy.choose(VoiceMode.ANDROID_TTS, true))
+    }
 }
