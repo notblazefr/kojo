@@ -69,8 +69,8 @@ data class CloudAudio(val pcm16: ByteArray, val sampleRateHz: Int)
  * the beginning of its current sentence; Android TTS does not expose a portable
  * sample-accurate pause/resume API.
  */
-class KojoVoiceEngine(context: Context) : AutoCloseable {
-    private val piper = PiperTtsProvider(context)
+class KojoVoiceEngine(context: Context, piperEngineBackend: PiperEngineBackend? = null) : AutoCloseable {
+    private val piper = PiperTtsProvider(context, piperEngineBackend)
     private val androidTts = AndroidTtsProvider(context)
     private val queue = SpeechRequestQueue()
     private var current: SpeechRequest? = null
