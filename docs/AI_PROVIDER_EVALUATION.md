@@ -1,21 +1,24 @@
-# KOJO AI provider evaluation and backend plan
+# KOJO AI provider evaluation and BYOK integration plan
 
 **Status:** Planning only. No provider, backend host, credentials, or AI integration has been selected or implemented.
 
 Related: [PHASES.md](PHASES.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISIONS.md).
 
-## 1. Provider shortlist
+## 1. Provider presets and compatibility
 
-Evaluate these as candidates, not commitments:
+KOJO is BYOK-first: the user chooses and supplies the API configuration. Built-in presets should make common services easy to configure, while a custom endpoint option keeps the system extensible.
 
-| Candidate | Evaluation focus |
-|---|---|
-| Google Gemini | Conversation quality, function calling, structured-output reliability |
-| Mistral | Natural-language command interpretation, schema adherence, cost |
-| Groq | End-to-end latency, model choice, tool-call reliability, rate limits |
-| Anthropic Claude | Conversation quality, tool use, clarification behavior |
+| Provider / service | Planned integration path | Notes to verify |
+|---|---|---|
+| NVIDIA NIM | OpenAI-compatible adapter where the selected NIM endpoint supports it | Endpoint URL, model ID, auth header, structured-output behavior |
+| OpenRouter | OpenAI-compatible adapter | Model routing, provider selection, quotas, pricing and privacy settings |
+| Groq | OpenAI-compatible adapter where supported | Model availability, rate limits and tool/schema support |
+| Mistral | OpenAI-compatible adapter where supported; native adapter if needed | Exact API mode, structured output and terms |
+| Google Gemini | Native Gemini adapter; compatibility path only if officially supported for selected endpoint | API version, auth method, model and structured output |
+| Anthropic Claude | Native Anthropic adapter; compatibility path only if officially supported for selected endpoint | API version, headers, model and structured output |
+| Custom endpoint | Generic OpenAI-compatible adapter initially | User supplies HTTPS base URL, API key, and model ID; non-compatible protocols require a dedicated adapter |
 
-At test time, record exact model ID, API version, date, region, configuration, pricing, limits, and data terms. Provider capabilities and prices change. Do not select a provider from a demo or a few hand-picked prompts.
+This is a compatibility roadmap, not a guarantee that every model or endpoint from a listed service supports the same features. Verify each model/endpoint at implementation time. Users should be able to add multiple configurations and switch between them without losing their saved settings.
 
 ## 2. Benchmark dataset
 
@@ -72,24 +75,24 @@ Required controls:
 
 The initial product target is **free-tier-first with no surprise charges**. A numeric budget and exact quota policy should be set before production; this preference does not authorise paid fallback.
 
-## 5. Backend responsibilities
+## 5. BYOK credential and provider boundary
 
-The backend is a credential and provider boundary, not a phone-control service.
+The default request path is Android app → selected provider endpoint → Android app. KOJO does not require users to create a KOJO account or use a KOJO-operated proxy merely to connect their own API.
 
-It should:
-1. Authenticate and rate-limit app requests.
-2. Enforce request-size, context-length, and usage limits.
-3. Select a configured provider adapter.
-4. Send only minimum necessary text/context.
-5. Validate provider output against a versioned response schema.
-6. Return typed data to the Android app.
-7. Record aggregate usage, latency, and error metrics without retaining raw transcripts by default.
+Required app behavior:
+1. Allow multiple saved provider configurations, each with a display name, protocol/adapter, HTTPS base URL or provider preset, model ID, and user-supplied API key.
+2. Provide Add, Edit, Test connection, Set active, and Delete actions. Never display a full saved key after entry; mask it and allow replacement.
+3. Encrypt keys using Android Keystore-backed protection and exclude secrets from logs, analytics, crash reports, plaintext preferences, and ordinary backup/export paths.
+4. Keep endpoint, model, and protocol explicit. Do not silently substitute a model or route a request to another provider.
+5. Apply client-side request/token/context limits and clear usage/error feedback. Provider-side account billing and quotas remain controlled by the user's provider account.
+6. Require HTTPS for remote custom endpoints. If local/private-network endpoints are ever supported, treat them as a separately reviewed opt-in capability with clear warnings; never silently downgrade remote requests to HTTP.
+7. Validate endpoint URLs and redirect behavior; do not forward API keys to a different host after redirects. Restrict custom headers to documented adapter needs rather than arbitrary user-defined headers in the first release.
+8. Do not send more context than required. Provider terms govern processing/retention after data leaves the phone.
+9. Disclose the limits of on-device secret protection: a rooted/compromised device or runtime instrumentation may expose a key.
 
-The backend must not expose Android APIs, execute commands, receive device-control permissions, or accept arbitrary model-generated code. The app repeats validation locally before dispatch.
+### Optional proxy / relay
 
-### Hosting decision
-
-Compare a managed serverless backend with a small conventional service. Evaluate secret storage/rotation, Android authentication, region and data-processing controls, cold starts, total latency, cost, quotas, monitoring, operational effort, and GitHub Actions deployment. Do not choose a host until budget, expected usage, authentication, and maintenance ownership are agreed. An API secret embedded in the APK is never an acceptable sole authentication mechanism.
+A proxy is optional and may be configured by users who trust and operate it, or later offered as a separately reviewed KOJO service. It must not be required for BYOK. If enabled, disclose what it can see, how credentials are stored, its logging/retention behavior, and who pays for provider usage. Never embed a shared KOJO proxy secret in the APK. The app still validates every AI action locally; the proxy never executes phone commands.
 
 ## 6. Versioned request / response contract
 
@@ -190,7 +193,8 @@ Do not send raw audio when transcript text is sufficient. Do not log API keys, r
 ## 11. Open questions before implementation
 
 1. What numeric monthly backend spending cap should apply? Free-tier-first and no surprise paid fallback are agreed; the exact cap remains open.
-2. How should per-install/user authentication work without embedding a shared secret in the APK? This is a production blocker.
-3. What exact provider-side retention/training terms are acceptable? Compare them before provider selection.
+2. Which native provider protocols should be prioritised after the OpenAI-compatible adapter?
+3. What optional proxy/relay deployment should be supported, if any? BYOK direct mode must remain available.
+4. What exact provider-side retention/training terms are acceptable? Compare them before provider selection.
 
 The response style, free-tier-first cost direction, user-disableable AI setting, provisional Cloudflare Workers prototype target, and on-device-only 10-turn / 30-minute session policy are agreed. Hosting and provider selection remain subject to prototype and privacy/security validation; resolve the remaining operational questions before the implementation gate.
