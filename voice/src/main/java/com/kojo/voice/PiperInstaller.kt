@@ -19,6 +19,33 @@ data class InstallState(
     val message: String = "",
 )
 
+internal object PiperDownloadPolicy {
+    fun shouldReuseArchive(archive: File): Boolean = archive.isFile && archive.length() > 1_000_000L
+    fun appendPartial(existingBytes: Long, responseCode: Int): Boolean =
+        existingBytes > 0L && responseCode == HttpURLConnection.HTTP_PARTIAL
+    fun startingOffset(existingBytes: Long, responseCode: Int): Long =
+        if (responseCode == HttpURLConnection.HTTP_OK) 0L else existingBytes
+}
+
+internal class PiperInstallGate {
+    private val gate = PiperInstallGate()
+
+    @Synchronized
+    fun tryStart(): Boolean {
+        if (busy) return false
+        busy = true
+        return true
+    }
+
+    @Synchronized
+    fun finish() {
+        busy = false
+    }
+}
+    @Synchronized
+    fun isBusy(): Boolean = busy
+
+
 object PiperInstaller {
     private val executor = Executors.newSingleThreadExecutor()
     private val listeners = java.util.concurrent.CopyOnWriteArraySet<(InstallState) -> Unit>()
@@ -46,8 +73,7 @@ object PiperInstaller {
 
     @Synchronized
     fun start(context: Context, quality: PiperVoiceQuality) {
-        if (busy) return
-        busy = true
+        if (!gate.tryStart()) return
         cancelRequested = false
         val app = context.applicationContext
         executor.execute {
@@ -61,7 +87,7 @@ object PiperInstaller {
                     else InstallState(InstallStage.FAILED, quality, message = error.message ?: error.javaClass.simpleName),
                 )
             } finally {
-                busy = false
+                gate.finish()
             }
         }
     }
@@ -78,7 +104,7 @@ object PiperInstaller {
         val archive = File(root, "${quality.id}.tar.bz2")
         val staging = File(root, "${quality.id}.staging")
 
-        if (!archive.isFile || archive.length() < 1_000_000L) {
+        if (!PiperDownloadPolicy.shouldReuseArchive(archive)) {
             download(quality, part, archive)
         } else {
             emit(InstallState(InstallStage.DOWNLOADED, quality, 100, "Reusing downloaded archive."))
@@ -126,7 +152,8 @@ object PiperInstaller {
             check(code == HttpURLConnection.HTTP_OK || code == HttpURLConnection.HTTP_PARTIAL) {
                 "Voice download failed (HTTP $code)."
             }
-            if (code == HttpURLConnection.HTTP_OK) existing = 0L
+            existing = PiperDownloadPolicy.startingOffset(existing, code)
+            val append = PiperDownloadPolicy.appendPartial(existing, code)
             val contentRangeTotal = connection.getHeaderField("Content-Range")
                 ?.substringAfterLast('/')?.toLongOrNull()
             val responseLength = connection.contentLengthLong
@@ -135,7 +162,7 @@ object PiperInstaller {
             var downloaded = existing
             var lastPercent = -1
             connection.inputStream.use { input ->
-                FileOutputStream(part, code == HttpURLConnection.HTTP_PARTIAL).use { output ->
+                FileOutputStream(part, append).use { output ->
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
                         check(!cancelRequested) { "Download cancelled." }
