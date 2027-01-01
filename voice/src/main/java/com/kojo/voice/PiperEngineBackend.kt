@@ -99,3 +99,25 @@ internal object PiperTextPhonemizer {
         }
     }
 }
+
+/**
+ * Process-wide backend selection. The bundled adapter remains the safe default
+ * during migration; a verified optional engine loader can register its backend
+ * before KOJO creates its voice engine or starts model installation.
+ */
+object PiperEngineBackendRegistry {
+    @Volatile private var installedBackend: PiperEngineBackend? = null
+
+    fun current(context: Context): PiperEngineBackend =
+        installedBackend ?: BundledSherpaPiperEngineBackend(context.applicationContext)
+
+    @Synchronized
+    fun install(backend: PiperEngineBackend) {
+        installedBackend = backend
+    }
+
+    @Synchronized
+    fun resetToBundled() {
+        installedBackend = null
+    }
+}
