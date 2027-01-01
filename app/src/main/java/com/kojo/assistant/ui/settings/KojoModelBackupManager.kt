@@ -84,9 +84,9 @@ internal object KojoModelBackupManager {
                             requireSafeArchiveName(name, "Backup contains an unsafe file path.")
                             val parts = name.split('/').filter { it.isNotBlank() && it != "." }
                             val rootName = parts.firstOrNull().orEmpty()
-                            if (rootName.endsWith(".onnx", ignoreCase = true) ||
-                                rootName.endsWith(".onnx.json", ignoreCase = true)) {
-                                error("This standalone .onnx pair is not supported by KOJO's current Piper runtime. Import a complete Lessac model folder containing the .onnx file, tokens.txt and espeak-ng-data/.")
+                            if (parts.any { it.endsWith(".onnx", ignoreCase = true) || it.endsWith(".onnx.json", ignoreCase = true) } &&
+                                !rootName.startsWith("vits-piper-en_US-lessac-")) {
+                                error("This standalone Piper .onnx pair is not supported by KOJO's current runtime. Import a complete Lessac model folder containing the matching .onnx file, tokens.txt and espeak-ng-data/.")
                             }
                             val isKojoRoot = rootName == PIPER_ROOT || rootName == SPEECH_ROOT
                             val isRawPiper = rootName.startsWith("vits-piper-en_US-lessac-")
