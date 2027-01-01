@@ -17,7 +17,7 @@ class PiperTtsProvider(context: Context, engineBackend: PiperEngineBackend? = nu
     @Volatile private var cancelled = AtomicBoolean(false)
     @Volatile private var loadedModelKey: String? = null
     @Volatile private var loadedRevision: Long = -1L
-    // The executor is the sole owner of OfflineTts creation, use and release.
+    // The executor is the sole owner of engine session creation, use and release.
     private var tts: PiperEngineSession? = null
     private val closed = AtomicBoolean(false)
 
@@ -147,7 +147,7 @@ class PiperTtsProvider(context: Context, engineBackend: PiperEngineBackend? = nu
         try {
             executor.execute {
                 synchronized(this) {
-                    runCatching { tts?.release() }
+                    runCatching { tts?.close() }
                     tts = null
                     loadedModelKey = null
                     loadedRevision = -1L
