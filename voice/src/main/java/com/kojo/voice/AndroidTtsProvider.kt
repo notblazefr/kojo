@@ -99,11 +99,15 @@ class AndroidTtsProvider(context: Context) : SpeechOutputProvider {
             return
         }
         try {
-            val localeResult = tts.setLanguage(Locale.getDefault())
+            val locale = item.request.androidLanguageTag
+                .takeIf { it.isNotBlank() }
+                ?.let(Locale::forLanguageTag)
+                ?: Locale.getDefault()
+            val localeResult = tts.setLanguage(locale)
             if (localeResult == TextToSpeech.LANG_MISSING_DATA ||
                 localeResult == TextToSpeech.LANG_NOT_SUPPORTED
             ) {
-                item.onError(IllegalStateException("Android TTS does not have voice data for ${Locale.getDefault().displayName}."))
+                item.onError(IllegalStateException("Android TTS does not have voice data for ${locale.displayName}."))
                 return
             }
             tts.setSpeechRate(item.request.speechRate.coerceIn(0.7f, 1.3f))
