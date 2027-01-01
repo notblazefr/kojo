@@ -20,7 +20,7 @@ class IslandSurface(context: Context) : FrameLayout(context) {
     private val density = resources.displayMetrics.density
     private val theme = KojoThemes.current(context)
     private val prefs = context.getSharedPreferences(KojoAppearance.PREFS, Context.MODE_PRIVATE)
-    private val animation = IslandAnimation.fromStored(prefs.getString(IslandAnimation.KEY, null))
+    private val islandAnimation = IslandAnimation.fromStored(prefs.getString(IslandAnimation.KEY, null))
     private val animationsOn = prefs.getBoolean(KojoAppearance.KEY_ANIMATIONS, true)
     private val palette = IslandPalette(theme.accent.toInt(), theme.accent2.toInt())
     private val renderer = IslandEffectRenderer()
@@ -39,7 +39,7 @@ class IslandSurface(context: Context) : FrameLayout(context) {
 
     private var active = false
     private val moving get() = active && animationsOn &&
-        animation != IslandAnimation.STATIC && ValueAnimator.areAnimatorsEnabled()
+        islandAnimation != IslandAnimation.STATIC && ValueAnimator.areAnimatorsEnabled()
 
     init {
         setWillNotDraw(false)
@@ -79,7 +79,7 @@ class IslandSurface(context: Context) : FrameLayout(context) {
             if (moving) SystemClock.uptimeMillis() else 0L,
             density,
             palette,
-            if (moving) animation else IslandAnimation.STATIC,
+            if (moving) islandAnimation else IslandAnimation.STATIC,
             radius,
         )
         if (moving) postInvalidateOnAnimation()
