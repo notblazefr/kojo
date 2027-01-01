@@ -25,8 +25,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.kojo.assistant.SpeechEngineTestActivity
-import com.kojo.assistant.service.IslandAnimation
-import com.kojo.assistant.service.KojoIslandView
 import com.kojo.assistant.ui.navigation.KojoBottomBar
 import com.kojo.assistant.ui.navigation.KojoTab
 import com.kojo.assistant.ui.theme.*
@@ -58,7 +56,7 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
             Text(section.title, fontSize = 30.sp)
             when (section) {
                 Section.HUB -> {
-                    Link("Customisation", "Themes, orb, island and motion") { section = Section.CUSTOM }
+                    Link("Customisation", "Themes, orb and motion") { section = Section.CUSTOM }
                     Link("Assistant", "Voice, speech engines, floating button") { section = Section.ASSISTANT }
                     Link("Permissions", "Microphone, overlay, contacts, phone", onOpenPermissions)
                     Link("General", "Notifications and app settings") { section = Section.GENERAL }
@@ -69,8 +67,6 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     Link("Orb", rememberOrbStyle().title) { section = Section.ORB }
                     val buttonType = remember(version) { FloatingButtonType.current(context) }
                     Link("Floating button type", buttonType.title) { section = Section.BUTTON }
-                    val island = remember(version) { IslandAnimation.current(context) }
-                    Link("Island animation", island.title) { section = Section.ISLAND }
                     val motion = remember(version) {
                         prefs.getString(KojoAppearance.KEY_MOTION, null) ?: KojoAppearance.DEFAULT_MOTION
                     }
@@ -104,20 +100,6 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     FloatingButtonType.entries.forEach { type ->
                         Choice(type.title, type.description, type == current,
                             { prefs.edit().putString(FloatingButtonType.KEY, type.id).apply() }) {}
-                    }
-                }
-                Section.ISLAND -> {
-                    val current = remember(version) { IslandAnimation.current(context) }
-                    Text("Applies the next time the island appears.", fontSize = 13.sp)
-                    IslandAnimation.entries.forEach { kind ->
-                        Choice(kind.title, kind.detail, kind == current,
-                            { prefs.edit().putString(IslandAnimation.KEY, kind.name).apply() }) {}
-                        key(kind, version) {
-                            AndroidView(
-                                factory = { KojoIslandView(it, kind).apply { setStatus("Listening…", true, "listening") } },
-                                modifier = Modifier.size(250.dp, 48.dp).align(Alignment.CenterHorizontally),
-                            )
-                        }
                     }
                 }
                 Section.ASSISTANT -> {
