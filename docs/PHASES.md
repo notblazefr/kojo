@@ -69,7 +69,7 @@ Phase 3 adds two connected capabilities:
 These capabilities share an AI foundation, but they must remain separate from Android execution. Phase 3 does not grant the model unrestricted control of the phone, and it does not add persistent personal memory or arbitrary cross-app automation.
 
 ### 3.1 — Provider-neutral foundation, BYOK, and security
-1. Define a provider-independent AI interface and a versioned request/response contract.
+1. Define a provider-independent AI interface and a versioned request/response contract. Use [BYOK_CONFIGURATION_SPEC.md](BYOK_CONFIGURATION_SPEC.md) as the source of truth for the API settings experience and acceptance criteria.
 2. Implement user-managed provider settings: add, edit, test, select, and delete API configurations.
 3. Provide presets for popular providers (including NVIDIA NIM, OpenRouter, Gemini, Groq, and Mistral where supported) and a custom OpenAI-compatible endpoint option.
 4. Each configuration allows endpoint/base URL, API key, and model ID; expose protocol-specific fields only where a provider adapter requires them.
@@ -125,7 +125,7 @@ These capabilities share an AI foundation, but they must remain separate from An
 4. Integrate the generic OpenAI-compatible adapter and prioritised native adapters behind the provider-neutral interface; test direct BYOK and any optional proxy path.
 5. Run automated tests and GitHub Actions builds, then test the resulting APK on the Android 12 device.
 
-**Phase 3 exit criteria:** conversational AI and natural-language command interpretation both work; provider credentials are protected outside the APK; local commands still work offline; AI proposals cannot bypass the local validator/dispatcher; ambiguity and unsupported actions are handled safely; failure and usage limits are tested; and device acceptance evidence is recorded.
+**Phase 3 exit criteria:** conversational AI and natural-language command interpretation both work; users can connect their own supported API without KOJO-provided credentials; user credentials are protected using Android Keystore-backed storage; local commands still work offline; AI proposals cannot bypass the local validator/dispatcher; ambiguity and unsupported actions are handled safely; provider failures and local usage guardrails are tested; and device acceptance evidence is recorded.
 
 **Implementation gate:** do not begin provider integration until the current voice/UI baseline is stabilised and the BYOK credential, provider-adapter, and privacy strategy is agreed. Documentation and compatibility research can proceed independently.
 
