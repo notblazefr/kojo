@@ -15,9 +15,9 @@ For each phase, follow this loop before moving on:
 Do not silently skip a failed check or treat an untested feature as verified.
 
 ## Phase 0 — Foundation and technical decisions
-**Status: In progress (planning baseline).**
+**Status: Implemented; documentation and baseline reconciliation remain.**
 
-1. Inspect repository state and establish the agreed three-module Android structure (`app`, `core`, `platform`), following [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
+1. Inspect repository state and maintain the current four-module Android structure (`app`, `core`, `platform`, `voice`), following [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 2. Confirm supported Android versions and minimum SDK.
 3. Apply the agreed initial toolchain baseline (AGP 9.4.0, Gradle 9.6.0, Kotlin 2.5.0, JDK 17) and verify it with a clean build when the scaffold is created.
 4. Confirm UI approach (Jetpack Compose is the current preference).
@@ -33,7 +33,7 @@ Do not silently skip a failed check or treat an untested feature as verified.
 **Exit criteria:** clean project build; documented Android baseline and dependencies; repeatable test workflow; initial native command behavior agreed and per-command Android API/permission mapping validated; debug APK produced and tested on the Android 12 phone.
 
 ## Phase 1 — Native Android control
-**Status: Not started.**
+**Status: Implemented in the current codebase; full device acceptance and regression coverage remain.**
 
 1. Build the app shell and basic settings/status UI.
 2. Implement a command model and registry independent of the UI.
@@ -45,17 +45,17 @@ Do not silently skip a failed check or treat an untested feature as verified.
 **Exit criteria:** initial agreed commands work without Accessibility Service; permission denial and unsupported actions fail safely.
 
 ## Phase 2 — Voice engine
-**Status: Not started.**
+**Status: Implemented in the current codebase, including Android speech recognition, Vosk offline recognition, Piper/Android TTS, and response controls; concise feedback and device verification remain.**
 
 1. Implement push-to-talk input.
 2. Integrate speech-to-text and show recognized transcripts.
 3. Route transcripts into the local command engine.
-4. Keep initial responses text-only; defer text-to-speech (TTS) to a later enhancement.
-5. Investigate wake-word detection, battery use, and privacy implications.
-6. Implement wake-word mode only within Android foreground-service and microphone rules.
-7. Test noisy environments, permission denial, app lifecycle, and device-specific behavior.
+4. Provide optional TTS with independent master and auto-speak controls; keep recognition/status feedback concise and avoid speaking routine status updates.
+5. Keep wake-word detection deferred until battery, privacy, and foreground-service behavior are evaluated.
+6. Test noisy environments, permission denial, call/lock-screen interruption, app lifecycle, offline recognition, and device-specific behavior.
+7. Verify TTS can be disabled immediately and does not speak routine recognition/status messages.
 
-**Exit criteria:** push-to-talk works end-to-end; supported commands can be spoken and receive spoken feedback; wake-word support is verified on target devices or its limitations are documented.
+**Exit criteria:** push-to-talk works end-to-end; supported commands work with Android recognition and offline Vosk; TTS can be independently disabled and auto-speak controlled; routine status messages remain concise; wake-word support remains deferred with limitations documented.
 
 ## Phase 3 — Hybrid intelligence and AI API
 **Status: Planned.**
@@ -89,13 +89,13 @@ Do not silently skip a failed check or treat an untested feature as verified.
 **Exit criteria:** user explicitly enables the service; only documented interactions run; user can disable it; limitations and failures are visible.
 
 ## Phase 5 — Advanced release hardening
-**Status: Not started.**
+**Status: In progress.**
 
 1. Review privacy disclosures, permissions, and data retention.
-2. Run compatibility, performance, battery, and accessibility checks.
-3. Test offline operation and AI outage behavior.
-4. Review credential handling and security boundaries.
-5. Complete setup/help documentation.
+2. Run compatibility, performance, battery, memory, storage, and accessibility checks.
+3. Test offline operation, speech-engine fallback, and AI outage behavior.
+4. Verify model download integrity, backup/import size limits, and credential/security boundaries.
+5. Complete setup/help documentation and integrate the offline command guide into the current baseline.
 6. Publish a release candidate and resolve critical issues.
 
 **Exit criteria:** release checklist passes on the supported device matrix and known limitations are documented.
@@ -103,3 +103,12 @@ Do not silently skip a failed check or treat an untested feature as verified.
 ## Future — Full edition (deferred)
 
 Potential work: rich AI conversations, persistent conversational memory, user-defined routines, multi-step task planning, and more advanced automation. These need separate product and privacy decisions.
+
+
+## Current implementation notes
+
+The current app includes native Android commands, Android speech recognition, Vosk offline recognition, Piper/Android TTS, the floating assistant and Dynamic Island-style UI, themes/orb customisation, command history, voice settings, and model management. Implementation does not mean every feature has passed real-device acceptance. The offline command guide still needs integration into this latest baseline.
+
+## Near-term reliability backlog
+
+These are hardening tasks, not new product scope: verify microphone shutdown during ordinary cellular calls; add integrity checks for downloaded voice models; enforce total extracted-size limits during model-backup import; measure latency, CPU/RAM, battery, and storage on the target phone; and review APK size/ABI packaging. Keep AI API, wake word, typing, and Accessibility-based automation separate until the current native/voice experience is stable.
