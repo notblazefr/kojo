@@ -77,6 +77,7 @@ object PiperInstaller {
     fun start(context: Context, quality: PiperVoiceQuality) {
         if (!gate.tryStart()) return
         cancelRequested = false
+        emit(InstallState(InstallStage.DOWNLOADING, quality, 0, "Starting Piper installation…"))
         val app = context.applicationContext
         executor.execute {
             try {
