@@ -1023,6 +1023,20 @@ class KojoOverlayService : Service() {
         super.onDestroy()
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        android.util.Log.i("KojoOverlayService", "Configuration changed; refreshing overlay geometry.")
+        if (phase == OrbPhase.COLLAPSED) {
+            hideFloatingButton()
+            showFloatingButton()
+        }
+        islandParams?.let { params ->
+            params.width = dp(OrbDock.islandWidth(screenWidthDp()))
+            runCatching { islandRoot?.let { windowManager.updateViewLayout(it, params) } }
+                .onFailure { android.util.Log.w("KojoOverlayService", "Couldn't resize Island after configuration change.", it) }
+        }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
