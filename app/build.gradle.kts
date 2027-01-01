@@ -47,6 +47,15 @@ android {
     testOptions { unitTests.isIncludeAndroidResources = true }
 }
 
+// The app's release dependency report can run before the voice module's
+// preBuild task. Declare the AAR download dependency directly to avoid Gradle's
+// implicit-task-dependency validation failure.
+tasks.configureEach {
+    if (name == "collectReleaseDependencies" || name == "collectDebugDependencies") {
+        dependsOn(project(":voice").tasks.named("downloadSherpaOnnxAar"))
+    }
+}
+
 dependencies {
     implementation(project(":core"))
     implementation(project(":platform"))
