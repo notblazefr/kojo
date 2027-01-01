@@ -12,6 +12,7 @@ class VoicePolicyTest {
         assertEquals(VoiceMode.PIPER, settings.voiceMode)
         assertEquals(1f, settings.speechRate)
         assertEquals(1f, settings.pitch)
+        assertEquals("", settings.androidLanguageTag)
     }
 
     @Test fun piperIsSelectedWhenPreferredAndInstalled() {
@@ -42,6 +43,18 @@ class VoicePolicyTest {
         assertEquals(67_223_746L, PiperSpeaker.AMY.archiveBytes)
         assertEquals(67_228_166L, PiperSpeaker.HFC_FEMALE.archiveBytes)
         assertEquals(67_213_100L, PiperSpeaker.RYAN.archiveBytes)
+    }
+
+    @Test fun androidTtsLanguageTagIsCarriedBySpeechRequest() {
+        val request = SpeechRequest(
+            text = "Namaste",
+            speechRate = 1.1f,
+            pitch = 0.95f,
+            androidLanguageTag = "hi-IN",
+        )
+        assertEquals("hi-IN", request.androidLanguageTag)
+        assertEquals(1.1f, request.speechRate)
+        assertEquals(0.95f, request.pitch)
     }
 
 }
