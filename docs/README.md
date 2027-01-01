@@ -31,9 +31,12 @@ This directory is KOJO's **planning workspace and project handbook**. It is the 
 
 ## Current status
 
-- Current phase: **Phase 0 — Foundation and technical decisions**
-- App implementation: **Not started**
-- AI API integration: **Planned for Phase 3**
-- Accessibility Service: **Deferred to Phase 4**
+- Current focus: **Integration, reliability, and release hardening**
+- App implementation: **In progress** — Android app, command, platform, and voice modules exist.
+- Native command and offline speech capabilities: **Implemented; device verification is ongoing**
+- Overlay, Dynamic Island, settings, and voice output: **Implemented in the current development baseline; device verification is ongoing**
+- AI API integration: **Planned; not yet treated as implemented**
+- Accessibility Service: **Deferred; requires a separate opt-in design and implementation phase**
+- Offline command guide: **Present on the primary-work line; integration into the newest build baseline remains outstanding**
 
 When resuming after a context reset, read the root README and this hub first, then the project plan, phases, and relevant architecture/decision pages. Repository documentation takes precedence over stale chat context.
