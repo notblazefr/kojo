@@ -84,14 +84,12 @@ internal object KojoModelBackupManager {
                             requireSafeArchiveName(name, "Backup contains an unsafe file path.")
                             val parts = name.split('/').filter { it.isNotBlank() && it != "." }
                             val rootName = parts.firstOrNull().orEmpty()
-                            if (parts.any { it.endsWith(".onnx", ignoreCase = true) || it.endsWith(".onnx.json", ignoreCase = true) } &&
-                                rootName != PIPER_ROOT && rootName != SPEECH_ROOT &&
-                                !rootName.startsWith("vits-piper-en_US-lessac-")) {
-                                error("This standalone Piper .onnx pair is not supported by KOJO's current runtime. Import a complete Lessac model folder containing the matching .onnx file, tokens.txt and espeak-ng-data/.")
-                            }
                             val isKojoRoot = rootName == PIPER_ROOT || rootName == SPEECH_ROOT
                             val isRawPiper = rootName.startsWith("vits-piper-en_US-lessac-")
-                            require(isKojoRoot || isRawPiper) {
+                            val isStandalonePiperFile = parts.any {
+                                it.endsWith(".onnx", ignoreCase = true) || it.endsWith(".onnx.json", ignoreCase = true)
+                            } && !isKojoRoot && !isRawPiper
+                            require(isKojoRoot || isRawPiper || isStandalonePiperFile) {
                                 "This ZIP is not a KOJO backup or supported Piper model ZIP. Entry: '${name.take(180)}'"
                             }
                             val relative = if (isKojoRoot) parts.drop(1).joinToString("/") else parts.joinToString("/")
@@ -142,7 +140,7 @@ internal object KojoModelBackupManager {
                 file.isFile && (file.name.endsWith(".onnx", true) || file.name == "tokens.txt")
             }
             val speechValid = File(speechStage, "vosk-model-small-en-in-0.4/am/final.mdl").isFile
-            require(qualityDirectories.isNotEmpty() || speechValid) {
+            require(qualityDirectories.isNotEmpty() || speechValid || hasPiperFiles) {
                 if (hasPiperFiles) {
                     "Piper import is incomplete. Each supported Lessac folder must contain its matching .onnx file, tokens.txt and espeak-ng-data/."
                 } else {
@@ -156,6 +154,10 @@ internal object KojoModelBackupManager {
                 context.getSharedPreferences("speech_engine_evaluation", Context.MODE_PRIVATE)
                     .edit().putString("vosk_model_download_state", "installed")
                     .remove("vosk_model_download_error").apply()
+            }
+
+            if (hasPiperFiles && qualityDirectories.isEmpty()) {
+                error("This standalone Piper .onnx pair is not supported by KOJO's current runtime. Import a complete Lessac model folder containing the matching .onnx file, tokens.txt and espeak-ng-data/.")
             }
 
             if (qualityDirectories.isNotEmpty()) {
