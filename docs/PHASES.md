@@ -57,23 +57,68 @@ Do not silently skip a failed check or treat an untested feature as verified.
 
 **Exit criteria:** push-to-talk works end-to-end; supported commands can be spoken and receive spoken feedback; wake-word support is verified on target devices or its limitations are documented.
 
-## Phase 3 — Hybrid intelligence and AI API
-**Status: Planned / not yet implemented.**
+## Phase 3 — Hybrid intelligence, AI conversations, and natural-language commands
+**Status: Planning / specification in progress; no AI integration is implemented by this phase document.**
 
-1. Define a strict, versioned intent/action schema with typed parameters.
-2. Run deterministic local matching first for known commands.
-3. Define when AI fallback is invoked: unknown, ambiguous, or multi-part requests.
-4. Select a provider after comparing privacy, cost, latency, reliability, and data-retention terms.
-5. Decide how credentials are protected; do not embed long-lived provider secrets in a distributed APK.
-6. Send only the minimum context needed to interpret a request.
-7. Parse and validate model output; reject malformed, unsupported, or disallowed actions.
-8. Resolve validated intents through the local command registry. AI never directly calls Android APIs.
-9. Add timeout, retry, offline, quota, and API-error handling.
-10. Test prompt injection, invalid parameters, ambiguity, unsupported actions, and network failures.
+Phase 3 adds two connected capabilities:
+- **Conversational AI:** KOJO can answer general questions and continue a short conversation using temporary session context.
+- **Natural-language command understanding:** KOJO can understand flexible phrasing and map it to supported phone actions already registered in its local command catalog.
 
-**Exit criteria:** local-first behavior is demonstrated; AI returns only validated intents; unsafe outputs cannot reach action execution; local commands still work offline.
+These capabilities share an AI foundation, but they must remain separate from Android execution. Phase 3 does not grant the model unrestricted control of the phone, and it does not add persistent personal memory or arbitrary cross-app automation.
 
-**Why here?** The app first needs a stable transcript-to-command pipeline and a defined action vocabulary. AI can then translate unfamiliar phrasing into known intents instead of being wired directly into unfinished device-control code.
+### 3.1 — Provider-neutral foundation and security
+1. Define a provider-independent AI interface and a versioned request/response contract.
+2. Compare multiple providers before choosing one. Initial candidates: Google Gemini, Mistral, Groq, and Anthropic Claude as an additional conversation-quality comparator. Recheck model availability, tool/function calling, structured output, pricing, rate limits, privacy, data-retention terms, regional availability, and reliability at implementation time.
+3. Keep provider-specific SDKs, model names, and request formats behind adapters. Do not make the Android app depend directly on one provider.
+4. Design a secure backend/proxy for provider credentials, authentication, rate limiting, abuse protection, and usage/cost limits. Never embed long-lived provider API keys in the APK.
+5. Keep provider selection open until a repeatable KOJO-specific benchmark is complete.
+
+### 3.2 — Request routing and local-first behavior
+1. Route known supported commands through deterministic local matching first.
+2. Invoke AI only when the request is conversational, unfamiliar, naturally phrased beyond local patterns, or requires interpretation that the local matcher cannot safely resolve.
+3. Do not send a request to AI when a known local command can be handled directly.
+4. If the network, backend, provider, or quota is unavailable, preserve local command functionality and explain that AI features are temporarily unavailable.
+
+### 3.3 — Conversational engine
+1. Support general questions and natural back-and-forth conversation.
+2. Maintain bounded, temporary context within the active conversation session so follow-up questions can refer to recent turns.
+3. Provide a clear session reset/new-conversation behavior and limit context length and retention.
+4. Do not add persistent conversational memory, long-term personal profiles, or cross-session learning in Phase 3; those require a separate privacy and product decision.
+5. Use concise spoken responses by default, while keeping the full answer visible where appropriate. Reuse the existing speech-output controls and user preferences.
+
+### 3.4 — Natural-language command interpretation
+1. Convert flexible user phrasing into a versioned, typed action proposal.
+2. Restrict proposals to the existing registered command catalog and its supported parameters.
+3. Return a clarification response when the destination, time, target, or intent is ambiguous; never guess.
+4. Return an unsupported response when the request describes an action KOJO does not implement.
+5. Validate every proposal locally, including action allowlist, parameter ranges, permission state, policy, and current device constraints.
+6. Dispatch only validated actions through the existing command dispatcher. The AI service must never call Android APIs or execute code directly.
+
+### 3.5 — Multi-part requests and task lifecycle
+1. Support simple sequences composed only of already registered actions.
+2. Represent each step explicitly, preserve order, and validate the complete sequence before starting it.
+3. Ask for clarification before execution if a required step is ambiguous.
+4. Show truthful progress and results; propagate the existing End task cancellation behavior where supported.
+5. Defer broad autonomous planning, arbitrary app interaction, and user-authored routines.
+
+### 3.6 — Reliability, privacy, and safety
+1. Set request timeouts, bounded retries, response-size limits, and per-user/session usage limits.
+2. Handle malformed output, provider errors, rate limits, network loss, and backend failure without crashing or blocking local commands.
+3. Minimize data sent to the backend; do not send raw microphone audio when a transcript is sufficient.
+4. Do not log raw audio, credentials, or sensitive transcripts by default. Define retention and deletion behavior before production use.
+5. Test prompt injection, attempts to override system policy, unsupported actions, invalid parameters, ambiguous contacts, emergency-number rejection, and requests involving device unlock credentials.
+6. Treat model output and external content as untrusted data. Never let model text redefine the action catalog or safety policy.
+
+### 3.7 — Provider benchmark, integration, and acceptance
+1. Build a repeatable evaluation set covering conversation, Indian English phrasing/transcripts, paraphrased commands, ambiguity, multi-step requests, unsupported actions, and adversarial inputs.
+2. Compare providers on intent/action accuracy, structured-output validity, clarification quality, conversation quality, latency, reliability, cost, privacy, and operational complexity.
+3. Record benchmark results and select a provider only after reviewing the evidence.
+4. Integrate the selected adapter behind the provider-neutral interface and secure backend.
+5. Run automated tests and GitHub Actions builds, then test the resulting APK on the Android 12 device.
+
+**Phase 3 exit criteria:** conversational AI and natural-language command interpretation both work; provider credentials are protected outside the APK; local commands still work offline; AI proposals cannot bypass the local validator/dispatcher; ambiguity and unsupported actions are handled safely; failure and usage limits are tested; and device acceptance evidence is recorded.
+
+**Implementation gate:** do not begin provider integration until the current voice/UI baseline is stabilised and the backend/credential strategy is agreed. Documentation and provider research can proceed independently.
 
 ## Phase 4 — Accessibility Service
 **Status: Deferred / not started.**
