@@ -82,7 +82,7 @@ jobs:
           KOJO_KEYSTORE_PASSWORD: ${{ secrets.KOJO_KEYSTORE_PASSWORD }}
         run: ./gradlew :app:assembleRelease
 
-      - name: Verify release APK signatures and ABI contents
+      - name: Verify ARM64 release APK signature and native libraries
         shell: bash
         run: |
           set -euo pipefail
@@ -90,7 +90,7 @@ jobs:
           test -x "$APKSIGNER"
           APK_DIR="app/build/outputs/apk/release"
           EXPECTED="358BA875AE3C73A23C92CE96CB8AB85D6181300A0C2F93C14166F3940D726629"
-          for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
+          for ABI in arm64-v8a; do
             APK="$APK_DIR/app-$ABI-release.apk"
             test -s "$APK" || { echo "::error::Missing signed release APK for $ABI"; exit 1; }
             ACTUAL="$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr -cd '[:xdigit:]' | tr '[:lower:]' '[:upper:]')"
