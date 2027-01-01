@@ -158,8 +158,8 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     var voiceMode by remember(version) {
                         mutableStateOf(
                             runCatching {
-                                VoiceMode.valueOf(prefs.getString(VoicePreferences.KEY_MODE, VoiceMode.DEVICE.name) ?: VoiceMode.DEVICE.name)
-                            }.getOrDefault(VoiceMode.DEVICE)
+                                VoiceMode.valueOf(prefs.getString(VoicePreferences.KEY_MODE, VoiceMode.PIPER.name) ?: VoiceMode.PIPER.name)
+                            }.getOrDefault(VoiceMode.PIPER)
                         )
                     }
                     val piperModels = remember(context) { PiperVoiceModelManager(context) }
@@ -227,15 +227,9 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                         Switch(autoSpeak, { prefs.edit().putBoolean(VoicePreferences.KEY_AUTO_SPEAK, it).apply() })
                     }
                     Text("Voice engine", style = MaterialTheme.typography.titleMedium)
-                    Choice("Device voice", "Use the voice installed on this Android device",
-                        voiceMode == VoiceMode.DEVICE, {
-                            voiceMode = VoiceMode.DEVICE
-                            prefs.edit().putString(VoicePreferences.KEY_MODE, VoiceMode.DEVICE.name).apply()
-                        }) {}
-                    Choice("Downloaded Piper voice",
-                        "Use KOJO's downloaded neural voice; device voice is used automatically if Piper fails",
-                        voiceMode == VoiceMode.PIPER, {
-                            voiceMode = VoiceMode.PIPER
+                    Choice("Piper neural voice",
+                        "KOJO uses the installed Piper model only. If it cannot load or synthesize, speech reports an error instead of switching to Android.",
+                        true, { voiceMode = VoiceMode.PIPER
                             prefs.edit().putString(VoicePreferences.KEY_MODE, VoiceMode.PIPER.name).apply()
                         }) {}
                     Text("Model backup", style = MaterialTheme.typography.titleMedium)
