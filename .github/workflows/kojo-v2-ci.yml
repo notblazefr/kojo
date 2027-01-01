@@ -86,8 +86,8 @@ jobs:
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -n "$APKSIGNER" || { echo "::error::Android apksigner was not found in the installed build-tools"; exit 1; }
           CERT_OUTPUT="$("$APKSIGNER" verify --print-certs "$APK" 2>&1)"
-          printf '%s\\n' "$CERT_OUTPUT"
-          ACTUAL="$(printf '%s\\n' "$CERT_OUTPUT" | sed -nE 's/.*certificate SHA-256 digest:[[:space:]]*([[:xdigit:]:]+).*/\\1/ip' | head -n 1 | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          printf '%s\n' "$CERT_OUTPUT"
+          ACTUAL="$(printf '%s\n' "$CERT_OUTPUT" | sed -nE 's/.*certificate SHA-256 digest:[[:space:]]*([[:xdigit:]:]+).*/\1/ip' | head -n 1 | tr -d ':' | tr '[:lower:]' '[:upper:]')"
           EXPECTED="358BA875AE3C73A23C92CE96CB8AB85D618130A0C2F93C14166F3940D726629"
           echo "Release certificate SHA-256: $ACTUAL"
           test -n "$ACTUAL" || { echo "::error::Could not read the release APK signing certificate digest"; exit 1; }
