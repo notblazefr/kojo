@@ -12,7 +12,7 @@ class UiRestorationTest {
     @Test
     fun availableThemesIncludeSignatureAndRestoredChoices() {
         assertEquals(
-            listOf("signature", "holographic", "quantum", "obsidian", "tactical"),
+            listOf("signature", "obsidian", "tactical", "aurora", "ember"),
             KojoThemes.all.map { it.id },
         )
     }
