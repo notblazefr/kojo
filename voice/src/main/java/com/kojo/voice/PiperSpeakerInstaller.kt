@@ -46,7 +46,6 @@ object PiperSpeakerInstaller {
             val staging = File(root, speaker.directoryName + ".staging")
             try {
                 if (!archive.isFile || archive.length() != speaker.archiveBytes) {
-                    part.delete()
                     download(speaker, part)
                     check(part.length() == speaker.archiveBytes) { "Downloaded archive size does not match the release asset." }
                     check(part.renameTo(archive) || run {
@@ -88,19 +87,32 @@ object PiperSpeakerInstaller {
     }
 
     private fun download(speaker: PiperSpeaker, part: File) {
+        var existing = if (part.isFile) part.length() else 0L
         val connection = URL(speaker.url).openConnection() as HttpURLConnection
         connection.connectTimeout = 20_000
         connection.readTimeout = 30_000
         connection.instanceFollowRedirects = true
         connection.setRequestProperty("User-Agent", "KOJO-Android")
+        if (existing > 0L) connection.setRequestProperty("Range", "bytes=$existing-")
         try {
             val code = connection.responseCode
-            check(code == HttpURLConnection.HTTP_OK) { "Voice download failed (HTTP $code)." }
-            val total = connection.contentLengthLong.takeIf { it > 0 } ?: speaker.archiveBytes
-            var downloaded = 0L
+            if (code == 416) {
+                part.delete()
+                error("Saved partial download was rejected by the server. Tap Download to retry.")
+            }
+            check(code == HttpURLConnection.HTTP_OK || code == HttpURLConnection.HTTP_PARTIAL) {
+                "Voice download failed (HTTP $code)."
+            }
+            val append = existing > 0L && code == HttpURLConnection.HTTP_PARTIAL
+            if (code == HttpURLConnection.HTTP_OK) existing = 0L
+            val total = connection.getHeaderField("Content-Range")
+                ?.substringAfterLast('/')?.toLongOrNull()
+                ?: if (code == HttpURLConnection.HTTP_OK && connection.contentLengthLong > 0L)
+                    connection.contentLengthLong else speaker.archiveBytes
+            var downloaded = existing
             var lastPercent = -1
             connection.inputStream.use { input ->
-                FileOutputStream(part).use { output ->
+                FileOutputStream(part, append).use { output ->
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
                         check(!cancelled.get()) { "Installation cancelled." }
@@ -116,6 +128,9 @@ object PiperSpeakerInstaller {
                     }
                     output.fd.sync()
                 }
+            }
+            check(part.length() == speaker.archiveBytes) {
+                "Download is incomplete. The saved partial file will be reused when you retry."
             }
         } finally {
             connection.disconnect()
