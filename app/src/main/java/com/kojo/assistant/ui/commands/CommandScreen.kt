@@ -363,7 +363,7 @@ fun CommandScreen(
             return
         }
         aiRequestInFlight = true
-        status = "Thinking…"
+        status = "Processing AI request…"
         displayedStatus = status
         val history = aiConversation.toList()
         Thread {
