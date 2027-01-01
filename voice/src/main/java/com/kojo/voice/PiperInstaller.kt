@@ -21,6 +21,8 @@ data class InstallState(
 
 internal object PiperDownloadPolicy {
     fun shouldReuseArchive(archive: File): Boolean = archive.isFile && archive.length() > 1_000_000L
+    fun shouldPromoteCompletePartial(partial: File, expectedBytes: Long): Boolean =
+        partial.isFile && expectedBytes > 0L && partial.length() == expectedBytes
     fun appendPartial(existingBytes: Long, responseCode: Int): Boolean =
         existingBytes > 0L && responseCode == HttpURLConnection.HTTP_PARTIAL
     fun startingOffset(existingBytes: Long, responseCode: Int): Long =
@@ -105,7 +107,16 @@ object PiperInstaller {
         val staging = File(root, "${quality.id}.staging")
 
         if (!PiperDownloadPolicy.shouldReuseArchive(archive)) {
-            download(quality, part, archive)
+            if (PiperDownloadPolicy.shouldPromoteCompletePartial(part, quality.downloadBytes)) {
+                check(part.renameTo(archive) || run {
+                    part.copyTo(archive, overwrite = true)
+                    part.delete()
+                    archive.isFile
+                }) { "Couldn't recover the completed download." }
+                emit(InstallState(InstallStage.DOWNLOADED, quality, 100, "Recovered completed download."))
+            } else {
+                download(quality, part, archive)
+            }
         } else {
             emit(InstallState(InstallStage.DOWNLOADED, quality, 100, "Reusing downloaded archive."))
         }
