@@ -9,9 +9,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** In-process, offline Piper synthesis. Model files remain in KOJO's private storage. */
-class PiperTtsProvider(context: Context) : SpeechOutputProvider {
+class PiperTtsProvider(context: Context, engineBackend: PiperEngineBackend? = null) : SpeechOutputProvider {
     override val provider = VoiceProvider.PIPER
-    private val manager = PiperVoiceModelManager(context)
+    private val manager = PiperVoiceModelManager(context, engineBackend)
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
     @Volatile private var activeTrack: AudioTrack? = null
     @Volatile private var cancelled = AtomicBoolean(false)
