@@ -326,16 +326,19 @@ class KojoOverlayService : Service() {
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (button == null) return
+        android.util.Log.i("KojoOverlayService", "Configuration changed; refreshing overlay geometry.")
+        positionIsland()
+        if (button == null) {
+            if (phase == OrbPhase.COLLAPSED && !screenLocked) showFloatingButton()
+            return
+        }
         if (buttonType == FloatingButtonType.MINIMAL_VIOLET) {
             stopMoving()
-            positionIsland()
             phase = if (voiceSessionActive) OrbPhase.DOCKED_ACTIVE else OrbPhase.COLLAPSED
             return
         }
         // Settle any movement immediately in the new screen geometry.
         stopMoving()
-        positionIsland()
         when (phase) {
             OrbPhase.MOVING_TO_DOCK, OrbPhase.DOCKED_ACTIVE -> {
                 phase = OrbPhase.DOCKED_ACTIVE
@@ -1024,19 +1027,6 @@ class KojoOverlayService : Service() {
         super.onDestroy()
     }
 
-    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
-        super.onConfigurationChanged(newConfig)
-        android.util.Log.i("KojoOverlayService", "Configuration changed; refreshing overlay geometry.")
-        if (phase == OrbPhase.COLLAPSED) {
-            hideFloatingButton()
-            showFloatingButton()
-        }
-        islandParams?.let { params ->
-            params.width = dp(OrbDock.islandWidth(screenWidthDp()))
-            runCatching { islandRoot?.let { windowManager.updateViewLayout(it, params) } }
-                .onFailure { android.util.Log.w("KojoOverlayService", "Couldn't resize Island after configuration change.", it) }
-        }
-    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
