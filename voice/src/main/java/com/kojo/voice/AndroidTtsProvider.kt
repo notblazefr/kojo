@@ -101,7 +101,7 @@ class AndroidTtsProvider(context: Context) : SpeechOutputProvider {
         try {
             val locale = item.request.androidLanguageTag
                 .takeIf { it.isNotBlank() }
-                ?.let(Locale::forLanguageTag)
+                ?.let { Locale.forLanguageTag(it) }
                 ?: Locale.getDefault()
             val localeResult = tts.setLanguage(locale)
             if (localeResult == TextToSpeech.LANG_MISSING_DATA ||
