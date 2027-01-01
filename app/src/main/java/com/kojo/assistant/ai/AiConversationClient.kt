@@ -41,7 +41,7 @@ object OpenAiCompatibleAdapter : AiProviderAdapter {
         "For a missing detail use {\\"type\\":\\"CLARIFICATION\\",\\"question\\":\\"one short question\\"}. " +
         "For a device request use {\\"type\\":\\"ACTION\\",\\"steps\\":[{\\"action\\":\\"back\\"}]}. " +
         "Allowed actions only: back, home, scroll_up, scroll_down, type_text (requires a text field named text). " +
-        "Maximum three ordered steps. Never invent other actions, coordinates, arbitrary intents, shell, or code. " +
+        "Only propose actions when the user explicitly requests a phone action; otherwise use CHAT. Maximum three ordered steps. Never invent other actions, coordinates, arbitrary intents, shell, or code. " +
         "For type_text, only use exact text the user explicitly asked KOJO to enter; never infer passwords or secrets. " +
         "Do not claim an action succeeded. KOJO validates and reports the result. KOJO does not send screenshots or screen contents. " +
         "Keep replies concise and never request API keys or passwords."
