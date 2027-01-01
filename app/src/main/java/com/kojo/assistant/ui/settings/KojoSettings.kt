@@ -472,7 +472,8 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                                             modelRevision++
                                         },
                                         enabled = !installRunning,
-                                    ) { Text("Delete") }
+                                        modifier = Modifier.widthIn(min = 88.dp),
+                                    ) { Text("Delete", maxLines = 1, softWrap = false) }
                                 }
                             }
                         }
@@ -598,7 +599,8 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                                             modelRevision++
                                         },
                                         enabled = !installRunning && !selectedSpeaker,
-                                    ) { Text("Delete") }
+                                        modifier = Modifier.widthIn(min = 88.dp),
+                                    ) { Text("Delete", maxLines = 1, softWrap = false) }
                                 }
                             }
                         }
