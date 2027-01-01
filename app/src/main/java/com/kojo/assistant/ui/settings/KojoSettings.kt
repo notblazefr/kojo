@@ -289,6 +289,9 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     var pitch by remember(version) {
                         mutableFloatStateOf(prefs.getFloat(VoicePreferences.KEY_PITCH, 1f))
                     }
+                    var androidLanguage by remember(version) {
+                        mutableStateOf(prefs.getString(VoicePreferences.KEY_ANDROID_LANGUAGE, "") ?: "")
+                    }
                     ThemedRow("Voice output", "Allow KOJO to speak responses") {
                         Switch(outputEnabled, { prefs.edit().putBoolean(VoicePreferences.KEY_ENABLED, it).apply() })
                     }
@@ -310,10 +313,38 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                         }) {}
                     Text("Android TTS", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Android uses the system's selected speech voice and language. Install or change voice data in Android Settings → Text-to-speech output. KOJO applies the speech speed and pitch controls below.",
+                        "Choose the language KOJO requests from Android TTS. The actual voice is supplied by your installed Android speech engine.",
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Text("Android TTS language", style = MaterialTheme.typography.bodyMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        listOf(
+                            "" to "Device",
+                            "en-US" to "English US",
+                            "en-GB" to "English UK",
+                            "hi-IN" to "Hindi",
+                        ).forEach { (tag, label) ->
+                            FilterChip(
+                                selected = androidLanguage == tag,
+                                onClick = {
+                                    androidLanguage = tag
+                                    prefs.edit().putString(VoicePreferences.KEY_ANDROID_LANGUAGE, tag).apply()
+                                },
+                                label = { Text(label) },
+                            )
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(Intent(Settings.ACTION_TTS_SETTINGS))
+                            }.onFailure {
+                                voiceError = "Couldn't open Android text-to-speech settings: ${it.message}"
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Android voice settings") }
                     Text("Model backup", style = MaterialTheme.typography.titleMedium)
                     Text(
                         "Export or restore downloaded Piper voices and the Vosk speech-recognition model in one ZIP file. This lets you move models between KOJO installs without downloading them again.",
@@ -614,6 +645,7 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                                     voiceMode = voiceMode,
                                     speechRate = speed,
                                     pitch = pitch,
+                                    androidLanguageTag = androidLanguage,
                                 ),
                                 onState = { state ->
                                     if (state == com.kojo.voice.VoicePlaybackState.ERROR) {
