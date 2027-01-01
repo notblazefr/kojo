@@ -70,6 +70,7 @@ class KojoVoiceEngine(context: Context) : AutoCloseable {
     private var current: SpeechRequest? = null
     private var paused = false
     private var stopped = false
+    private var piperFailedForCurrentQueue = false
     private var generation = 0
     private var settings = VoiceSettings()
     private var stateCallback: (VoicePlaybackState) -> Unit = {}
@@ -96,6 +97,7 @@ class KojoVoiceEngine(context: Context) : AutoCloseable {
         providerCallback = onProvider
         if (replaceQueue) {
             generation++
+            piperFailedForCurrentQueue = false
             piper.stop()
             androidTts.stop()
             queue.clear()
@@ -145,11 +147,17 @@ class KojoVoiceEngine(context: Context) : AutoCloseable {
         }
         current = next
         val token = generation
-        when (HybridProviderPolicy.choose(settings.voiceMode, piper.isAvailable())) {
+        val selectedProvider = if (piperFailedForCurrentQueue) {
+            VoiceProvider.ANDROID_TTS
+        } else {
+            HybridProviderPolicy.choose(settings.voiceMode, piper.isAvailable())
+        }
+        when (selectedProvider) {
             VoiceProvider.PIPER -> usePiper(next, token)
             VoiceProvider.ANDROID_TTS -> {
                 if (settings.voiceMode == VoiceMode.PIPER) {
-                    lastError = "Piper is unavailable; using Android TTS for this request."
+                    piperFailedForCurrentQueue = true
+                    lastError = "Piper is unavailable; using Android TTS for the rest of this response."
                 }
                 useAndroidTts(next, token)
             }
@@ -171,7 +179,8 @@ class KojoVoiceEngine(context: Context) : AutoCloseable {
             onError = { error ->
                 if (token == generation) {
                     activeProvider = null
-                    lastError = "Piper failed: ${error.message ?: "speech synthesis error"}. Trying Android TTS."
+                    piperFailedForCurrentQueue = true
+                    lastError = "Piper failed: ${error.message ?: "speech synthesis error"}. Trying Android TTS for the rest of this response."
                     useAndroidTts(request, token)
                 }
             },
@@ -216,6 +225,7 @@ class KojoVoiceEngine(context: Context) : AutoCloseable {
     private fun finishCurrent(result: VoicePlaybackState, token: Int) {
         if (token != generation) return
         current = null
+        if (queue.isEmpty()) piperFailedForCurrentQueue = false
         if (result == VoicePlaybackState.ERROR && queue.isEmpty()) {
             stateCallback(result)
             return
