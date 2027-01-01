@@ -60,7 +60,7 @@ Do not silently skip a failed check or treat an untested feature as verified.
 ## Phase 3 — Hybrid intelligence, AI conversations, and natural-language commands
 **Status: Planning / specification in progress; no AI integration is implemented by this phase document.**
 
-AI must be optional and user-disableable. When AI is disabled, KOJO must not send requests to the AI backend/provider; the existing local/offline command pipeline remains fully usable. Disabling AI must not disable KOJO itself or its registered local commands.
+AI must be optional and user-disableable. When AI is disabled, KOJO must not send requests to the configured provider or optional proxy; the existing local/offline command pipeline remains fully usable. Disabling AI must not disable KOJO itself or its registered local commands.
 
 Phase 3 adds two connected capabilities:
 - **Conversational AI:** KOJO can answer general questions and continue a short conversation using temporary session context.
@@ -92,7 +92,7 @@ These capabilities share an AI foundation, but they must remain separate from An
 4. Provide a clear session reset/new-conversation behavior and limit context length and retention.
 5. Do not add persistent conversational memory, long-term personal profiles, or cross-session learning in Phase 3; those require a separate privacy and product decision.
 6. Use concise spoken responses by default, while keeping the full answer visible where appropriate. Reuse the existing speech-output controls and user preferences.
-7. Keep conversation context on-device only: retain at most the latest 10 turns, expire it after 30 minutes of inactivity, and clear it on New conversation, AI disable, or session/process reset. Do not store chat transcripts in the backend or usage analytics.
+7. Keep conversation context on-device only: retain at most the latest 10 turns, expire it after 30 minutes of inactivity, and clear it on New conversation, AI disable, or session/process reset. Do not store chat transcripts in a KOJO-operated service or usage analytics.
 
 ### 3.4 — Natural-language command interpretation
 1. Convert flexible user phrasing into a versioned, typed action proposal.
