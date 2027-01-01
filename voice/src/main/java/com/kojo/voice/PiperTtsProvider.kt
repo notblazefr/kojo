@@ -53,8 +53,8 @@ class PiperTtsProvider(context: Context) : SpeechOutputProvider {
                     speed = request.speechRate.coerceIn(0.7f, 1.3f)
                     silenceScale = 0.2f
                 }
-                val callback = java.util.function.Consumer<FloatArray> { }
-                val audio = engine.generateWithConfigAndCallback(request.text, generationConfig, callback)
+                // The Sherpa Android Kotlin API returns the complete waveform from generateWithConfig.
+                val audio = engine.generateWithConfig(request.text, generationConfig)
                 check(audio.samples.isNotEmpty()) { "Piper returned empty audio." }
                 if (token.get()) return@execute
                 val pcm = ShortArray(audio.samples.size) { index ->
