@@ -151,7 +151,7 @@ UNSUPPORTED must also be explicit in the final contract, either as a fourth resp
 1. Receive transcript from existing voice/text input.
 2. Run deterministic local command matching first.
 3. If a supported local command matches, execute locally without calling AI.
-4. If conversational or not safely resolved locally, ask the backend.
+4. If conversational or not safely resolved locally, send the minimum required text/context directly to the active provider adapter (or to the user's explicitly configured proxy).
 5. For ACTION, validate schema, allowlisted action ID, parameter types/ranges, permission state, device state, and policy locally.
 6. Ask the user when required details are ambiguous.
 7. Dispatch validated actions through the existing command dispatcher.
@@ -161,7 +161,7 @@ For multi-action requests, validate the entire sequence before starting. Initial
 
 ## 8. Privacy and abuse controls
 
-**Session policy:** keep conversation context on-device only, capped at the latest 10 turns and expired after 30 minutes of inactivity. Clear it on explicit New conversation, AI disable, or app session/process reset. Do not persist chat transcripts on the backend or in usage analytics. Send only the current request and minimum recent context needed. Raw audio is not sent when transcript text is sufficient.
+**Session policy:** keep conversation context on-device only, capped at the latest 10 turns and expired after 30 minutes of inactivity. Clear it on explicit New conversation, AI disable, or app session/process reset. Do not persist chat transcripts in usage analytics or a KOJO-operated backend. The configured provider still processes the request/context sent to it. Send only the current request and minimum recent context needed. Raw audio is not sent when transcript text is sufficient.
 
 Before production, disclose what transcript/context leaves the phone, evaluate provider retention and training-use settings, obtain appropriate user consent, and define spending caps, rate limits, abuse detection, secret rotation, and incident response. On-device expiry does not guarantee provider-side deletion; provider terms and any available retention controls must be checked.
 
@@ -171,30 +171,30 @@ Do not send raw audio when transcript text is sufficient. Do not log API keys, r
 
 | Failure | Required behavior |
 |---|---|
-| No network / backend unavailable | Local commands continue; AI reports unavailable |
+| No network / provider or configured proxy unavailable | Local commands continue; AI reports unavailable |
 | Provider timeout | Bounded retry only when safe, then error |
 | Rate limit / quota reached | Explain limit; do not retry-loop |
 | Malformed output | Reject; never dispatch |
 | Unknown action ID | Reject and log safe diagnostic |
 | Ambiguous target / parameter | Ask for clarification |
 | User cancels | Stop remaining steps where supported |
-| Backend authentication failure | Fail closed for AI; local commands remain usable |
+| Provider authentication failure | Fail closed for AI; show a concise credential/configuration error; local commands remain usable |
 
 ## 10. Milestones and implementation gate
 
 - **A — Catalog audit:** extract real supported action IDs and parameter schemas from the current code.
 - **B — Test set:** prepare benchmark prompts and expected outputs.
 - **C — Provider evaluation:** run candidates and publish raw results.
-- **D — Backend decision:** agree on hosting, authentication, secret management, and cost limits.
+- **D — Optional proxy decision:** evaluate whether a user-configured or separately operated relay is needed; direct BYOK must remain functional.
 - **E — Contract:** finalise versioned schema and provider-neutral adapter interface.
 - **F — Approval:** begin code only after the current voice/UI baseline is stable and budget/data handling are approved.
 - **G — Integration:** implement, run GitHub Actions, install APK, and test on the Android 12 device.
 
 ## 11. Open questions before implementation
 
-1. What numeric monthly backend spending cap should apply? Free-tier-first and no surprise paid fallback are agreed; the exact cap remains open.
+1. What optional app-level request/token caps should KOJO expose? Provider account billing remains controlled by the user and their provider.
 2. Which native provider protocols should be prioritised after the OpenAI-compatible adapter?
 3. What optional proxy/relay deployment should be supported, if any? BYOK direct mode must remain available.
 4. What exact provider-side retention/training terms are acceptable? Compare them before provider selection.
 
-The response style, free-tier-first cost direction, user-disableable AI setting, provisional Cloudflare Workers prototype target, and on-device-only 10-turn / 30-minute session policy are agreed. Hosting and provider selection remain subject to prototype and privacy/security validation; resolve the remaining operational questions before the implementation gate.
+The response style, free-tier-first direction, user-disableable AI setting, BYOK-first provider configuration, and on-device-only 10-turn / 30-minute session policy are agreed. Provider protocol coverage and any optional proxy remain subject to compatibility, privacy, security, and device testing.
