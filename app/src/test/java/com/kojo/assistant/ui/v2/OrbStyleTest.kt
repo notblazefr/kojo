@@ -5,9 +5,9 @@ import org.junit.Test
 
 class OrbStyleTest {
     @Test
-    fun referenceIsDefaultAndFallback() {
+    fun referenceIsDefaultAndLegacyValuesFallBack() {
         assertEquals(OrbStyle.REFERENCE, OrbStyle.from(null))
         assertEquals(OrbStyle.REFERENCE, OrbStyle.from("unknown"))
-        assertEquals(OrbStyle.NEURAL_CORE, OrbStyle.from("NEURAL_CORE"))
+        assertEquals(OrbStyle.REFERENCE, OrbStyle.from("NEURAL_CORE"))
     }
 }
