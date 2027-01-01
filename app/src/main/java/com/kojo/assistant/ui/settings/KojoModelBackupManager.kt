@@ -85,6 +85,7 @@ internal object KojoModelBackupManager {
                             val parts = name.split('/').filter { it.isNotBlank() && it != "." }
                             val rootName = parts.firstOrNull().orEmpty()
                             if (parts.any { it.endsWith(".onnx", ignoreCase = true) || it.endsWith(".onnx.json", ignoreCase = true) } &&
+                                rootName != PIPER_ROOT && rootName != SPEECH_ROOT &&
                                 !rootName.startsWith("vits-piper-en_US-lessac-")) {
                                 error("This standalone Piper .onnx pair is not supported by KOJO's current runtime. Import a complete Lessac model folder containing the matching .onnx file, tokens.txt and espeak-ng-data/.")
                             }
