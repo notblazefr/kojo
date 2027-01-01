@@ -85,6 +85,8 @@ The initial native command catalog, without Accessibility Service, includes: ope
 
 ## AI boundary and request types
 
+AI is an optional subsystem controlled by an explicit user setting. When disabled, the app must bypass the AI adapter/backend entirely while preserving deterministic local command matching and execution. The AI setting must not be conflated with the main KOJO enable/disable control.
+
 The AI layer has two responsibilities: conversational responses and typed proposals for supported actions. It does not execute actions.
 
 Classify every AI result into one of three top-level response types:
