@@ -19,9 +19,11 @@ class PiperTtsProvider(context: Context) : SpeechOutputProvider {
     @Volatile private var cancelled = AtomicBoolean(false)
     @Volatile private var loadedQuality: PiperVoiceQuality? = null
     @Volatile private var loadedRevision: Long = -1L
-    @Volatile private var tts: OfflineTts? = null
+    // The executor is the sole owner of OfflineTts creation, use and release.
+    private var tts: OfflineTts? = null
+    private val closed = AtomicBoolean(false)
 
-    override fun isAvailable(): Boolean = manager.selectedQuality() != null
+    override fun isAvailable(): Boolean = !closed.get() && manager.selectedQuality() != null
 
     override fun speak(
         request: SpeechRequest,
@@ -29,6 +31,10 @@ class PiperTtsProvider(context: Context) : SpeechOutputProvider {
         onFinished: () -> Unit,
         onError: (Throwable) -> Unit,
     ) {
+        if (closed.get()) {
+            onError(IllegalStateException("Piper provider is closed."))
+            return
+        }
         val quality = manager.selectedQuality()
         if (quality == null) {
             onError(IllegalStateException("No Piper voice is installed."))
@@ -36,104 +42,127 @@ class PiperTtsProvider(context: Context) : SpeechOutputProvider {
         }
         cancelled = AtomicBoolean(false)
         val token = cancelled
-        executor.execute {
-            try {
-                val engine = synchronized(this) {
-                    val revision = manager.revision()
-                    if (tts == null || loadedQuality != quality || loadedRevision != revision) {
-                        tts?.release()
-                        tts = manager.createTts(quality, numThreads = 1)
-                        loadedQuality = quality
-                        loadedRevision = revision
+        try {
+            executor.execute {
+                var output: AudioTrack? = null
+                try {
+                    if (token.get() || closed.get()) return@execute
+                    val engine = synchronized(this) {
+                        val revision = manager.revision()
+                        if (tts == null || loadedQuality != quality || loadedRevision != revision) {
+                            tts?.release()
+                            tts = null
+                            loadedQuality = null
+                            loadedRevision = -1L
+                            if (token.get() || closed.get()) return@synchronized null
+                            tts = manager.createTts(quality, numThreads = 1)
+                            loadedQuality = quality
+                            loadedRevision = revision
+                        }
+                        tts
+                    } ?: return@execute
+                    if (token.get() || closed.get()) return@execute
+
+                    val phonemes = PiperTextPhonemizer.phonemize(engine, request.text)
+                    if (token.get() || closed.get()) return@execute
+                    val audio = engine.generateWithConfig(
+                        "",
+                        GenerationConfig(phonemeCodepoints = phonemes).apply {
+                            sid = 0
+                            speed = request.speechRate.coerceIn(0.7f, 1.3f)
+                            silenceScale = 0.2f
+                        },
+                    )
+                    check(audio.samples.isNotEmpty()) { "Piper returned empty audio." }
+                    if (token.get() || closed.get()) return@execute
+                    val pcm = ShortArray(audio.samples.size) { index ->
+                        (audio.samples[index].coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort()
                     }
-                    tts ?: error("Piper engine failed to initialize.")
-                }
-                val phonemes = PiperTextPhonemizer.phonemize(engine, request.text)
-                val audio = engine.generateWithConfig(
-                    "",
-                    GenerationConfig(phonemeCodepoints = phonemes).apply {
-                        sid = 0
-                        speed = request.speechRate.coerceIn(0.7f, 1.3f)
-                        silenceScale = 0.2f
-                    },
-                )
-                check(audio.samples.isNotEmpty()) { "Piper returned empty audio." }
-                if (token.get()) return@execute
-                val pcm = ShortArray(audio.samples.size) { index ->
-                    (audio.samples[index].coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort()
-                }
-                val minBuffer = AudioTrack.getMinBufferSize(
-                    audio.sampleRate,
-                    AudioFormat.CHANNEL_OUT_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT,
-                )
-                check(minBuffer > 0) { "Piper audio format is not supported on this device." }
-                val output = AudioTrack.Builder()
-                    .setAudioAttributes(
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_ASSISTANT)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                            .build()
+                    val minBuffer = AudioTrack.getMinBufferSize(
+                        audio.sampleRate,
+                        AudioFormat.CHANNEL_OUT_MONO,
+                        AudioFormat.ENCODING_PCM_16BIT,
                     )
-                    .setAudioFormat(
-                        AudioFormat.Builder()
-                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                            .setSampleRate(audio.sampleRate)
-                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                            .build()
-                    )
-                    // STREAM avoids the small static-buffer limit on longer responses.
-                    .setBufferSizeInBytes(maxOf(minBuffer, 64 * 1024))
-                    .setTransferMode(AudioTrack.MODE_STREAM)
-                    .build()
-                activeTrack = output
-                onStarted()
-                output.play()
-                var offset = 0
-                while (offset < pcm.size && !token.get()) {
-                    val count = minOf(4096, pcm.size - offset)
-                    val written = output.write(pcm, offset, count, AudioTrack.WRITE_BLOCKING)
-                    check(written > 0) { "Piper audio playback stopped while writing." }
-                    offset += written
+                    check(minBuffer > 0) { "Piper audio format is not supported on this device." }
+                    output = AudioTrack.Builder()
+                        .setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                .build()
+                        )
+                        .setAudioFormat(
+                            AudioFormat.Builder()
+                                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                                .setSampleRate(audio.sampleRate)
+                                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                                .build()
+                        )
+                        .setBufferSizeInBytes(maxOf(minBuffer, 64 * 1024))
+                        .setTransferMode(AudioTrack.MODE_STREAM)
+                        .build()
+                    activeTrack = output
+                    if (token.get() || closed.get()) return@execute
+                    onStarted()
+                    output.play()
+                    var offset = 0
+                    while (offset < pcm.size && !token.get() && !closed.get()) {
+                        val count = minOf(4096, pcm.size - offset)
+                        val written = output.write(pcm, offset, count, AudioTrack.WRITE_BLOCKING)
+                        if (token.get() || closed.get()) break
+                        check(written > 0) { "Piper audio playback stopped while writing." }
+                        offset += written
+                    }
+                    while (!token.get() && !closed.get() && output.playbackHeadPosition < pcm.size) {
+                        Thread.sleep(12L)
+                    }
+                    if (!token.get() && !closed.get()) onFinished()
+                } catch (error: Throwable) {
+                    if (!token.get() && !closed.get()) onError(error)
+                } finally {
+                    // Only the playback worker releases its AudioTrack. stop() merely
+                    // signals cancellation and pauses/flushes to unblock a pending write.
+                    output?.let { track ->
+                        runCatching { track.pause() }
+                        runCatching { track.flush() }
+                        runCatching { track.stop() }
+                        runCatching { track.release() }
+                        if (activeTrack === track) activeTrack = null
+                    }
                 }
-                while (!token.get() && output.playbackHeadPosition < pcm.size) {
-                    Thread.sleep(12L)
-                }
-                if (token.get()) {
-                    runCatching { output.pause() }
-                    runCatching { output.flush() }
-                }
-                runCatching { output.stop() }
-                output.release()
-                activeTrack = null
-                if (!token.get()) onFinished()
-            } catch (error: Throwable) {
-                activeTrack?.let { runCatching { it.release() } }
-                activeTrack = null
-                if (!token.get()) onError(error)
             }
+        } catch (error: java.util.concurrent.RejectedExecutionException) {
+            onError(IllegalStateException("Piper provider is shutting down.", error))
         }
     }
 
     override fun stop() {
         cancelled.set(true)
         activeTrack?.let { track ->
+            // Do not release here: write() may still be executing on the worker.
             runCatching { track.pause() }
             runCatching { track.flush() }
-            runCatching { track.stop() }
-            runCatching { track.release() }
         }
-        activeTrack = null
     }
 
     override fun close() {
+        if (!closed.compareAndSet(false, true)) return
         stop()
-        executor.shutdownNow()
-        synchronized(this) {
-            tts?.release()
-            tts = null
-            loadedQuality = null
-            loadedRevision = -1L
+        // Queue native engine release behind any in-flight synthesis. close() stays
+        // non-blocking for callers on the Android main thread.
+        try {
+            executor.execute {
+                synchronized(this) {
+                    runCatching { tts?.release() }
+                    tts = null
+                    loadedQuality = null
+                    loadedRevision = -1L
+                }
+            }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            // A previously closed executor has already relinquished its resources.
+        } finally {
+            executor.shutdown()
         }
     }
 }
