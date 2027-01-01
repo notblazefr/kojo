@@ -1,6 +1,6 @@
 # KOJO AI provider evaluation and BYOK integration plan
 
-**Status:** Planning only. No provider, backend host, credentials, or AI integration has been selected or implemented.
+**Status:** Planning only. KOJO does not provide AI credentials or credits. No provider adapter or AI integration has been implemented; users will supply their own provider credentials. See [BYOK_CONFIGURATION_SPEC.md](BYOK_CONFIGURATION_SPEC.md) for the agreed configuration design.
 
 Related: [PHASES.md](PHASES.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISIONS.md).
 
@@ -68,7 +68,7 @@ Required controls:
 4. **Short answers by default:** answer directly, without greetings, filler, repeated explanations, or unnecessary follow-up offers. Use one or two concise sentences for ordinary questions; expand only when the user asks or the task requires detail. Spoken responses should be especially brief.
 5. **Bounded context:** cap conversation history and trim older turns. Do not resend the full conversation when a short summary or recent turns are sufficient.
 6. **No wasteful retries:** use strict timeouts and at most a small bounded retry for transient failures. Never retry quota or authentication failures in a loop.
-7. **Hard usage controls:** enforce per-user daily/monthly request and token limits, request-size caps, and a global backend spending ceiling. Stop AI requests when a free quota or configured cap is exhausted; local commands continue to work.
+7. **Local usage guardrails:** offer optional request/token limits, request-size caps, and clear usage feedback. Provider-side quotas and billing belong to the user's provider account; KOJO cannot promise a provider-side spending ceiling. Never silently switch to another or paid route.
 8. **Graceful free-tier exhaustion:** show a short message such as “AI limit reached for now. Local commands still work.” Do not silently switch to a paid provider or charge users.
 9. **No unnecessary model calls:** do not use AI to generate confirmations for deterministic actions, classify known command patterns, or produce long conversational greetings.
 10. **Cost visibility:** measure input/output tokens, requests, provider/model, latency, and estimated cost using aggregate metrics without retaining raw transcripts by default.
@@ -163,7 +163,7 @@ For multi-action requests, validate the entire sequence before starting. Initial
 
 **Session policy:** keep conversation context on-device only, capped at the latest 10 turns and expired after 30 minutes of inactivity. Clear it on explicit New conversation, AI disable, or app session/process reset. Do not persist chat transcripts in usage analytics or a KOJO-operated backend. The configured provider still processes the request/context sent to it. Send only the current request and minimum recent context needed. Raw audio is not sent when transcript text is sufficient.
 
-Before production, disclose what transcript/context leaves the phone, evaluate provider retention and training-use settings, obtain appropriate user consent, and define spending caps, rate limits, abuse detection, secret rotation, and incident response. On-device expiry does not guarantee provider-side deletion; provider terms and any available retention controls must be checked.
+Before production, disclose what transcript/context leaves the phone, evaluate provider retention and training-use settings, obtain appropriate user consent, and define local request/token guardrails. Provider-side billing, quotas, retention, and account controls remain the responsibility of the provider and the user. On-device expiry does not guarantee provider-side deletion; provider terms and any available retention controls must be checked.
 
 Do not send raw audio when transcript text is sufficient. Do not log API keys, raw audio, or full sensitive transcripts by default. Do not send contact lists or unrelated device data. Any future need for additional personal/device data requires separate permission and privacy review.
 
@@ -187,7 +187,7 @@ Do not send raw audio when transcript text is sufficient. Do not log API keys, r
 - **C — Provider evaluation:** run candidates and publish raw results.
 - **D — Optional proxy decision:** evaluate whether a user-configured or separately operated relay is needed; direct BYOK must remain functional.
 - **E — Contract:** finalise versioned schema and provider-neutral adapter interface.
-- **F — Approval:** begin code only after the current voice/UI baseline is stable and budget/data handling are approved.
+- **F — Approval:** begin code only after the current voice/UI baseline is stable and BYOK credential/data handling are approved.
 - **G — Integration:** implement, run GitHub Actions, install APK, and test on the Android 12 device.
 
 ## 11. Open questions before implementation
