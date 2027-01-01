@@ -49,7 +49,7 @@ import com.kojo.assistant.ui.v2.*
 private enum class Section(val title: String, val parent: String?) {
     HUB("Settings", null), CUSTOM("Customisation", "HUB"), THEMES("Themes", "CUSTOM"),
     ORB("Orb", "CUSTOM"), BUTTON("Floating button type", "CUSTOM"), ISLAND("Island animation", "CUSTOM"), ASSISTANT("Assistant", "HUB"),
-    AI_PROVIDERS("AI Providers", "HUB"), GENERAL("General", "HUB"), VOICE("Voice", "ASSISTANT"), ABOUT("About KOJO", "HUB")
+    AI_PROVIDERS("AI Providers", "HUB"), ACCESSIBILITY("Accessibility control", "HUB"), GENERAL("General", "HUB"), VOICE("Voice", "ASSISTANT"), ABOUT("About KOJO", "HUB")
 }
 
 @Composable
@@ -75,6 +75,7 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     Link("Customisation", "Themes, orb, island and motion") { section = Section.CUSTOM }
                     Link("Assistant", "Voice, speech engines, floating button") { section = Section.ASSISTANT }
                     Link("AI Providers", "Connect your own API key, endpoint, and model") { section = Section.AI_PROVIDERS }
+                    Link("Accessibility control", "Optional phone-wide actions; permission managed by Android") { section = Section.ACCESSIBILITY }
                     Link("Permissions", "Microphone, overlay, contacts, phone", onOpenPermissions)
                     Link("General", "Notifications and app settings") { section = Section.GENERAL }
                     Link("About KOJO", "Version and credits") { section = Section.ABOUT }
