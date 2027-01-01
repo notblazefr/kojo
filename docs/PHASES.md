@@ -74,6 +74,9 @@ These capabilities share an AI foundation, but they must remain separate from An
 3. Keep provider-specific SDKs, model names, and request formats behind adapters. Do not make the Android app depend directly on one provider.
 4. Design a secure backend/proxy for provider credentials, authentication, rate limiting, abuse protection, and usage/cost limits. Never embed long-lived provider API keys in the APK.
 5. Keep provider selection open until a repeatable KOJO-specific benchmark is complete.
+6. Use Cloudflare Workers as the provisional first backend prototype, not an irreversible provider/hosting lock-in. Validate free-tier limits, CPU budget, latency from India, secret handling, abuse resistance, and operational fit before production approval. Keep the backend adapter portable.
+7. Store provider keys only as encrypted platform secrets (never plaintext configuration or APK resources). Do not treat a shared secret embedded in the Android app as client authentication.
+8. Before production, design a credible per-install/user authentication and abuse-control strategy. If robust client identity cannot be established, keep the service private/test-only rather than exposing an unrestricted public proxy.
 
 ### 3.2 — Request routing and local-first behavior
 1. Route known supported commands through deterministic local matching first.
@@ -87,7 +90,8 @@ These capabilities share an AI foundation, but they must remain separate from An
 3. Maintain bounded, temporary context within the active conversation session so follow-up questions can refer to recent turns.
 4. Provide a clear session reset/new-conversation behavior and limit context length and retention.
 5. Do not add persistent conversational memory, long-term personal profiles, or cross-session learning in Phase 3; those require a separate privacy and product decision.
-5. Use concise spoken responses by default, while keeping the full answer visible where appropriate. Reuse the existing speech-output controls and user preferences.
+6. Use concise spoken responses by default, while keeping the full answer visible where appropriate. Reuse the existing speech-output controls and user preferences.
+7. Keep conversation context on-device only: retain at most the latest 10 turns, expire it after 30 minutes of inactivity, and clear it on New conversation, AI disable, or session/process reset. Do not store chat transcripts in the backend or usage analytics.
 
 ### 3.4 — Natural-language command interpretation
 1. Convert flexible user phrasing into a versioned, typed action proposal.
