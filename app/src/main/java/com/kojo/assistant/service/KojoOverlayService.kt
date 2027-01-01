@@ -684,6 +684,34 @@ class KojoOverlayService : Service() {
         }
     }
     private fun toggleIslandMenu() {
+        try {
+            toggleIslandMenuSafely()
+        } catch (error: RuntimeException) {
+            android.util.Log.e("KojoOverlayService", "Island menu interaction failed; restoring the collapsed Island.", error)
+            runCatching { menuAnimator?.cancel() }
+            menuAnimator = null
+            menuExpandedIsland = false
+            islandMenu?.let { panel -> runCatching { islandRoot?.removeView(panel) } }
+            islandMenu = null
+            taskBriefView = null
+            taskStatusView = null
+            pauseTaskButton = null
+            islandRoot?.let { root ->
+                runCatching {
+                    root.progress = 0f
+                    root.setExpandedHeight(dp(56))
+                    islandParams?.let { params ->
+                        params.height = dp(56)
+                        windowManager.updateViewLayout(root, params)
+                    }
+                }.onFailure {
+                    android.util.Log.w("KojoOverlayService", "Couldn't restore collapsed Island layout.", it)
+                }
+            }
+        }
+    }
+
+    private fun toggleIslandMenuSafely() {
         if (menuExpandedIsland) {
             closeIslandMenu()
             return
