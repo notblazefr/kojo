@@ -3,7 +3,7 @@ run-name: Validate signed release artifact from Android CI
 
 on:
   push:
-    branches: ["feat/kojo-island-animations-jan1-baseline", "feat/kojo-modular-voice-packages-jan1"]
+    branches: ["feat/kojo-island-animations-jan1-baseline", "feat/kojo-modular-voice-packages-jan1", "fix/kojo-piper-delete-button-layout-jan1"]
   workflow_dispatch:
 
 permissions:
