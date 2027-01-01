@@ -76,6 +76,10 @@ Reliability, offline resilience, least-privilege security, privacy-conscious dat
 
 The first Advanced release is ready when the agreed command set works on the supported Android baseline, speech input/output is stable, AI fallback is safely validated, permissions and errors are handled, and the documented test checklist passes. Accessibility capabilities are a separate later milestone.
 
+## Phase 3 AI direction
+
+Phase 3 is planned to include both conversational AI and natural-language understanding for supported phone commands. The provider remains open pending a benchmark of Gemini, Mistral, Groq, and Claude. KOJO will use a provider-neutral interface and a secure backend for provider credentials; long-lived API keys must never be embedded in the APK. Local commands remain first and offline-capable. AI action proposals must be typed, restricted to the registered command catalog, validated locally, and dispatched through the existing command pipeline. Conversation context is temporary and bounded to an active session; persistent memory remains deferred. See [PHASES.md](PHASES.md) and [ARCHITECTURE.md](ARCHITECTURE.md) for the implementation plan and boundaries.
+
 ## Current status
 
-Planning baseline created. The Android baseline, initial toolchain, UI structure, permission-screen behavior, minimal home screen, native command direction, and Android 12 APK testing approach are agreed. Speech-engine selection, per-command Android permission/API validation, and clean scaffold/build verification remain Phase 0 work.
+The Android app, native command, voice, overlay, and settings work are present in the current development branches. Integration, CI reliability, and real-device acceptance are still being stabilised. Phase 3 is a planning/specification effort only; no AI provider integration or backend is claimed to exist. The project continues to use GitHub and GitHub Actions for builds and testing.
