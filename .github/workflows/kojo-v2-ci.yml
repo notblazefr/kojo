@@ -147,6 +147,29 @@ jobs:
           api-level: ${{ matrix.api-level }}
           arch: x86_64
           target: google_apis
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -wipe-data
+          emulator-boot-timeout: 900
           disable-animations: true
-          script: ./gradlew :engine-loader-prototype:connectedDebugAndroidTest
+          script: |
+            set -euo pipefail
+            adb wait-for-device
+            for attempt in $(seq 1 90); do
+              BOOTED="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+              API="$(adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r' || true)"
+              if [ "$BOOTED" = "1" ] && [ "$API" = "${{ matrix.api-level }}" ]; then
+                echo "Emulator ready: API $API"
+                break
+              fi
+              if [ "$attempt" -eq 90 ]; then
+                echo "::error::Emulator did not finish booting with expected API level"
+                adb devices -l || true
+                adb shell getprop ro.build.version.sdk || true
+                adb logcat -d -t 300 || true
+                exit 1
+              fi
+              sleep 5
+            done
+            adb shell settings put global window_animation_scale 0
+            adb shell settings put global transition_animation_scale 0
+            adb shell settings put global animator_duration_scale 0
+            ./gradlew :engine-loader-prototype:connectedDebugAndroidTest --no-daemon
