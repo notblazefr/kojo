@@ -13,9 +13,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
-android.sourceSets.getByName("androidTest").assets.srcDir(
-    layout.buildDirectory.dir("generated/engine-fixture/assets")
-)
 dependencies {
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.7.0")
