@@ -35,7 +35,8 @@ This directory is KOJO's **planning workspace and project handbook**. It is the 
 - App implementation: **In progress** — Android app, command, platform, and voice modules exist.
 - Native command and offline speech capabilities: **Implemented; device verification is ongoing**
 - Overlay, Dynamic Island, settings, and voice output: **Implemented in the current development baseline; device verification is ongoing**
-- AI API integration: **Planned; not yet treated as implemented**
+- Phase 3 AI blueprint: **Specified on a separate documentation branch; no AI integration has started**
+- AI API integration: **Planned; provider and secure backend strategy remain open**
 - Accessibility Service: **Deferred; requires a separate opt-in design and implementation phase**
 - Offline command guide: **Present on the primary-work line; integration into the newest build baseline remains outstanding**
 
