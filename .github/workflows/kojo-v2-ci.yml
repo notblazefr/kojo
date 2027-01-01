@@ -33,8 +33,8 @@ jobs:
         run: sdkmanager "platforms;android-37.1" "build-tools;36.0.0"
       - name: Verify Android SDK platform
         run: test -f "$ANDROID_HOME/platforms/android-37.1/android.jar"
-      - name: Build ARM64 debug APK
-        run: ./gradlew :app:assembleDebug
+      - name: Build engine loader prototype and ARM64 debug APK
+        run: ./gradlew :engine-loader-prototype:assembleDebug :app:assembleDebug
       - name: Verify Sherpa ONNX native libraries in ARM64 APK
         shell: bash
         run: |
@@ -60,7 +60,7 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
       - name: Run unit tests
-        run: ./gradlew :core:test :voice:testDebugUnitTest :app:testDebugUnitTest
+        run: ./gradlew :core:test :voice:testDebugUnitTest :app:testDebugUnitTest :engine-loader-prototype:testDebugUnitTest
       - name: Run Android lint
         run: ./gradlew :app:lintDebug :voice:lintDebug
 
