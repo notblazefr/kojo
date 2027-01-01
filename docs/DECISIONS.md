@@ -129,3 +129,18 @@ Add a new entry with rationale and mark the old entry superseded. Update the pro
 | D-083 | Automatic speech for completed KOJO command responses is enabled by default, with a persistent user setting to mute automatic output and controls to replay, pause/resume, or stop speech. | Accepted | Makes spoken feedback the default while keeping playback under user control. |
 | D-084 | Do not claim cloud synthesis is available until a secure backend adapter is configured. Never embed provider secrets in the Android application. | Accepted | Prevents a non-functional cloud option or exposed credentials from being presented as a working feature. |
 | D-085 | Do not label the Dynamic Island animation as an audio visualizer unless the active output provider exposes verified playback amplitude. Android TextToSpeech does not provide a portable amplitude stream. | Accepted | Keeps the visual feedback truthful and avoids presenting an unrelated ambient animation as audio-reactive. |
+
+
+## Phase 3 AI decisions
+
+| ID | Decision | Status | Rationale |
+|---|---|---|---|
+| D-086 | Phase 3 includes both conversational AI (general questions and short back-and-forth conversations) and natural-language interpretation of supported phone commands. | Accepted | KOJO should gain a conversational assistant experience as well as understand flexible command phrasing; both capabilities share an AI foundation but have different response paths. |
+| D-087 | Keep the AI provider undecided and provider-neutral. Benchmark Gemini, Mistral, Groq, and Claude before selecting a production provider. | Accepted | Avoids premature lock-in and allows KOJO-specific comparison of quality, structured action accuracy, latency, cost, reliability, privacy, and terms. |
+| D-088 | Phase 3 conversation context is temporary and bounded to an active session. Persistent conversational memory and cross-session personalisation remain deferred. | Accepted | Enables useful follow-up questions without introducing long-term personal-data retention before a separate privacy decision. |
+| D-089 | AI responses are classified as CHAT, ACTION, or CLARIFICATION. Unsupported requests must be reported as unsupported and must not be converted into invented actions. | Accepted | Separates normal conversation from executable proposals and makes ambiguity explicit. |
+| D-090 | AI may propose only typed actions from KOJO's registered command catalog. The Android app validates every proposal locally and dispatches it through the existing command dispatcher; AI never directly executes Android APIs, shell commands, or generated code. | Accepted | Preserves one trusted execution path and prevents model output from bypassing KOJO's action and permission boundaries. |
+| D-091 | Do not embed long-lived provider API keys in the distributed APK. A secure authenticated backend/proxy, with rate limits and usage controls, is required before production provider integration. | Accepted | Protects provider credentials and allows central abuse, quota, and cost controls. |
+| D-092 | Preserve deterministic local-first command handling. Use AI as an optional fallback for conversational requests and requests that local matching cannot safely interpret; local supported commands must continue working offline. | Accepted | Keeps core phone control fast and available without network access while adding flexible AI features. |
+| D-093 | Phase 3 may support ordered multi-action sequences only when every step is already registered and validated. Ambiguous steps require clarification; arbitrary autonomous planning and user-authored routines remain deferred. | Accepted | Adds useful bounded task composition without granting unrestricted device control. |
+|
