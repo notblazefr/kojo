@@ -16,11 +16,19 @@ sealed interface AiConversationResult {
     data class Failure(val message: String) : AiConversationResult
 }
 
+interface AiProviderAdapter {
+    fun reply(
+        config: AiProviderConfig,
+        previousMessages: List<AiProviderMessage>,
+        userText: String,
+    ): AiConversationResult
+}
+
 /**
  * First conversation adapter. It deliberately supports only OpenAI-compatible
  * chat-completions endpoints; provider-native protocols are added separately.
  */
-object AiConversationClient {
+object OpenAiCompatibleAdapter : AiProviderAdapter {
     private const val CONNECT_TIMEOUT_MS = 15_000
     private const val READ_TIMEOUT_MS = 25_000
     private const val MAX_RESPONSE_CHARS = 32_000
@@ -33,7 +41,7 @@ object AiConversationClient {
         "Known simple device commands are handled locally by KOJO. If asked to perform an unsupported phone action, explain briefly that action understanding is not enabled yet. " +
         "Never ask for API keys, passwords, or unnecessary personal information."
 
-    fun reply(
+    override fun reply(
         config: AiProviderConfig,
         previousMessages: List<AiProviderMessage>,
         userText: String,
@@ -125,4 +133,16 @@ object AiConversationClient {
         in 500..599 -> "The AI provider is temporarily unavailable (HTTP $code)."
         else -> "The AI provider returned HTTP $code."
     }
+}
+
+
+/** Provider-neutral entry point. Add native adapters here without changing the UI pipeline. */
+object AiConversationClient {
+    private val adapter: AiProviderAdapter = OpenAiCompatibleAdapter
+
+    fun reply(
+        config: AiProviderConfig,
+        previousMessages: List<AiProviderMessage>,
+        userText: String,
+    ): AiConversationResult = adapter.reply(config, previousMessages, userText)
 }
