@@ -1,6 +1,7 @@
 package com.kojo.assistant.ui.settings
 
 import com.kojo.assistant.service.FloatingButtonType
+import com.kojo.assistant.ai.AiAssistantPreferences
 import com.kojo.voice.KojoVoiceEngine
 import com.kojo.voice.VoicePreferences
 import com.kojo.voice.VoiceSettings
@@ -669,7 +670,25 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Test voice") }
                 }
-                Section.AI_PROVIDERS -> AiProviderSettings()
+                Section.AI_PROVIDERS -> {
+                    val aiEnabled = remember(version) { AiAssistantPreferences.isEnabled(context) }
+                    ThemedRow(
+                        "AI assistant",
+                        if (aiEnabled) "Enabled · Uses your active API connection"
+                        else "Disabled · Offline commands still work",
+                    ) {
+                        Switch(
+                            checked = aiEnabled,
+                            onCheckedChange = { AiAssistantPreferences.setEnabled(context, it) },
+                        )
+                    }
+                    Text(
+                        "When enabled, unknown messages and voice transcripts are sent to your selected provider. KOJO handles recognised offline commands locally first. Your provider's billing and data policies apply.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    AiProviderSettings()
+                }
                 Section.GENERAL -> {
                     Link("Notifications", "Open Android notification settings") {
                         context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
