@@ -23,7 +23,7 @@ class PiperTtsProvider(context: Context) : SpeechOutputProvider {
     private var tts: OfflineTts? = null
     private val closed = AtomicBoolean(false)
 
-    override fun isAvailable(): Boolean = !closed.get() && manager.selectedQuality() != null
+    override fun isAvailable(): Boolean = !closed.get() && (manager.selectedSpeaker() != null || manager.selectedQuality() != null)
 
     override fun speak(
         request: SpeechRequest,
