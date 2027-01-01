@@ -151,7 +151,13 @@ class PiperVoiceModelManager(context: Context) {
         root.mkdirs()
         val destination = modelDirectory(quality)
         val backup = File(root, destination.name + ".backup")
-        backup.deleteRecursively()
+        if (backup.exists()) {
+            if (!destination.exists()) {
+                check(backup.renameTo(destination)) { "Couldn't restore the previous voice before installation." }
+            } else {
+                backup.deleteRecursively()
+            }
+        }
         if (destination.exists()) {
             check(destination.renameTo(backup)) { "Couldn't back up the current voice." }
         }
