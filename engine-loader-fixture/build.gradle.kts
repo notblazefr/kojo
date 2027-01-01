@@ -40,16 +40,15 @@ tasks.register<JavaExec>("convertFixtureClassesToDex") {
     val androidJar = File(androidSdk, "platforms/android-37.1/android.jar")
     classpath = files(d8Jar)
     mainClass.set("com.android.tools.r8.D8")
-    val d8Arguments = mutableListOf(
+    val classpathArguments = configurations.getByName("debugCompileClasspath").files
+        .flatMap { dependency -> listOf("--classpath", dependency.absolutePath) }
+    val d8Arguments = listOf(
         "--min-api", "29",
-        "--lib", androidJar.absolutePath,
+        "--lib", androidJar.absolutePath
+    ) + classpathArguments + listOf(
         "--output", fixtureDexOutput.get().asFile.absolutePath,
         fixtureClassesJar.get().asFile.absolutePath
     )
-    configurations.getByName("debugCompileClasspath").files.forEach { dependency ->
-        d8Arguments.add(d8Arguments.size - 2, "--classpath")
-        d8Arguments.add(d8Arguments.size - 2, dependency.absolutePath)
-    }
     args(d8Arguments)
     doFirst {
         check(d8Jar.isFile) { "D8 not found at $d8Jar" }
@@ -72,7 +71,6 @@ tasks.register("exportEngineFixture") {
     outputs.dir(outputDirectory)
     doLast {
         val output = outputDirectory.get().asFile
-        output.deleteRecursively()
         output.mkdirs()
         val aar = layout.buildDirectory.file("outputs/aar/engine-loader-fixture-debug.aar").get().asFile
         check(aar.isFile) { "Fixture AAR was not produced: $aar" }
