@@ -102,12 +102,13 @@ These capabilities share an AI foundation, but they must remain separate from An
 5. Defer broad autonomous planning, arbitrary app interaction, and user-authored routines.
 
 ### 3.6 — Reliability, privacy, and safety
-1. Set request timeouts, bounded retries, response-size limits, and per-user/session usage limits.
-2. Handle malformed output, provider errors, rate limits, network loss, and backend failure without crashing or blocking local commands.
-3. Minimize data sent to the backend; do not send raw microphone audio when a transcript is sufficient.
-4. Do not log raw audio, credentials, or sensitive transcripts by default. Define retention and deletion behavior before production use.
-5. Test prompt injection, attempts to override system policy, unsupported actions, invalid parameters, ambiguous contacts, emergency-number rejection, and requests involving device unlock credentials.
-6. Treat model output and external content as untrusted data. Never let model text redefine the action catalog or safety policy.
+1. Set request timeouts, bounded retries, response-size limits, per-user/session usage limits, and a hard backend spending ceiling. Do not retry quota/authentication failures in a loop.
+2. Do not make unnecessary AI calls for commands already handled locally or for deterministic status confirmations.
+3. Handle malformed output, provider errors, rate limits, network loss, and backend failure without crashing or blocking local commands.
+4. Minimize data sent to the backend; do not send raw microphone audio when a transcript is sufficient.
+5. Do not log raw audio, credentials, or sensitive transcripts by default. Define retention and deletion behavior before production use.
+6. Test prompt injection, attempts to override system policy, unsupported actions, invalid parameters, ambiguous contacts, emergency-number rejection, and requests involving device unlock credentials.
+7. Treat model output and external content as untrusted data. Never let model text redefine the action catalog or safety policy.
 
 ### 3.7 — Provider benchmark, integration, and acceptance
 1. Build a repeatable evaluation set covering conversation, Indian English phrasing/transcripts, paraphrased commands, ambiguity, multi-step requests, unsupported actions, and adversarial inputs.
