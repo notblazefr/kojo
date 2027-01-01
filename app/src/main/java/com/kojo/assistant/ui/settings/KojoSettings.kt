@@ -188,6 +188,7 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     }
                     val piperModels = remember(context) { PiperVoiceModelManager(context) }
                     var modelRevision by remember { mutableIntStateOf(0) }
+                    val mainHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
                     var speakerInstall by remember { mutableStateOf(PiperSpeakerInstaller.state) }
                     DisposableEffect(Unit) {
                         val stop = PiperSpeakerInstaller.observe { state ->
@@ -200,7 +201,6 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     }
                     var backupBusy by remember { mutableStateOf(PiperImportStatus.state.busy) }
                     var backupStatus by remember { mutableStateOf(PiperImportStatus.state.message) }
-                    val mainHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
                     DisposableEffect(Unit) {
                         val stop = PiperImportStatus.observe { state ->
                             mainHandler.post {
