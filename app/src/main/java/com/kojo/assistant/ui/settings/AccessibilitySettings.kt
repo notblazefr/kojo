@@ -4,7 +4,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
-import android.text.TextUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,17 +23,16 @@ private fun isKojoAccessibilityEnabled(context: Context): Boolean {
         Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
     ) ?: return false
     val expected = ComponentName(context, KojoAccessibilityService::class.java)
-    return TextUtils.SimpleStringSplitter(':').run {
-        setString(enabledServices)
-        any { ComponentName.unflattenFromString(it) == expected }
+    return enabledServices.split(':').any {
+        ComponentName.unflattenFromString(it) == expected
     }
 }
 
 @Composable
 fun AccessibilitySettings() {
     val context = LocalContext.current
-    val enabled = remember {
-        isKojoAccessibilityEnabled(context)
+    var enabled by remember {
+        mutableStateOf(isKojoAccessibilityEnabled(context))
     }
 
     Column(
@@ -67,6 +65,9 @@ fun AccessibilitySettings() {
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(if (enabled) "Manage in Android Settings" else "Enable optional Accessibility")
+        }
+        TextButton(onClick = { enabled = isKojoAccessibilityEnabled(context) }) {
+            Text("Refresh permission status")
         }
         Text(
             "After enabling the service, return to KOJO. You can disable it from the same Android Settings page whenever you want.",
