@@ -41,6 +41,10 @@ import com.kojo.assistant.ai.AiConversationClient
 import com.kojo.assistant.ai.AiConversationResult
 import com.kojo.assistant.ai.AiProviderConfigStore
 import com.kojo.assistant.ai.AiProviderMessage
+import com.kojo.assistant.ai.KojoAiReply
+import com.kojo.assistant.ai.KojoAiReplyParser
+import com.kojo.assistant.ai.KojoAiAction
+import com.kojo.assistant.accessibility.KojoAccessibilityService
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -372,12 +376,35 @@ fun CommandScreen(
                 aiRequestInFlight = false
                 when (result) {
                     is AiConversationResult.Success -> {
-                        aiConversation.add(AiProviderMessage("user", text.take(700)))
-                        aiConversation.add(AiProviderMessage("assistant", result.text.take(700)))
-                        while (aiConversation.size > 8) aiConversation.removeAt(0)
-                        // Do not save the user's conversational prompt in command history.
-                        CommandHistory.record(context, "AI conversation", "Answered")
-                        status = result.text
+                        when (val reply = KojoAiReplyParser.parse(result.text)) {
+                            is KojoAiReply.Chat -> {
+                                aiConversation.add(AiProviderMessage("user", text.take(700)))
+                                aiConversation.add(AiProviderMessage("assistant", reply.text.take(700)))
+                                while (aiConversation.size > 8) aiConversation.removeAt(0)
+                                CommandHistory.record(context, "AI conversation", "Answered")
+                                status = reply.text
+                            }
+                            is KojoAiReply.Clarification -> status = reply.question
+                            is KojoAiReply.Actions -> {
+                                if (!KojoAccessibilityService.isEnabledInProcess()) {
+                                    status = "Enable KOJO phone control in Android Accessibility settings, then try again."
+                                } else {
+                                    val outcomes = reply.steps.map { action ->
+                                        when (action) {
+                                            KojoAiAction.Back -> KojoAccessibilityService.performKojoAction("back")
+                                            KojoAiAction.Home -> KojoAccessibilityService.performKojoAction("home")
+                                            KojoAiAction.ScrollUp -> KojoAccessibilityService.performKojoAction("scroll_up")
+                                            KojoAiAction.ScrollDown -> KojoAccessibilityService.performKojoAction("scroll_down")
+                                            is KojoAiAction.TypeText -> KojoAccessibilityService.performKojoAction("type_text", action.text)
+                                        }
+                                    }
+                                    status = if (outcomes.all { it }) "Phone actions sent." else
+                                        "KOJO couldn't complete every action. Make sure the right text field is focused and Accessibility is enabled."
+                                    CommandHistory.record(context, "AI phone action", if (outcomes.all { it }) "Completed" else "Partially completed")
+                                }
+                            }
+                            null -> status = "The AI returned an unsupported action format. Try rephrasing your request."
+                        }
                     }
                     is AiConversationResult.Failure -> status = result.message
                 }
