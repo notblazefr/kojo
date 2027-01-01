@@ -32,6 +32,7 @@ data class PiperDownloadProgress(val quality: PiperVoiceQuality, val downloaded:
 
 /** File-level transactional replacement, kept pure so rollback can be unit-tested. */
 internal object PiperModelFiles {
+    @Synchronized
     fun install(
         staged: File,
         destination: File,
@@ -42,7 +43,9 @@ internal object PiperModelFiles {
         check(parent.mkdirs() || parent.isDirectory) { "Couldn't create model directory." }
         val backup = File(parent, destination.name + ".backup")
         if (backup.exists()) {
-            if (!destination.exists()) {
+            val destinationIsValid = destination.exists() && runCatching(validate).getOrDefault(false)
+            if (!destinationIsValid) {
+                destination.deleteRecursively()
                 check(backup.renameTo(destination)) { "Couldn't restore the previous voice." }
             } else {
                 backup.deleteRecursively()
