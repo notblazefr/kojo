@@ -218,11 +218,22 @@ internal object KojoModelBackupManager {
 
     private fun replaceDirectory(staged: File, destination: File) {
         val backup = File(destination.parentFile, destination.name + ".import-backup")
-        backup.deleteRecursively()
-        if (destination.exists() && !destination.renameTo(backup)) {
-            error("Couldn't safely replace existing ${destination.name} files.")
+        if (backup.exists()) {
+            if (!destination.exists()) {
+                check(backup.renameTo(destination)) { "Couldn't restore previous ${destination.name} files." }
+            } else {
+                backup.deleteRecursively()
+            }
         }
-        if (!staged.renameTo(destination)) {
+        if (destination.exists() && !destination.renameTo(backup)) {
+            error("Couldn't safely back up existing ${destination.name} files.")
+        }
+        val installed = staged.renameTo(destination) || runCatching {
+            staged.copyRecursively(destination, overwrite = true)
+            destination.isDirectory
+        }.getOrDefault(false)
+        if (!installed) {
+            destination.deleteRecursively()
             if (backup.exists()) backup.renameTo(destination)
             error("Couldn't install imported ${destination.name} files.")
         }
