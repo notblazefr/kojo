@@ -138,7 +138,11 @@ internal object KojoModelBackupManager {
                 File(piperStage, quality.directoryName).takeIf { it.isDirectory }?.let { quality to it }
             }
             val speakerDirectories = PiperSpeaker.entries.mapNotNull { speaker ->
-                File(piperStage, speaker.directoryName).takeIf { it.isDirectory }?.let { speaker to it }
+                if (speaker == PiperSpeaker.LESSAC && qualityDirectories.any { it.first == PiperVoiceQuality.MEDIUM }) {
+                    null // Legacy Medium Lessac and the new speaker entry share the same model folder.
+                } else {
+                    File(piperStage, speaker.directoryName).takeIf { it.isDirectory }?.let { speaker to it }
+                }
             }
             val hasPiperFiles = piperStage.exists() && piperStage.walkTopDown().any { file ->
                 file.isFile && (file.name.endsWith(".onnx", true) || file.name == "tokens.txt")
