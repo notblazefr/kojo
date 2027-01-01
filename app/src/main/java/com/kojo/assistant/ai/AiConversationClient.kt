@@ -92,7 +92,7 @@ object OpenAiCompatibleAdapter : AiProviderAdapter {
             val payload = JSONObject()
                 .put("model", config.modelId)
                 .put("messages", messages)
-                .put("max_tokens", 120)
+                .put("max_tokens", 220)
                 .put("temperature", 0.3)
 
             connection.outputStream.use {
