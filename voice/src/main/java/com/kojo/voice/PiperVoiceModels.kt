@@ -198,6 +198,16 @@ class PiperVoiceModelManager(context: Context) {
         }
     }
 
+    internal fun locateSpeakerDirectory(root: File, speaker: PiperSpeaker): File? {
+        if (File(root, speaker.directoryName).isDirectory) return File(root, speaker.directoryName)
+        return root.walkTopDown().firstOrNull { file ->
+            file.isDirectory &&
+                File(file, speaker.modelFile).isFile &&
+                File(file, "tokens.txt").isFile &&
+                File(file, "espeak-ng-data").isDirectory
+        }
+    }
+
     internal fun extractSafely(archive: File, destination: File, isCancelled: () -> Boolean = { false }) {
         val canonicalRoot = destination.canonicalFile
         BZip2CompressorInputStream(archive.inputStream().buffered()).use { bz ->
