@@ -37,7 +37,8 @@ object EnginePackageSignatureVerifier {
      * All executable payload hashes and package compatibility metadata are covered by the
      * signature. Payload bytes are subsequently checked against these signed hashes by the loader.
      */
-    @JvmStatic\n    fun canonicalBytes(manifest: NativeEnginePluginLoader.Manifest): ByteArray {
+    @JvmStatic
+    fun canonicalBytes(manifest: NativeEnginePluginLoader.Manifest): ByteArray {
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { out ->
             out.writeUTF(DOMAIN)
