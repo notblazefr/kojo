@@ -1,4 +1,5 @@
 name: KOJO Signed Release Build
+run-name: Signed release validation
 
 on:
   push:
