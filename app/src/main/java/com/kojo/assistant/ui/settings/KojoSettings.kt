@@ -121,10 +121,10 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     val current = remember(version) {
                         IslandAnimation.fromStored(prefs.getString(IslandAnimation.KEY, null))
                     }
-                    Text("Compare the live 60dp Island with 80dp and 50dp. The live Island is now 60dp.",
+                    Text("Compare the live 56dp Island with 80dp and 50dp. The live Island is now 56dp.",
                         fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     key(current) {
-                        listOf(60, 80, 50).forEach { height ->
+                        listOf(56, 80, 50).forEach { height ->
                             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text("${height} dp", style = MaterialTheme.typography.labelLarge)
                                 AndroidView(
