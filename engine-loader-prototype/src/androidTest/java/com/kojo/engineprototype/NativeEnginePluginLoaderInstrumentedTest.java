@@ -36,6 +36,7 @@ public final class NativeEnginePluginLoaderInstrumentedTest {
         File dex = new File(packageDirectory, "plugin.dex");
         File nativeLibrary = new File(nativeDirectory, "libfixture.so");
         NativeEnginePluginLoader.Manifest manifest = new NativeEnginePluginLoader.Manifest(
+                "dex-jni-fixture", "2",
                 "com.kojo.fixture.NativePlugin",
                 KojoEngineApi.VERSION,
                 Collections.singleton(abi),
@@ -76,6 +77,7 @@ public final class NativeEnginePluginLoaderInstrumentedTest {
             File dex = new File(packageDirectory, "plugin.dex");
             File nativeLibrary = new File(nativeDirectory, "libfixture.so");
             NativeEnginePluginLoader.Manifest manifest = new NativeEnginePluginLoader.Manifest(
+                    "failing-fixture", "2",
                     "com.kojo.fixture.FailingPlugin",
                     KojoEngineApi.VERSION,
                     Collections.singleton(abi),
