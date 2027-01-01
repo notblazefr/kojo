@@ -129,7 +129,7 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                                         setStatus("Listening…", true, "listening")
                                     }
                                 },
-                                modifier = Modifier.fillMaxWidth().height(80.dp),
+                                modifier = Modifier.fillMaxWidth().height(104.dp),
                             )
                         }
                     }
