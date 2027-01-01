@@ -5,3 +5,5 @@ Validate compact 80dp Island layout.
 Island inline expansion validation: d09dce2731364e79ff2acdd082c640a31df14c95
 
 Piper installer, transactional import, error reporting, IslandSurface and 80-60-50 preview validation.
+
+Final validation after Piper download resume and import rollback tests.
