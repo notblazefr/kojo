@@ -60,6 +60,8 @@ Do not silently skip a failed check or treat an untested feature as verified.
 ## Phase 3 — Hybrid intelligence, AI conversations, and natural-language commands
 **Status: Planning / specification in progress; no AI integration is implemented by this phase document.**
 
+AI must be optional and user-disableable. When AI is disabled, KOJO must not send requests to the AI backend/provider; the existing local/offline command pipeline remains fully usable. Disabling AI must not disable KOJO itself or its registered local commands.
+
 Phase 3 adds two connected capabilities:
 - **Conversational AI:** KOJO can answer general questions and continue a short conversation using temporary session context.
 - **Natural-language command understanding:** KOJO can understand flexible phrasing and map it to supported phone actions already registered in its local command catalog.
