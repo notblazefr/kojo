@@ -81,7 +81,7 @@ internal object PiperModelFiles {
 }
 
 class PiperVoiceModelManager(context: Context, engineBackend: PiperEngineBackend? = null) {
-    private val engineBackend = engineBackend ?: BundledSherpaPiperEngineBackend(context)
+    private val engineBackend = engineBackend ?: PiperEngineBackendRegistry.current(context)
     private val appContext = context.applicationContext
     private val root = File(appContext.filesDir, "piper-voices")
     private val preferences = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
