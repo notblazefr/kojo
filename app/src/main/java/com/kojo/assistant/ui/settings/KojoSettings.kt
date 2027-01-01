@@ -32,7 +32,7 @@ import com.kojo.assistant.ui.v2.*
 
 private enum class Section(val title: String, val parent: String?) {
     HUB("Settings", null), CUSTOM("Customisation", "HUB"), THEMES("Themes", "CUSTOM"),
-    ORB("Orb", "CUSTOM"), BUTTON("Floating button type", "CUSTOM"), ISLAND("Island animation", "CUSTOM"), ASSISTANT("Assistant", "HUB"),
+    ORB("Orb", "CUSTOM"), BUTTON("Floating button type", "CUSTOM"), ASSISTANT("Assistant", "HUB"),
     GENERAL("General", "HUB"), ABOUT("About KOJO", "HUB")
 }
 
