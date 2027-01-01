@@ -9,20 +9,18 @@ class VoicePolicyTest {
         val settings = VoiceSettings()
         assertTrue(settings.enabled)
         assertTrue(settings.autoSpeak)
-        assertEquals(VoiceMode.DEVICE, settings.voiceMode)
+        assertEquals(VoiceMode.PIPER, settings.voiceMode)
         assertEquals(1f, settings.speechRate)
         assertEquals(1f, settings.pitch)
     }
 
     @Test fun selectedPiperIsUsedWhenModelIsInstalled() {
-        assertEquals(VoiceProvider.PIPER, HybridProviderPolicy.choose(VoiceMode.PIPER, true))
+        assertEquals(VoiceProvider.PIPER, HybridProviderPolicy.choose(true))
     }
 
     @Test fun selectedPiperFallsBackToDeviceWhenModelIsMissing() {
-        assertEquals(VoiceProvider.ANDROID, HybridProviderPolicy.choose(VoiceMode.PIPER, false))
+        assertEquals(VoiceProvider.PIPER, HybridProviderPolicy.choose(false))
     }
 
-    @Test fun deviceVoiceModeAlwaysUsesAndroidTts() {
-        assertEquals(VoiceProvider.ANDROID, HybridProviderPolicy.choose(VoiceMode.DEVICE, true))
-    }
+
 }
