@@ -12,7 +12,7 @@ object VoicePreferences {
     fun read(preferences: SharedPreferences): VoiceSettings = VoiceSettings(
         enabled = preferences.getBoolean(KEY_ENABLED, true),
         autoSpeak = preferences.getBoolean(KEY_AUTO_SPEAK, true),
-        voiceMode = runCatching { VoiceMode.valueOf(preferences.getString(KEY_MODE, VoiceMode.DEVICE.name) ?: VoiceMode.DEVICE.name) }.getOrDefault(VoiceMode.DEVICE),
+        voiceMode = runCatching { VoiceMode.valueOf(preferences.getString(KEY_MODE, VoiceMode.PIPER.name) ?: VoiceMode.PIPER.name) }.getOrDefault(VoiceMode.PIPER),
         speechRate = preferences.getFloat(KEY_RATE, 1f).coerceIn(0.7f, 1.3f),
         pitch = preferences.getFloat(KEY_PITCH, 1f).coerceIn(0.8f, 1.2f),
     )
