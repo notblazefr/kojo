@@ -1,4 +1,5 @@
 # CI validation for KOJO island animations and debug APK.
+# Triggered after aligning restored-theme and orb-style tests.
 name: KOJO V2 Android CI
 
 on:
