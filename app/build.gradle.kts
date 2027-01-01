@@ -20,6 +20,17 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // KOJO is currently distributed only to its two maintainers' ARM64 Android phones.
+    // Keep the APK focused on arm64-v8a instead of packaging unused CPU architectures.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a")
+            isUniversalApk = false
+        }
+    }
+
     signingConfigs {
         create("kojoRelease") {
             storeFile = file(System.getenv("KOJO_KEYSTORE_PATH") ?: "missing-kojo-release.p12")
