@@ -580,7 +580,7 @@ class KojoOverlayService : Service() {
             view.contentDescription = "KOJO command status. Tap to open task controls."
             view.setOnClickListener { toggleIslandMenu() }
             val params = WindowManager.LayoutParams(
-                dp(OrbDock.islandWidth(screenWidthDp())), dp(48),
+                dp(OrbDock.islandWidth(screenWidthDp())), dp(80),
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
