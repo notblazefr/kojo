@@ -6,6 +6,7 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import com.k2fsa.sherpa.onnx.GenerationConfig
 import com.k2fsa.sherpa.onnx.OfflineTts
+import com.k2fsa.sherpa.onnx.GenerationConfig
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -48,13 +49,15 @@ class PiperTtsProvider(context: Context) : SpeechOutputProvider {
                     }
                     tts ?: error("Piper engine failed to initialize.")
                 }
-                val generationConfig = GenerationConfig().apply {
-                    sid = 0
-                    speed = request.speechRate.coerceIn(0.7f, 1.3f)
-                    silenceScale = 0.2f
-                }
-                // The Sherpa Android Kotlin API returns the complete waveform from generateWithConfig.
-                val audio = engine.generateWithConfig(request.text, generationConfig)
+                val phonemes = PiperTextPhonemizer.phonemize(engine, request.text)
+                val audio = engine.generateWithConfig(
+                    "",
+                    GenerationConfig(phonemeCodepoints = phonemes).apply {
+                        sid = 0
+                        speed = request.speechRate.coerceIn(0.7f, 1.3f)
+                        silenceScale = 0.2f
+                    },
+                )
                 check(audio.samples.isNotEmpty()) { "Piper returned empty audio." }
                 if (token.get()) return@execute
                 val pcm = ShortArray(audio.samples.size) { index ->
