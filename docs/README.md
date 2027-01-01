@@ -7,7 +7,8 @@ This directory is KOJO's **planning workspace and project handbook**. It is the 
 - [Project plan](PROJECT_PLAN.md) — vision, scope, non-goals, and success criteria.
 - [Phases](PHASES.md) — ordered roadmap, dependencies, steps, and exit criteria.
 - [Architecture](ARCHITECTURE.md) — intended components and their boundaries.
-- [AI provider evaluation](AI_PROVIDER_EVALUATION.md) — provider presets, BYOK/custom endpoint setup, compatibility, privacy, and implementation gates.
+- [BYOK configuration specification](BYOK_CONFIGURATION_SPEC.md) — exact API settings fields, custom endpoints, credential safety, connection testing, and acceptance criteria.
+- [AI provider evaluation](AI_PROVIDER_EVALUATION.md) — provider presets, protocol compatibility, privacy, and implementation gates.
 - [Development guide](DEVELOPMENT.md) — workflow, coding rules, testing, and security.
 - [Decision log](DECISIONS.md) — agreed decisions and open technical questions.
 
