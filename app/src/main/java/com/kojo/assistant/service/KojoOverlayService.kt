@@ -88,6 +88,7 @@ class KojoOverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        android.util.Log.i("KojoOverlayService", "Overlay service created; restoring floating button.")
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         screenLocked = (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
         getSharedPreferences(com.kojo.assistant.ui.theme.KojoAppearance.PREFS, MODE_PRIVATE)
@@ -115,7 +116,7 @@ class KojoOverlayService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (!screenLocked && button == null) showFloatingButton()
+        if (intent?.action != ACTION_STOP && !screenLocked && button == null) showFloatingButton()
         when (intent?.action) {
             ACTION_STATUS -> {
                 currentTaskBrief = intent.getStringExtra(EXTRA_BRIEF).orEmpty().ifBlank { currentTaskBrief }
@@ -955,6 +956,7 @@ class KojoOverlayService : Service() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
+        android.util.Log.w("KojoOverlayService", "Overlay service destroyed; removing attached windows.")
         getSharedPreferences(com.kojo.assistant.ui.theme.KojoAppearance.PREFS, MODE_PRIVATE)
             .unregisterOnSharedPreferenceChangeListener(buttonTypeListener)
         endVoiceSession()
