@@ -57,6 +57,7 @@ class KojoOverlayService : Service() {
     private var voiceSessionActive: Boolean = false
     private var menuExpandedIsland: Boolean = false
     private var menuAnimator: android.animation.ValueAnimator? = null
+    private var islandOverflowReported = false
     private var screenLocked = false
     private val statusHandler = Handler(Looper.getMainLooper())
     private var hideStatusRunnable: Runnable? = null
@@ -785,6 +786,16 @@ class KojoOverlayService : Service() {
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
         )
         val targetHeight = dp(80) + panel.measuredHeight + dp(7)
+        val availableHeight = (resources.displayMetrics.heightPixels - dp(28)).coerceAtLeast(dp(80))
+        val overflows = targetHeight > availableHeight
+        if (overflows && !islandOverflowReported) {
+            android.widget.Toast.makeText(
+                this,
+                "Island menu content exceeds the available screen height. Increase available space or reduce system font size.",
+                android.widget.Toast.LENGTH_LONG,
+            ).show()
+        }
+        islandOverflowReported = overflows
         root.setExpandedHeight(targetHeight)
         if (params.height != targetHeight) {
             params.height = targetHeight
