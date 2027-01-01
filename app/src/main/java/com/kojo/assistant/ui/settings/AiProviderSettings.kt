@@ -165,7 +165,7 @@ fun AiProviderSettings() {
                     },
                     modifier = Modifier.weight(1f),
                 ) { Text("Save") }
-                OutlinedButton(onClick = clearEditor, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                OutlinedButton(onClick = { clearEditor() }, modifier = Modifier.weight(1f)) { Text("Cancel") }
             }
             OutlinedButton(
                 onClick = {
