@@ -29,6 +29,47 @@ data class PiperDownloadProgress(val quality: PiperVoiceQuality, val downloaded:
     val percent: Int get() = if (total > 0) ((downloaded * 100) / total).toInt().coerceIn(0, 100) else 0
 }
 
+
+/** File-level transactional replacement, kept pure so rollback can be unit-tested. */
+internal object PiperModelFiles {
+    fun install(
+        staged: File,
+        destination: File,
+        validate: () -> Boolean,
+        activate: () -> Unit = {},
+    ) {
+        val parent = destination.parentFile ?: error("Model destination has no parent directory.")
+        check(parent.mkdirs() || parent.isDirectory) { "Couldn't create model directory." }
+        val backup = File(parent, destination.name + ".backup")
+        if (backup.exists()) {
+            if (!destination.exists()) {
+                check(backup.renameTo(destination)) { "Couldn't restore the previous voice." }
+            } else {
+                backup.deleteRecursively()
+            }
+        }
+        if (destination.exists()) {
+            check(destination.renameTo(backup)) { "Couldn't back up the current voice." }
+        }
+        try {
+            val moved = staged.renameTo(destination) || runCatching {
+                staged.copyRecursively(destination, overwrite = true)
+                destination.isDirectory
+            }.getOrDefault(false)
+            check(moved) { "Couldn't install the voice files." }
+            check(validate()) { "Installed voice failed final validation." }
+            activate()
+            backup.deleteRecursively()
+        } catch (error: Throwable) {
+            destination.deleteRecursively()
+            if (backup.exists()) check(backup.renameTo(destination)) {
+                "Installation failed and the previous voice could not be restored."
+            }
+            throw error
+        }
+    }
+}
+
 class PiperVoiceModelManager(context: Context) {
     private val appContext = context.applicationContext
     private val root = File(appContext.filesDir, "piper-voices")
@@ -150,45 +191,21 @@ class PiperVoiceModelManager(context: Context) {
         onStage(InstallStage.INSTALLING)
         root.mkdirs()
         val destination = modelDirectory(quality)
-        val backup = File(root, destination.name + ".backup")
-        if (backup.exists()) {
-            if (!destination.exists()) {
-                check(backup.renameTo(destination)) { "Couldn't restore the previous voice before installation." }
-            } else {
-                backup.deleteRecursively()
-            }
-        }
-        if (destination.exists()) {
-            check(destination.renameTo(backup)) { "Couldn't back up the current voice." }
-        }
-        val moved = staged.renameTo(destination)
-        if (!moved) {
-            try {
-                staged.copyRecursively(destination, overwrite = true)
-            } catch (error: Throwable) {
-                destination.deleteRecursively()
-                if (backup.exists()) backup.renameTo(destination)
-                throw IllegalStateException("Couldn't install the voice: ${error.message}", error)
-            }
-        }
-        if (!installed(quality)) {
-            destination.deleteRecursively()
-            if (backup.exists()) backup.renameTo(destination)
-            error("Installed voice failed final validation.")
-        }
-
-        onStage(InstallStage.ACTIVATING)
-        val nextRevision = revision() + 1L
-        val activated = preferences.edit()
-            .putString(KEY_SELECTED, quality.id)
-            .putLong(KEY_REVISION, nextRevision)
-            .commit()
-        if (!activated) {
-            destination.deleteRecursively()
-            if (backup.exists()) backup.renameTo(destination)
-            error("Couldn't activate the voice.")
-        }
-        backup.deleteRecursively()
+        PiperModelFiles.install(
+            staged = staged,
+            destination = destination,
+            validate = { installed(quality) },
+            activate = {
+                onStage(InstallStage.ACTIVATING)
+                val nextRevision = revision() + 1L
+                check(
+                    preferences.edit()
+                        .putString(KEY_SELECTED, quality.id)
+                        .putLong(KEY_REVISION, nextRevision)
+                        .commit()
+                ) { "Couldn't activate the voice." }
+            },
+        )
     }
 
     fun revision(): Long = preferences.getLong(KEY_REVISION, 0L)
