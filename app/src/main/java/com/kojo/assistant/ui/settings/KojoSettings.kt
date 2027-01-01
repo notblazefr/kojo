@@ -115,16 +115,17 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     Text("Choose one island animation. The same effect works across every KOJO theme.",
                         fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     IslandAnimation.entries.forEach { kind ->
-                        Choice(kind.title, kind.subtitle, kind == current, {
-                            prefs.edit().putString(IslandAnimation.KEY, kind.id).apply()
-                        }) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Choice(kind.title, kind.subtitle, kind == current, {
+                                prefs.edit().putString(IslandAnimation.KEY, kind.id).apply()
+                            }) {}
                             AndroidView(
                                 factory = {
                                     KojoIslandView(it, kind).apply {
                                         setStatus("Listening…", true, "listening")
                                     }
                                 },
-                                modifier = Modifier.size(250.dp, 64.dp),
+                                modifier = Modifier.fillMaxWidth().height(64.dp),
                             )
                         }
                     }
