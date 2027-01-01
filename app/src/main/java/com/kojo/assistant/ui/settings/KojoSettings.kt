@@ -518,6 +518,10 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                                 if (installedSpeaker) {
                                     OutlinedButton(
                                         onClick = {
+                                            piperModels.activate(speaker)
+                                            prefs.edit().putString(VoicePreferences.KEY_MODE, VoiceMode.PIPER.name).apply()
+                                            voiceMode = VoiceMode.PIPER
+                                            modelRevision++
                                             engine.speak(
                                                 "Hello. I'm KOJO. This is the ${speaker.label} voice.",
                                                 VoiceSettings(
@@ -537,7 +541,7 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                                             )
                                         },
                                         enabled = outputEnabled && !installRunning,
-                                    ) { Text("Test") }
+                                    ) { Text("Use & test") }
                                 }
                                 if (installedSpeaker && !selectedSpeaker) {
                                     OutlinedButton(
