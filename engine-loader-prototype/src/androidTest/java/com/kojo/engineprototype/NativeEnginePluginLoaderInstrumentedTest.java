@@ -100,6 +100,64 @@ public final class NativeEnginePluginLoaderInstrumentedTest {
     }
 
 
+    @Test
+    public void rejectsDexPayloadTamperedAfterManifestSigning() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        File packageDirectory = preparePackage(context);
+        String abi = selectedAbi();
+        File nativeDirectory = new File(packageDirectory, "lib");
+        nativeDirectory.mkdirs();
+        File nativeLibrary = new File(nativeDirectory, "libfixture.so");
+        copyAsset(context, "engine-fixture/lib-" + abi + ".so", nativeLibrary);
+        File dex = new File(packageDirectory, "plugin.dex");
+
+        NativeEnginePluginLoader.Manifest manifest = new NativeEnginePluginLoader.Manifest(
+                "dex-jni-fixture", "2", "com.kojo.fixture.NativePlugin",
+                KojoEngineApi.VERSION, Collections.singleton(abi), dex.getName(),
+                sha256(dex), "lib",
+                Collections.singletonMap("libfixture.so", sha256(nativeLibrary)));
+        try (java.io.FileOutputStream output = new java.io.FileOutputStream(dex, true)) {
+            output.write(0x42);
+        }
+
+        assertPackageRejected(context, packageDirectory, manifest);
+    }
+
+    @Test
+    public void rejectsNativeLibraryTamperedAfterManifestSigning() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        File packageDirectory = preparePackage(context);
+        String abi = selectedAbi();
+        File nativeDirectory = new File(packageDirectory, "lib");
+        nativeDirectory.mkdirs();
+        File nativeLibrary = new File(nativeDirectory, "libfixture.so");
+        copyAsset(context, "engine-fixture/lib-" + abi + ".so", nativeLibrary);
+        File dex = new File(packageDirectory, "plugin.dex");
+
+        NativeEnginePluginLoader.Manifest manifest = new NativeEnginePluginLoader.Manifest(
+                "dex-jni-fixture", "2", "com.kojo.fixture.NativePlugin",
+                KojoEngineApi.VERSION, Collections.singleton(abi), dex.getName(),
+                sha256(dex), "lib",
+                Collections.singletonMap("libfixture.so", sha256(nativeLibrary)));
+        try (java.io.FileOutputStream output = new java.io.FileOutputStream(nativeLibrary, true)) {
+            output.write(0x42);
+        }
+
+        assertPackageRejected(context, packageDirectory, manifest);
+    }
+
+    private static void assertPackageRejected(
+            Context context,
+            File packageDirectory,
+            NativeEnginePluginLoader.Manifest manifest) throws Exception {
+        try {
+            loadSigned(context, packageDirectory, manifest);
+            fail("A package with a modified executable payload must be rejected.");
+        } catch (IllegalArgumentException expected) {
+            // The signed manifest is valid, but the altered payload no longer matches its hash.
+        }
+    }
+
     private static KojoEnginePlugin loadSigned(
             Context context,
             File packageDirectory,
