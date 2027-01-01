@@ -11,7 +11,7 @@ import org.junit.runner.RunWith;
 
 import java.io.File;
 import java.io.InputStream;
-import java.security.MessageDigest;
+import java.security.MessageDigest;\nimport java.security.KeyPair;\nimport java.security.KeyPairGenerator;\nimport java.security.Signature;
 import java.util.Collections;
 
 import static org.junit.Assert.assertEquals;
@@ -42,7 +42,7 @@ public final class NativeEnginePluginLoaderInstrumentedTest {
                 Collections.singletonMap("libfixture.so", sha256(nativeLibrary))
         );
 
-        KojoEnginePlugin plugin = new NativeEnginePluginLoader(context).load(packageDirectory, manifest);
+        KojoEnginePlugin plugin = loadSigned(context, packageDirectory, manifest);
         assertEquals("dex-jni-fixture", plugin.getEngineId());
         assertTrue("JNI health check must return true through DexClassLoader", plugin.healthCheck());
         KojoEngineSession session = plugin.open(context.getFilesDir(), "fixture.onnx", 1);
@@ -82,7 +82,7 @@ public final class NativeEnginePluginLoaderInstrumentedTest {
                     Collections.singletonMap("libfixture.so", sha256(nativeLibrary))
             );
             try {
-                new NativeEnginePluginLoader(context).load(packageDirectory, manifest);
+                loadSigned(context, packageDirectory, manifest);
                 fail("An unhealthy plugin must not be activated.");
             } catch (IllegalStateException expected) {
                 assertTrue(expected.getMessage().contains("health check failed"));
@@ -92,6 +92,22 @@ public final class NativeEnginePluginLoaderInstrumentedTest {
             System.clearProperty("kojo.fixture.closeMarker");
             marker.delete();
         }
+    }
+
+
+    private static KojoEnginePlugin loadSigned(
+            Context context,
+            File packageDirectory,
+            NativeEnginePluginLoader.Manifest manifest) throws Exception {
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
+        generator.initialize(256);
+        KeyPair publisher = generator.generateKeyPair();
+        Signature signer = Signature.getInstance("SHA256withECDSA");
+        signer.initSign(publisher.getPrivate());
+        signer.update(EnginePackageSignatureVerifier.canonicalBytes(manifest));
+        byte[] detachedSignature = signer.sign();
+        return new NativeEnginePluginLoader(context).loadVerified(
+                packageDirectory, manifest, detachedSignature, publisher.getPublic());
     }
 
     private static File preparePackage(Context context) throws Exception {
