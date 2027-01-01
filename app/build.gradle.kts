@@ -62,6 +62,7 @@ dependencies {
     implementation(project(":core"))
     implementation(project(":platform"))
     implementation(project(":voice"))
+    implementation(project(":engine-loader-prototype"))
     implementation("org.apache.commons:commons-compress:1.27.1")
 
     val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
