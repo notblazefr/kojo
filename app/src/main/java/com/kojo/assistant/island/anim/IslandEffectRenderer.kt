@@ -16,19 +16,21 @@ class IslandEffectRenderer {
     private val measure = PathMeasure()
     private val box = RectF()
     private val last = RectF()
+    private var lastRadius = Float.NaN
 
-    fun draw(c: Canvas, pill: RectF, timeMs: Long, dp: Float, p: IslandPalette, a: IslandAnimation) {
-        if (pill != last) {
+    fun draw(c: Canvas, pill: RectF, timeMs: Long, dp: Float, p: IslandPalette, a: IslandAnimation, radius: Float = pill.height() / 2) {
+        if (pill != last || radius != lastRadius) {
             last.set(pill)
+            lastRadius = radius
             outline.rewind()
-            outline.addRoundRect(pill, pill.height() / 2, pill.height() / 2, Path.Direction.CW)
+            outline.addRoundRect(pill, radius, radius, Path.Direction.CW)
             measure.setPath(outline, false)
         }
         when (a) {
             IslandAnimation.ORBIT_BEAM -> beam(c, timeMs, dp, p)
             IslandAnimation.PLASMA_FLOW -> plasma(c, pill, timeMs, dp, p)
             IslandAnimation.SCANNER -> scanner(c, pill, timeMs, dp, p)
-            IslandAnimation.SONAR -> sonar(c, pill, timeMs, dp, p)
+            IslandAnimation.SONAR -> sonar(c, pill, timeMs, dp, p, radius)
             IslandAnimation.DISCHARGE -> discharge(c, pill, timeMs, dp, p)
             IslandAnimation.STATIC -> {
                 stroke(p.primary, 140, 1.5f * dp)
@@ -104,13 +106,13 @@ class IslandEffectRenderer {
         c.restoreToCount(save)
     }
 
-    private fun sonar(c: Canvas, r: RectF, t: Long, dp: Float, p: IslandPalette) {
+    private fun sonar(c: Canvas, r: RectF, t: Long, dp: Float, p: IslandPalette, radius: Float) {
         for (i in 0..2) {
             val u = (phase(t, 2100) + i / 3f) % 1f
             val grow = u * 9 * dp
             box.set(r.left - grow, r.top - grow, r.right + grow, r.bottom + grow)
             stroke(if (i == 1) p.secondary else p.primary, (200 * (1 - u)).toInt(), 1.5f * dp)
-            c.drawRoundRect(box, box.height() / 2, box.height() / 2, paint)
+            c.drawRoundRect(box, radius + grow, radius + grow, paint)
         }
     }
 
