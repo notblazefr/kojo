@@ -20,13 +20,13 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // Produce one self-contained APK per CPU architecture instead of shipping
-    // every native speech runtime in one oversized universal APK.
+    // KOJO is currently distributed only to its two maintainers' ARM64 Android phones.
+    // Keep the APK focused on arm64-v8a instead of packaging unused CPU architectures.
     splits {
         abi {
             isEnable = true
             reset()
-            include("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+            include("arm64-v8a")
             isUniversalApk = false
         }
     }
