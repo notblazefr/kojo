@@ -1,6 +1,6 @@
 # KOJO BYOK API configuration specification
 
-**Status:** API connection UI, encrypted local storage, backup exclusions, and the OpenAI-compatible connection tester are implemented. The first shared text/voice conversation pipeline is being integrated on `feat/kojo-ai-chat-pipeline`. Natural-language phone-action proposals and native provider protocols remain later steps.
+**Status:** API connection UI, encrypted local storage, backup exclusions, and the OpenAI-compatible connection tester are implemented. The first shared text/voice conversation pipeline is implemented on `feat/kojo-ai-chat-pipeline` and awaiting CI/device validation. Natural-language phone-action proposals and native provider protocols remain later steps.
 
 KOJO is an AI client, not an AI provider. KOJO does not supply models, API credits, subscriptions, provider accounts, or a shared default API. Each user connects an API they obtain and pay for (if applicable) from a provider they choose. KOJO supplies the configuration UI, secure local storage, protocol adapters, request routing, and local safety validation.
 
