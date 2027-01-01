@@ -150,7 +150,7 @@ internal object KojoModelBackupManager {
             val speechValid = File(speechStage, "vosk-model-small-en-in-0.4/am/final.mdl").isFile
             require(qualityDirectories.isNotEmpty() || speakerDirectories.isNotEmpty() || speechValid || hasPiperFiles) {
                 if (hasPiperFiles) {
-                    "Piper import is incomplete. Each supported Lessac folder must contain its matching .onnx file, tokens.txt and espeak-ng-data/."
+                    "Piper import is incomplete. Each supported Piper voice folder must contain its matching .onnx file, tokens.txt and espeak-ng-data/."
                 } else {
                     "No supported Piper or Vosk model was found in this backup."
                 }
