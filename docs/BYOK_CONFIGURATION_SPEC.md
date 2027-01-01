@@ -112,3 +112,26 @@ The test must not trigger phone actions. A provider may not offer a harmless mod
 - No default/shared KOJO API is called.
 - AI can be disabled independently; local commands remain functional.
 - No silent provider/model/paid fallback occurs.
+
+## 9. First chat-pipeline implementation
+
+The first integrated conversation path uses the active connection through a provider adapter:
+- Recognised commands continue through the deterministic local parser and Android executor first.
+- Only unrecognised/free-form messages are sent to the configured AI provider, when the independent AI toggle is enabled.
+- Typed messages and Android/Vosk voice transcripts enter the same handler and share the same temporary conversation context.
+- Conversation context is in memory only, bounded to the latest six messages; it is not restored after the session ends.
+- Requests are kept small: each message is capped, response budget is limited, and the default reply style is concise.
+- The initial adapter supports OpenAI-compatible chat-completions only. The provider-neutral adapter interface is the extension point for native protocols.
+- AI chat cannot execute phone actions in this first slice. The model is explicitly told not to claim it performed actions. A later action-understanding slice must return typed proposals and pass local validation before dispatch.
+- AI is off by default and can be disabled without affecting local/offline commands.
+- Conversational prompts are sent to the user's selected provider but are not copied into KOJO command history; history records only a generic AI-conversation entry.
+
+### Device test checklist
+
+1. With AI disabled, verify flashlight, alarm, volume, app launch, and call commands still use the local parser.
+2. With AI enabled and a valid active compatible endpoint, send a free-form typed question and confirm a short answer appears.
+3. Ask a follow-up question and confirm temporary context is used.
+4. Repeat with Android speech input; the transcript should use the same AI conversation path.
+5. Disable AI and confirm no new provider request is made.
+6. Test an invalid key or exhausted quota; KOJO should show a clear error and must not switch providers.
+7. Reopen KOJO and confirm the AI toggle and API connection persist, while the conversation context does not.
