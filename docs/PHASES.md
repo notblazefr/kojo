@@ -83,7 +83,7 @@ These capabilities share an AI foundation, but they must remain separate from An
 1. Route known supported commands through deterministic local matching first.
 2. Invoke AI only when the request is conversational, unfamiliar, naturally phrased beyond local patterns, or requires interpretation that the local matcher cannot safely resolve.
 3. Do not send a request to AI when a known local command can be handled directly.
-4. If the network, backend, provider, or quota is unavailable, preserve local command functionality and explain that AI features are temporarily unavailable.
+4. If the network, selected provider, optional proxy, or provider quota is unavailable, preserve local command functionality and explain that AI features are temporarily unavailable.
 
 ### 3.3 — Conversational engine
 1. Support general questions and natural back-and-forth conversation through both voice and typed text input.
@@ -110,10 +110,10 @@ These capabilities share an AI foundation, but they must remain separate from An
 5. Defer broad autonomous planning, arbitrary app interaction, and user-authored routines.
 
 ### 3.6 — Reliability, privacy, and safety
-1. Set request timeouts, bounded retries, response-size limits, per-user/session usage limits, and a hard backend spending ceiling. Do not retry quota/authentication failures in a loop.
+1. Set request timeouts, bounded retries, response-size limits, and configurable app-level request/token limits. Never retry quota/authentication failures in a loop or silently change to a paid route.
 2. Do not make unnecessary AI calls for commands already handled locally or for deterministic status confirmations.
-3. Handle malformed output, provider errors, rate limits, network loss, and backend failure without crashing or blocking local commands.
-4. Minimize data sent to the backend; do not send raw microphone audio when a transcript is sufficient.
+3. Handle malformed output, provider errors, rate limits, network loss, and optional proxy failure without crashing or blocking local commands.
+4. Minimize data sent to the selected provider; do not send raw microphone audio when a transcript is sufficient.
 5. Do not log raw audio, credentials, or sensitive transcripts by default. Define retention and deletion behavior before production use.
 6. Test prompt injection, attempts to override system policy, unsupported actions, invalid parameters, ambiguous contacts, emergency-number rejection, and requests involving device unlock credentials.
 7. Treat model output and external content as untrusted data. Never let model text redefine the action catalog or safety policy.
@@ -122,12 +122,12 @@ These capabilities share an AI foundation, but they must remain separate from An
 1. Build a repeatable evaluation set covering conversation, Indian English phrasing/transcripts, paraphrased commands, ambiguity, multi-step requests, unsupported actions, and adversarial inputs.
 2. Compare providers on intent/action accuracy, structured-output validity, clarification quality, conversation quality, latency, reliability, cost, privacy, and operational complexity.
 3. Record benchmark results and select a provider only after reviewing the evidence.
-4. Integrate the selected adapter behind the provider-neutral interface and secure backend.
+4. Integrate the generic OpenAI-compatible adapter and prioritised native adapters behind the provider-neutral interface; test direct BYOK and any optional proxy path.
 5. Run automated tests and GitHub Actions builds, then test the resulting APK on the Android 12 device.
 
 **Phase 3 exit criteria:** conversational AI and natural-language command interpretation both work; provider credentials are protected outside the APK; local commands still work offline; AI proposals cannot bypass the local validator/dispatcher; ambiguity and unsupported actions are handled safely; failure and usage limits are tested; and device acceptance evidence is recorded.
 
-**Implementation gate:** do not begin provider integration until the current voice/UI baseline is stabilised and the backend/credential strategy is agreed. Documentation and provider research can proceed independently.
+**Implementation gate:** do not begin provider integration until the current voice/UI baseline is stabilised and the BYOK credential, provider-adapter, and privacy strategy is agreed. Documentation and compatibility research can proceed independently.
 
 ## Phase 4 — Accessibility Service
 **Status: Deferred / not started.**
