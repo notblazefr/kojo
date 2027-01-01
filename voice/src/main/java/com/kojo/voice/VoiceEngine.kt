@@ -1,15 +1,7 @@
 package com.kojo.voice
 
 import android.content.Context
-import android.media.AudioFocusRequest
-import android.media.AudioManager
-import android.media.AudioAttributes
-import android.media.AudioFormat
-import android.media.AudioTrack
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import java.util.ArrayDeque
-import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -19,18 +11,17 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 enum class VoicePlaybackState { IDLE, PROCESSING, SPEAKING, PAUSED, ERROR }
-enum class VoiceProvider { PIPER, ANDROID }
-enum class VoiceMode { DEVICE, PIPER }
+enum class VoiceProvider { PIPER }
+enum class VoiceMode { PIPER }
 
 object HybridProviderPolicy {
-    fun choose(mode: VoiceMode, piperAvailable: Boolean): VoiceProvider =
-        if (mode == VoiceMode.PIPER && piperAvailable) VoiceProvider.PIPER else VoiceProvider.ANDROID
+    fun choose(piperAvailable: Boolean): VoiceProvider = VoiceProvider.PIPER
 }
 
 data class VoiceSettings(
     val enabled: Boolean = true,
     val autoSpeak: Boolean = true,
-    val voiceMode: VoiceMode = VoiceMode.DEVICE,
+    val voiceMode: VoiceMode = VoiceMode.PIPER,
     val speechRate: Float = 1f,
     val pitch: Float = 1f,
 )
@@ -65,143 +56,6 @@ interface CloudSpeechBackend {
 
 data class CloudAudio(val pcm16: ByteArray, val sampleRateHz: Int)
 
-class AndroidTtsProvider(context: Context) : SpeechOutputProvider {
-    override val provider = VoiceProvider.ANDROID
-    @Volatile private var engine: TextToSpeech? = null
-    @Volatile private var ready = false
-    @Volatile private var initFailed = false
-    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-    private var focusRequest: AudioFocusRequest? = null
-    @Volatile private var activePending: Pending? = null
-    private data class Pending(
-        val request: SpeechRequest,
-        val started: () -> Unit,
-        val finished: () -> Unit,
-        val error: (Throwable) -> Unit,
-    )
-    @Volatile private var pending: Pending? = null
-
-    init {
-        engine = TextToSpeech(context.applicationContext) { result ->
-            val tts = engine ?: return@TextToSpeech
-            if (result == TextToSpeech.SUCCESS) {
-                val preferred = tts.setLanguage(Locale("en", "IN"))
-                val language = if (
-                    preferred == TextToSpeech.LANG_MISSING_DATA ||
-                    preferred == TextToSpeech.LANG_NOT_SUPPORTED
-                ) tts.setLanguage(Locale.US) else preferred
-                ready = language != TextToSpeech.LANG_MISSING_DATA &&
-                    language != TextToSpeech.LANG_NOT_SUPPORTED
-                if (!ready) initFailed = true
-            } else {
-                initFailed = true
-            }
-            val waiting = pending
-            pending = null
-            if (waiting != null) {
-                if (ready) speakReady(waiting) else waiting.error(
-                    IllegalStateException("Android English (India) voice data is unavailable or failed to initialise.")
-                )
-            }
-        }
-    }
-
-    override fun isAvailable(): Boolean = engine != null && !initFailed
-
-    override fun speak(
-        request: SpeechRequest,
-        onStarted: () -> Unit,
-        onFinished: () -> Unit,
-        onError: (Throwable) -> Unit,
-    ) {
-        val waiting = Pending(request, onStarted, onFinished, onError)
-        if (ready) speakReady(waiting)
-        else if (engine != null && !initFailed) pending = waiting
-        else onError(IllegalStateException("Android TextToSpeech is unavailable. Check installed voice data."))
-    }
-
-    private fun speakReady(waiting: Pending) {
-        val tts = engine
-        if (tts == null || !ready) {
-            waiting.error(IllegalStateException("Android TextToSpeech is not ready."))
-            return
-        }
-        val attributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ASSISTANT)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-            .build()
-        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-            .setAudioAttributes(attributes)
-            .setOnAudioFocusChangeListener { change ->
-                if (change == AudioManager.AUDIOFOCUS_LOSS ||
-                    change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
-                ) {
-                    val interrupted = activePending
-                    activePending = null
-                    engine?.stop()
-                    abandonAudioFocus()
-                    interrupted?.error(IllegalStateException("Speech was interrupted by another audio session."))
-                }
-            }
-            .setAcceptsDelayedFocusGain(false)
-            .build()
-        focusRequest = request
-        if (audioManager.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-            waiting.error(IllegalStateException("Audio focus is currently unavailable."))
-            return
-        }
-        activePending = waiting
-        tts.setSpeechRate(waiting.request.speechRate.coerceIn(0.7f, 1.3f))
-        tts.setPitch(waiting.request.pitch.coerceIn(0.8f, 1.2f))
-        val id = UUID.randomUUID().toString()
-        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) { waiting.started() }
-            override fun onDone(utteranceId: String?) {
-                activePending = null
-                abandonAudioFocus()
-                waiting.finished()
-            }
-            @Deprecated("Deprecated by Android")
-            override fun onError(utteranceId: String?) {
-                activePending = null
-                abandonAudioFocus()
-                waiting.error(IllegalStateException("Android speech synthesis failed."))
-            }
-            override fun onError(utteranceId: String?, errorCode: Int) {
-                activePending = null
-                abandonAudioFocus()
-                waiting.error(IllegalStateException("Android speech synthesis failed (error $errorCode)."))
-            }
-        })
-        if (tts.speak(waiting.request.text, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.ERROR) {
-            activePending = null
-            abandonAudioFocus()
-            waiting.error(IllegalStateException("Android rejected the speech request."))
-        }
-    }
-
-    private fun abandonAudioFocus() {
-        focusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
-        focusRequest = null
-    }
-
-    override fun stop() {
-        pending = null
-        activePending = null
-        engine?.stop()
-        abandonAudioFocus()
-    }
-
-    override fun close() {
-        ready = false
-        pending = null
-        engine?.stop()
-        engine?.shutdown()
-        engine = null
-        abandonAudioFocus()
-    }
-}
-
 /**
  * Serial playback controller. Pause stops the current utterance and resumes from
  * the beginning of its current sentence; Android TTS does not expose a portable
@@ -209,7 +63,6 @@ class AndroidTtsProvider(context: Context) : SpeechOutputProvider {
  */
 class KojoVoiceEngine(context: Context) : AutoCloseable {
     private val piper = PiperTtsProvider(context)
-    private val android = AndroidTtsProvider(context)
     private val queue = SpeechRequestQueue()
     private var current: SpeechRequest? = null
     private var paused = false
@@ -238,7 +91,6 @@ class KojoVoiceEngine(context: Context) : AutoCloseable {
         if (replaceQueue) {
             generation++
             piper.stop()
-            android.stop()
             queue.clear()
             current = null
             paused = false
@@ -256,7 +108,6 @@ class KojoVoiceEngine(context: Context) : AutoCloseable {
         current = null
         generation++
         piper.stop()
-        android.stop()
         stateCallback(VoicePlaybackState.PAUSED)
     }
 
@@ -286,9 +137,8 @@ class KojoVoiceEngine(context: Context) : AutoCloseable {
         }
         current = next
         val token = generation
-        when (HybridProviderPolicy.choose(settings.voiceMode, piper.isAvailable())) {
+        when (HybridProviderPolicy.choose(piper.isAvailable())) {
             VoiceProvider.PIPER -> usePiper(next, token)
-            VoiceProvider.ANDROID -> useAndroid(next, token)
         }
     }
 
@@ -304,30 +154,13 @@ class KojoVoiceEngine(context: Context) : AutoCloseable {
                 }
             },
             onFinished = { finishCurrent(VoicePlaybackState.IDLE, token) },
-            onError = {
+            onError = { error ->
                 if (token == generation) {
-                    // A failed installed model falls back automatically for this utterance.
-                    activeProvider = VoiceProvider.ANDROID
-                    providerCallback(VoiceProvider.ANDROID)
-                    useAndroid(request, token)
+                    activeProvider = null
+                    stateCallback(VoicePlaybackState.ERROR)
+                    finishCurrent(VoicePlaybackState.ERROR, token)
                 }
             },
-        )
-    }
-
-    private fun useAndroid(request: SpeechRequest, token: Int) {
-        if (token != generation) return
-        android.speak(
-            request,
-            onStarted = {
-                if (token == generation) {
-                    activeProvider = VoiceProvider.ANDROID
-                    providerCallback(VoiceProvider.ANDROID)
-                    stateCallback(VoicePlaybackState.SPEAKING)
-                }
-            },
-            onFinished = { finishCurrent(VoicePlaybackState.IDLE, token) },
-            onError = { finishCurrent(VoicePlaybackState.ERROR, token) },
         )
     }
 
@@ -347,7 +180,6 @@ class KojoVoiceEngine(context: Context) : AutoCloseable {
     override fun close() {
         stop()
         piper.close()
-        android.close()
     }
 }
 
