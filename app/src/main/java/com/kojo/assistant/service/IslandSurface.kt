@@ -28,7 +28,7 @@ class IslandSurface(context: Context) : FrameLayout(context) {
     private val surfacePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val clipPath = Path()
     private val surfaceRect = RectF()
-    private val collapsedHeight = dp(60)
+    private val collapsedHeight = dp(56)
 
     var expandedHeight: Int = collapsedHeight
         private set
