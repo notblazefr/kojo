@@ -576,16 +576,17 @@ class KojoOverlayService : Service() {
         if (screenLocked || message.isBlank() || !android.provider.Settings.canDrawOverlays(this)) return
         var view = island
         if (view == null) {
-            view = KojoIslandView(this)
-            view.isClickable = true
-            view.isFocusable = true
-            view.contentDescription = "KOJO command status. Tap to expand task controls."
-            view.setOnClickListener { toggleIslandMenu() }
+            val newView = KojoIslandView(this)
+            newView.isClickable = true
+            newView.isFocusable = true
+            newView.contentDescription = "KOJO command status. Tap to expand task controls."
+            newView.setOnClickListener { toggleIslandMenu() }
+            view = newView
             val root = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 clipChildren = false
                 clipToPadding = false
-                addView(view, LinearLayout.LayoutParams(
+                addView(newView, LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, dp(80),
                 ))
             }
