@@ -11,11 +11,13 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 enum class VoicePlaybackState { IDLE, PROCESSING, SPEAKING, PAUSED, ERROR }
-enum class VoiceProvider { PIPER }
-enum class VoiceMode { PIPER }
+enum class VoiceProvider { PIPER, ANDROID_TTS }
+enum class VoiceMode { PIPER, ANDROID_TTS }
 
 object HybridProviderPolicy {
-    fun choose(): VoiceProvider = VoiceProvider.PIPER
+    fun choose(mode: VoiceMode, piperAvailable: Boolean): VoiceProvider =
+        if (mode == VoiceMode.PIPER && piperAvailable) VoiceProvider.PIPER
+        else VoiceProvider.ANDROID_TTS
 }
 
 data class VoiceSettings(
@@ -63,6 +65,7 @@ data class CloudAudio(val pcm16: ByteArray, val sampleRateHz: Int)
  */
 class KojoVoiceEngine(context: Context) : AutoCloseable {
     private val piper = PiperTtsProvider(context)
+    private val androidTts = AndroidTtsProvider(context)
     private val queue = SpeechRequestQueue()
     private var current: SpeechRequest? = null
     private var paused = false
@@ -127,6 +130,7 @@ class KojoVoiceEngine(context: Context) : AutoCloseable {
         queue.clear()
         current = null
         piper.stop()
+        androidTts.stop()
         stateCallback(VoicePlaybackState.IDLE)
     }
 
@@ -139,8 +143,14 @@ class KojoVoiceEngine(context: Context) : AutoCloseable {
         }
         current = next
         val token = generation
-        when (HybridProviderPolicy.choose()) {
+        when (HybridProviderPolicy.choose(settings.voiceMode, piper.isAvailable())) {
             VoiceProvider.PIPER -> usePiper(next, token)
+            VoiceProvider.ANDROID_TTS -> {
+                if (settings.voiceMode == VoiceMode.PIPER) {
+                    lastError = "Piper is unavailable; using Android TTS for this request."
+                }
+                useAndroidTts(next, token)
+            }
         }
     }
 
@@ -159,13 +169,46 @@ class KojoVoiceEngine(context: Context) : AutoCloseable {
             onError = { error ->
                 if (token == generation) {
                     activeProvider = null
-                    lastError = error.message ?: "Piper speech synthesis failed."
+                    lastError = "Piper failed: ${error.message ?: "speech synthesis error"}. Trying Android TTS."
+                    useAndroidTts(request, token)
+                }
+            },
+        )
+    }
+
+    private fun useAndroidTts(request: SpeechRequest, token: Int) {
+        if (token != generation) return
+        if (!androidTts.isAvailable()) {
+            val error = IllegalStateException(
+                androidTtsErrorMessage() ?: "Android TTS is not available on this device."
+            )
+            lastError = error.message
+            stateCallback(VoicePlaybackState.ERROR)
+            finishCurrent(VoicePlaybackState.ERROR, token)
+            return
+        }
+        androidTts.speak(
+            request,
+            onStarted = {
+                if (token == generation) {
+                    activeProvider = VoiceProvider.ANDROID_TTS
+                    providerCallback(VoiceProvider.ANDROID_TTS)
+                    stateCallback(VoicePlaybackState.SPEAKING)
+                }
+            },
+            onFinished = { finishCurrent(VoicePlaybackState.IDLE, token) },
+            onError = { error ->
+                if (token == generation) {
+                    activeProvider = null
+                    lastError = listOfNotNull(lastError, "Android TTS failed: ${error.message}").joinToString(" ")
                     stateCallback(VoicePlaybackState.ERROR)
                     finishCurrent(VoicePlaybackState.ERROR, token)
                 }
             },
         )
     }
+
+    private fun androidTtsErrorMessage(): String? = null
 
     @Synchronized
     private fun finishCurrent(result: VoicePlaybackState, token: Int) {
@@ -183,6 +226,7 @@ class KojoVoiceEngine(context: Context) : AutoCloseable {
     override fun close() {
         stop()
         piper.close()
+        androidTts.close()
     }
 }
 
