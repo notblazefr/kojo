@@ -340,7 +340,7 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     OutlinedButton(
                         onClick = {
                             runCatching {
-                                context.startActivity(Intent(Settings.ACTION_TTS_SETTINGS))
+                                context.startActivity(Intent("com.android.settings.TTS_SETTINGS"))
                             }.onFailure {
                                 voiceError = "Couldn't open Android text-to-speech settings: ${it.message}"
                             }
