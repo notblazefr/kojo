@@ -237,10 +237,20 @@ fun CommandScreen(
     }
 
     fun execute(command: KojoCommand, closeOnSuccess: Boolean = false) {
+        val openingApp = command as? KojoCommand.OpenApp
+        if (openingApp != null) {
+            val acknowledgement = "Opening ${openingApp.appName}"
+            status = acknowledgement
+            displayedStatus = acknowledgement
+            val voiceSettings = VoicePreferences.read(voicePreferences)
+            if (voiceSettings.enabled && voiceSettings.autoSpeak) playResponse(acknowledgement)
+        }
         when (val result = executor.execute(command)) {
             CommandResult.Success -> {
                 CommandHistory.record(context, transcript.ifBlank { command.toString() }, "Completed")
-                status = "Command completed."
+                // Keep the specific launch acknowledgement; a generic completion message
+                // would immediately interrupt it and produce unrelated duplicate speech.
+                if (openingApp == null) status = "Command completed."
                 if (closeOnSuccess) onBack()
             }
             is CommandResult.NeedsClarification -> {
@@ -269,7 +279,7 @@ fun CommandScreen(
         val transient = response.isBlank() || listOf(
             "Type a command", "Listening", "Processing", "Starting", "Loading",
             "Speaking", "Speech paused", "Ready for your next", "Allow microphone",
-            "Download the Vosk", "I didn't hear a command",
+            "Download the Vosk", "I didn't hear a command", "Opening",
         ).any { response.startsWith(it, ignoreCase = true) }
         val settings = VoicePreferences.read(voicePreferences)
         autoSpeakEnabled = settings.autoSpeak
