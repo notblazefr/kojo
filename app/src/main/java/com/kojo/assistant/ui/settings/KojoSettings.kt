@@ -203,7 +203,14 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                         val stop = PiperInstaller.observe { state ->
                             mainHandler.post {
                                 install = state
-                                if (state.stage == InstallStage.COMPLETED) modelRevision++
+                                if (state.stage == InstallStage.COMPLETED) {
+                                    modelRevision++
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        "${state.quality?.label ?: "Piper"} voice installed and activated.",
+                                        android.widget.Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
                             }
                         }
                         onDispose { stop() }
@@ -253,6 +260,9 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                                     PiperImportStatus.update(
                                         ModelImportState(false, message, message.contains("failed", ignoreCase = true)),
                                     )
+                                    if (!message.contains("failed", ignoreCase = true)) {
+                                        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+                                    }
                                 }
                             }.start()
                         }
