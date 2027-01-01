@@ -848,6 +848,32 @@ class KojoOverlayService : Service() {
     }
 
     private fun resizeExpandedIsland() {
+        try {
+            resizeExpandedIslandSafely()
+        } catch (error: RuntimeException) {
+            android.util.Log.e("KojoOverlayService", "Island menu resize failed; collapsing the panel.", error)
+            menuAnimator?.cancel()
+            menuAnimator = null
+            menuExpandedIsland = false
+            islandMenu?.let { panel -> runCatching { islandRoot?.removeView(panel) } }
+            islandMenu = null
+            taskBriefView = null
+            taskStatusView = null
+            pauseTaskButton = null
+            islandRoot?.let { root ->
+                runCatching {
+                    root.progress = 0f
+                    root.setExpandedHeight(dp(56))
+                    islandParams?.let { params ->
+                        params.height = dp(56)
+                        windowManager.updateViewLayout(root, params)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun resizeExpandedIslandSafely() {
         if (!menuExpandedIsland) return
         val root = islandRoot ?: return
         val params = islandParams ?: return
