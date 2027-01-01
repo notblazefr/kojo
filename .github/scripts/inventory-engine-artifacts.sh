@@ -61,4 +61,28 @@ done
   done
 } >> "$OUT/inventory.txt"
 
+# Inspect ELF DT_NEEDED entries using the Android NDK toolchain.
+READELF="$(find "${ANDROID_HOME:-$HOME/Android/Sdk}/ndk" -type f -name llvm-readelf 2>/dev/null | sort | tail -n 1)"
+if [ -z "$READELF" ]; then
+  echo "Android NDK llvm-readelf was not found; cannot verify native dependency closure." >&2
+  exit 1
+fi
+{
+  echo
+  echo "== ELF dynamic dependencies (DT_NEEDED) =="
+  for ARTIFACT in "$SHERPA" "${PIPER_FILES[@]}"; do
+    while IFS= read -r ENTRY; do
+      [[ "$ENTRY" == *.so ]] || continue
+      TMP_ELF="$(mktemp -d)"
+      unzip -q "$ARTIFACT" "$ENTRY" -d "$TMP_ELF"
+      ELF="$TMP_ELF/$ENTRY"
+      if [ -s "$ELF" ]; then
+        echo "-- $(basename "$ARTIFACT"):$ENTRY"
+        "$READELF" -d "$ELF" | grep -E 'NEEDED|SONAME' || true
+      fi
+      rm -rf "$TMP_ELF"
+    done < <(unzip -Z1 "$ARTIFACT")
+  done
+} >> "$OUT/inventory.txt"
+
 echo "Inventory written to $OUT/inventory.txt"
