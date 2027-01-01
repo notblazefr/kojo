@@ -56,7 +56,7 @@ tasks.register("exportEngineFixture") {
         check(d8Jar.isFile) { "D8 not found at $d8Jar" }
         val androidJar = File(android.sdkDirectory, "platforms/android-37.1/android.jar")
         val d8Arguments = mutableListOf("--min-api", "29", "--lib", androidJar.absolutePath)
-        configurations.getByName("compileClasspath").files.forEach { dependency ->
+        configurations.getByName("debugCompileClasspath").files.forEach { dependency ->
             d8Arguments += listOf("--classpath", dependency.absolutePath)
         }
         d8Arguments += listOf("--output", dexOutput.absolutePath, classesJar.absolutePath)
