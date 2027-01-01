@@ -48,7 +48,7 @@ import com.kojo.assistant.ui.v2.*
 private enum class Section(val title: String, val parent: String?) {
     HUB("Settings", null), CUSTOM("Customisation", "HUB"), THEMES("Themes", "CUSTOM"),
     ORB("Orb", "CUSTOM"), BUTTON("Floating button type", "CUSTOM"), ISLAND("Island animation", "CUSTOM"), ASSISTANT("Assistant", "HUB"),
-    GENERAL("General", "HUB"), VOICE("Voice", "ASSISTANT"), ABOUT("About KOJO", "HUB")
+    AI_PROVIDERS("AI Providers", "HUB"), GENERAL("General", "HUB"), VOICE("Voice", "ASSISTANT"), ABOUT("About KOJO", "HUB")
 }
 
 @Composable
@@ -73,6 +73,7 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                 Section.HUB -> {
                     Link("Customisation", "Themes, orb, island and motion") { section = Section.CUSTOM }
                     Link("Assistant", "Voice, speech engines, floating button") { section = Section.ASSISTANT }
+                    Link("AI Providers", "Connect your own API key, endpoint, and model") { section = Section.AI_PROVIDERS }
                     Link("Permissions", "Microphone, overlay, contacts, phone", onOpenPermissions)
                     Link("General", "Notifications and app settings") { section = Section.GENERAL }
                     Link("About KOJO", "Version and credits") { section = Section.ABOUT }
@@ -668,6 +669,7 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Test voice") }
                 }
+                Section.AI_PROVIDERS -> AiProviderSettings()
                 Section.GENERAL -> {
                     Link("Notifications", "Open Android notification settings") {
                         context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
