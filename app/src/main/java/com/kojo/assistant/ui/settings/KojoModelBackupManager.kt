@@ -71,15 +71,14 @@ internal object KojoModelBackupManager {
                             entryCount++
                             require(entryCount <= MAX_ENTRIES) { "Backup contains too many files." }
                             val name = entry.name.replace('\\', '/')
-                            require(!name.startsWith("/") && !name.split('/').any { it == ".." }) { "Backup contains an unsafe file path." }
+                            requireSafeArchiveName(name, "Backup contains an unsafe file path.")
                             if (name == MANIFEST) { hasManifest = true; zip.closeEntry(); continue }
                             val rootName = name.substringBefore('/')
                             require(rootName == PIPER_ROOT || rootName == SPEECH_ROOT) { "This ZIP is not a KOJO model backup." }
                             val relative = name.substringAfter('/', "")
                             if (relative.isNotBlank() && !entry.isDirectory) {
                                 val root = if (rootName == PIPER_ROOT) piperStage else speechStage
-                                val target = File(root, relative)
-                                require(target.canonicalPath.startsWith(root.canonicalPath + File.separator)) { "Backup contains an unsafe file path." }
+                                val target = safeChild(root, relative, "Backup contains an unsafe file path.")
                                 target.parentFile?.mkdirs()
                                 target.outputStream().buffered().use { zip.copyTo(it) }
                                 importedFiles++
@@ -97,7 +96,7 @@ internal object KojoModelBackupManager {
                             entryCount++
                             require(entryCount <= MAX_ENTRIES) { "Model archive contains too many files." }
                             val name = entry.name.replace('\\', '/')
-                            require(!name.startsWith("/") && !name.split('/').any { it == ".." }) { "Archive contains an unsafe file path." }
+                            requireSafeArchiveName(name, "Archive contains an unsafe file path.")
                             if (!entry.isDirectory) {
                                 val parts = name.split('/').filter { it.isNotBlank() }
                                 val piperIndex = parts.indexOfFirst { it.startsWith("vits-piper-en_US-lessac-") }
@@ -106,8 +105,7 @@ internal object KojoModelBackupManager {
                                 }
                                 val root = piperStage
                                 val relative = parts.drop(piperIndex).joinToString("/")
-                                val target = File(root, relative)
-                                require(target.canonicalPath.startsWith(root.canonicalPath + File.separator)) { "Archive contains an unsafe file path." }
+                                val target = safeChild(root, relative, "Archive contains an unsafe file path.")
                                 target.parentFile?.mkdirs()
                                 target.outputStream().buffered().use { tar.copyTo(it) }
                                 importedFiles++
@@ -148,6 +146,22 @@ internal object KojoModelBackupManager {
         } finally {
             stagingRoot.deleteRecursively()
         }
+    }
+
+    /** Normalize harmless redundant path segments while rejecting traversal and absolute paths. */
+    private fun requireSafeArchiveName(name: String, errorMessage: String) {
+        require(name.isNotBlank() && !name.startsWith("/")) { errorMessage }
+        require(!name.contains(0.toChar()) && !name.split('/').any { it == ".." }) { errorMessage }
+        require(!Regex("^[A-Za-z]:").containsMatchIn(name)) { errorMessage }
+    }
+
+    private fun safeChild(root: File, relativePath: String, errorMessage: String): File {
+        val parts = relativePath.split('/').filter { it.isNotBlank() && it != "." }
+        require(parts.isNotEmpty() && parts.none { it == ".." || it.contains(0.toChar()) }) { errorMessage }
+        val canonicalRoot = root.canonicalFile
+        val target = File(canonicalRoot, parts.joinToString("/")).canonicalFile
+        require(target.path.startsWith(canonicalRoot.path + File.separator)) { errorMessage }
+        return target
     }
 
     private fun replaceDirectory(staged: File, destination: File) {
