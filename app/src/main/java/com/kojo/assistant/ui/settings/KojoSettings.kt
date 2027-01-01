@@ -373,7 +373,7 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     HorizontalDivider()
                     Text("Piper voice models", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Download a neural voice directly into KOJO. It works offline and is selected automatically after installation. Only one quality is needed.",
+                        "Download a neural voice directly into KOJO. You can keep multiple speakers installed and switch between them; Low, Medium and High Lessac models remain available above.",
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
