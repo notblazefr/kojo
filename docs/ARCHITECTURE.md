@@ -111,11 +111,15 @@ For an ACTION response:
 
 For a multi-step proposal, validate every step and the sequence before execution. Reject the full sequence if it contains an unsupported or disallowed step unless a future explicitly designed partial-execution policy is approved.
 
-### Provider and backend boundary
+### Provider and API configuration boundary
 
-Keep provider-specific code behind a provider-neutral interface. The Android app should communicate with KOJO's authenticated backend rather than carrying a long-lived provider secret. The backend is responsible for provider credentials, provider selection, rate limits, abuse controls, and aggregate usage accounting. Cloudflare Workers is the provisional first prototype target, subject to security and operational validation; keep the interface portable. The backend must not become an alternate path to Android execution: it returns data to the app, and the app performs local validation and dispatch.
+Keep provider-specific request/response formats behind a provider-neutral adapter interface. Phase 3 uses a **Bring Your Own API (BYOK)** model: users can add and switch their own provider configuration, including provider preset, API endpoint/base URL, API key, and model ID. Provide presets for popular services (including NVIDIA NIM, OpenRouter, Gemini, Groq, and Mistral where supported) plus a custom OpenAI-compatible endpoint option. Support native provider formats through separate adapters when practical; do not claim every API is compatible merely because it accepts HTTP requests. Document supported protocols and required fields.
 
-The provider is not selected yet. Gemini, Mistral, Groq, and Claude are benchmark candidates, not permanent architectural dependencies. Re-evaluate current model capabilities and terms before implementation.
+Connect directly from the Android app to the user-selected provider by default. Store user-supplied API keys encrypted using Android Keystore-backed protection; never place keys in source code, APK resources, logs, analytics, backups, or crash reports. Mask keys in the UI and provide test-connection, edit, and delete controls. Explain that direct BYOK sends requests to the configured provider and that the provider's own terms, retention, and billing apply. Users are responsible for any charges associated with their keys; KOJO must not silently change endpoints, models, or billing routes. Direct client keys can still be exposed on a compromised/rooted device or during runtime, so disclose this limitation.
+
+A user may optionally configure a trusted proxy/relay for providers or deployments that require one. A KOJO-hosted proxy is not mandatory for BYOK and must never substitute KOJO-owned credentials without explicit user choice. The proxy must not become an alternate path to Android execution: it returns data to the app, and the app performs local validation and dispatch.
+
+Keep presets and adapters versioned and provider-neutral. Recheck model availability, authentication, structured-output support, API compatibility, rate limits, privacy terms, and pricing before implementation. The user remains in control of endpoint and model selection.
 
 ### Conversation context and privacy
 
