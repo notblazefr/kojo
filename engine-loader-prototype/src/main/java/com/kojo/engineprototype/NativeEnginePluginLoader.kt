@@ -62,6 +62,9 @@ class NativeEnginePluginLoader(context: Context) {
         )
         val pluginClass = loader.loadClass(manifest.entryPoint)
             .asSubclass(KojoEnginePlugin::class.java)
+        require(pluginClass.classLoader === loader) {
+            "Engine entry point must be defined by the package DEX, not the host class loader."
+        }
         val plugin = pluginClass.getDeclaredConstructor().newInstance()
         require(plugin.hostApiVersion == KojoEngineApi.VERSION) {
             "Loaded engine reports an incompatible host API."
