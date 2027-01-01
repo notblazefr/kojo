@@ -7,7 +7,7 @@ This directory is KOJO's **planning workspace and project handbook**. It is the 
 - [Project plan](PROJECT_PLAN.md) — vision, scope, non-goals, and success criteria.
 - [Phases](PHASES.md) — ordered roadmap, dependencies, steps, and exit criteria.
 - [Architecture](ARCHITECTURE.md) — intended components and their boundaries.
-- [AI provider evaluation](AI_PROVIDER_EVALUATION.md) — provider benchmark, backend plan, request contract, privacy, and implementation gates.
+- [AI provider evaluation](AI_PROVIDER_EVALUATION.md) — provider presets, BYOK/custom endpoint setup, compatibility, privacy, and implementation gates.
 - [Development guide](DEVELOPMENT.md) — workflow, coding rules, testing, and security.
 - [Decision log](DECISIONS.md) — agreed decisions and open technical questions.
 
@@ -37,7 +37,7 @@ This directory is KOJO's **planning workspace and project handbook**. It is the 
 - Native command and offline speech capabilities: **Implemented; device verification is ongoing**
 - Overlay, Dynamic Island, settings, and voice output: **Implemented in the current development baseline; device verification is ongoing**
 - Phase 3 AI blueprint: **Specified on a separate documentation branch; no AI integration has started**
-- AI API integration: **Planned; provider and secure backend strategy remain open**
+- AI API integration: **Planned; BYOK-first provider adapters and custom endpoint support specified**
 - Accessibility Service: **Deferred; requires a separate opt-in design and implementation phase**
 - Offline command guide: **Present on the primary-work line; integration into the newest build baseline remains outstanding**
 
