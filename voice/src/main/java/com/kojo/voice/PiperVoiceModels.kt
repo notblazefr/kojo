@@ -118,9 +118,11 @@ class PiperVoiceModelManager(context: Context) {
     fun selectedSpeaker(): PiperSpeaker? =
         preferences.getString(KEY_SELECTED_SPEAKER, null)?.let { id ->
             PiperSpeaker.entries.firstOrNull { it.slug == id && installed(it) }
-        } ?: if (preferences.getString(KEY_SELECTED_SPEAKER, null) == null) {
-            // Existing Lessac installations remain the default after upgrading.
-            selectedQuality()?.let { PiperSpeaker.LESSAC }
+        } ?: if (preferences.getString(KEY_SELECTED_SPEAKER, null) == null &&
+            selectedQuality() == PiperVoiceQuality.MEDIUM
+        ) {
+            // Existing Lessac medium installations remain the default after upgrading.
+            PiperSpeaker.LESSAC
         } else null
 
     fun activate(speaker: PiperSpeaker): Boolean {
