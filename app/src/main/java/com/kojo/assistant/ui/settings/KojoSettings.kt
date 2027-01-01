@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.kojo.assistant.SpeechEngineTestActivity
+import com.kojo.assistant.island.anim.IslandAnimation
+import com.kojo.assistant.service.KojoIslandView
 import com.kojo.assistant.ui.navigation.KojoBottomBar
 import com.kojo.assistant.ui.navigation.KojoTab
 import com.kojo.assistant.ui.theme.*
@@ -32,8 +34,8 @@ import com.kojo.assistant.ui.v2.*
 
 private enum class Section(val title: String, val parent: String?) {
     HUB("Settings", null), CUSTOM("Customisation", "HUB"), THEMES("Themes", "CUSTOM"),
-    ORB("Orb", "CUSTOM"), BUTTON("Floating button type", "CUSTOM"), ASSISTANT("Assistant", "HUB"),
-    GENERAL("General", "HUB"), ABOUT("About KOJO", "HUB")
+    ORB("Orb", "CUSTOM"), BUTTON("Floating button type", "CUSTOM"), ISLAND("Island animation", "CUSTOM"),
+    ASSISTANT("Assistant", "HUB"), GENERAL("General", "HUB"), ABOUT("About KOJO", "HUB")
 }
 
 @Composable
@@ -56,7 +58,7 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
             Text(section.title, fontSize = 30.sp)
             when (section) {
                 Section.HUB -> {
-                    Link("Customisation", "Themes, orb and motion") { section = Section.CUSTOM }
+                    Link("Customisation", "Themes, orb, island and motion") { section = Section.CUSTOM }
                     Link("Assistant", "Voice, speech engines, floating button") { section = Section.ASSISTANT }
                     Link("Permissions", "Microphone, overlay, contacts, phone", onOpenPermissions)
                     Link("General", "Notifications and app settings") { section = Section.GENERAL }
@@ -67,6 +69,10 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     Link("Orb", rememberOrbStyle().title) { section = Section.ORB }
                     val buttonType = remember(version) { FloatingButtonType.current(context) }
                     Link("Floating button type", buttonType.title) { section = Section.BUTTON }
+                    val island = remember(version) {
+                        IslandAnimation.fromStored(prefs.getString(IslandAnimation.KEY, null))
+                    }
+                    Link("Island animation", island.title) { section = Section.ISLAND }
                     val motion = remember(version) {
                         prefs.getString(KojoAppearance.KEY_MOTION, null) ?: KojoAppearance.DEFAULT_MOTION
                     }
@@ -100,6 +106,27 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     FloatingButtonType.entries.forEach { type ->
                         Choice(type.title, type.description, type == current,
                             { prefs.edit().putString(FloatingButtonType.KEY, type.id).apply() }) {}
+                    }
+                }
+                Section.ISLAND -> {
+                    val current = remember(version) {
+                        IslandAnimation.fromStored(prefs.getString(IslandAnimation.KEY, null))
+                    }
+                    Text("Choose one island animation. The same effect works across every KOJO theme.",
+                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    IslandAnimation.entries.forEach { kind ->
+                        Choice(kind.title, kind.subtitle, kind == current, {
+                            prefs.edit().putString(IslandAnimation.KEY, kind.id).apply()
+                        }) {
+                            AndroidView(
+                                factory = {
+                                    KojoIslandView(it, kind).apply {
+                                        setStatus("Listening…", true, "listening")
+                                    }
+                                },
+                                modifier = Modifier.size(250.dp, 64.dp),
+                            )
+                        }
                     }
                 }
                 Section.ASSISTANT -> {
