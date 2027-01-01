@@ -515,6 +515,30 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                                 if (speakerInstall.speaker == speaker && speakerInstall.stage == InstallStage.DOWNLOADING) {
                                     TextButton(onClick = { PiperSpeakerInstaller.cancel() }) { Text("Cancel") }
                                 }
+                                if (installedSpeaker) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            engine.speak(
+                                                "Hello. I'm KOJO. This is the ${speaker.label} voice.",
+                                                VoiceSettings(
+                                                    enabled = outputEnabled,
+                                                    autoSpeak = autoSpeak,
+                                                    voiceMode = VoiceMode.PIPER,
+                                                    speechRate = speed,
+                                                    pitch = pitch,
+                                                ),
+                                                onState = { state ->
+                                                    if (state == com.kojo.voice.VoicePlaybackState.ERROR) {
+                                                        mainHandler.post {
+                                                            voiceError = engine.lastError ?: "Piper voice test failed."
+                                                        }
+                                                    }
+                                                },
+                                            )
+                                        },
+                                        enabled = outputEnabled && !installRunning,
+                                    ) { Text("Test") }
+                                }
                                 if (installedSpeaker && !selectedSpeaker) {
                                     OutlinedButton(
                                         onClick = {
