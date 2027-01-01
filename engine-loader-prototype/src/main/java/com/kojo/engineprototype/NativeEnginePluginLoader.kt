@@ -30,8 +30,8 @@ class NativeEnginePluginLoader(context: Context) {
             "Engine package does not support this device ABI."
         }
 
-        val dex = resolveChild(root, manifest.dexFile)
-        val nativeDirectory = resolveChild(root, manifest.nativeDirectory)
+        val dex = EnginePackageFiles.resolveChild(root, manifest.dexFile)
+        val nativeDirectory = EnginePackageFiles.resolveChild(root, manifest.nativeDirectory)
         require(dex.isFile && dex.extension.equals("dex", ignoreCase = true)) {
             "Engine DEX payload is missing or invalid."
         }
@@ -43,10 +43,10 @@ class NativeEnginePluginLoader(context: Context) {
             "Engine package declares no native libraries."
         }
         manifest.nativeLibraries.forEach { (name, expectedHash) ->
-            require(name.matches(Regex("lib[A-Za-z0-9_.-]+\\.so"))) {
+            require(EnginePackageFiles.isNativeLibraryName(name)) {
                 "Invalid native library filename."
             }
-            val library = resolveChild(nativeDirectory, name)
+            val library = EnginePackageFiles.resolveChild(nativeDirectory, name)
             require(library.isFile && sha256(library) == expectedHash.lowercase()) {
                 "Native library missing or checksum mismatch: $name"
             }
@@ -71,15 +71,6 @@ class NativeEnginePluginLoader(context: Context) {
         return plugin
     }
 
-    private fun resolveChild(root: File, relative: String): File {
-        require(relative.isNotBlank() && !File(relative).isAbsolute) { "Invalid package path." }
-        val child = File(root, relative).canonicalFile
-        require(child.toPath().startsWith(root.toPath()) && child != root) {
-            "Engine package path escapes its package directory."
-        }
-        return child
-    }
-
     private fun sha256(file: File): String =
         file.inputStream().use { input ->
             val digest = MessageDigest.getInstance("SHA-256")
@@ -96,4 +87,20 @@ class NativeEnginePluginLoader(context: Context) {
         // DexClassLoader has no public close operation; retain active loaders.
         val activeLoaders = mutableListOf<ClassLoader>()
     }
+}
+
+/** Shared validation helpers, kept internal so tests exercise the production checks. */
+internal object EnginePackageFiles {
+    fun resolveChild(root: File, relative: String): File {
+        require(relative.isNotBlank() && !File(relative).isAbsolute) { "Invalid package path." }
+        val canonicalRoot = root.canonicalFile
+        val child = File(canonicalRoot, relative).canonicalFile
+        require(child.toPath().startsWith(canonicalRoot.toPath()) && child != canonicalRoot) {
+            "Engine package path escapes its package directory."
+        }
+        return child
+    }
+
+    fun isNativeLibraryName(name: String): Boolean =
+        name.matches(Regex("lib[A-Za-z0-9_.-]+\\\\.so"))
 }
