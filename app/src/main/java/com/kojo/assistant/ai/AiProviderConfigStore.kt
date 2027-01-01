@@ -126,7 +126,20 @@ class AiProviderConfigStore(context: Context) {
 
     private fun encrypt(value: String): Pair<ByteArray, ByteArray> {
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val key = try {
+            getOrCreateKey()
+        } catch (error: Exception) {
+            throw IllegalStateException("Secure API-key storage is unavailable on this device.", error)
+        }
+        try {
+            cipher.init(Cipher.ENCRYPT_MODE, key)
+        } catch (_: java.security.InvalidKeyException) {
+            // A device restore or key invalidation can leave ciphertext without a usable key.
+            // Rotate the local key; existing entries then correctly require key replacement.
+            val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+            if (keyStore.containsAlias(KEY_ALIAS)) keyStore.deleteEntry(KEY_ALIAS)
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        }
         return cipher.iv to cipher.doFinal(value.toByteArray(Charsets.UTF_8))
     }
 
