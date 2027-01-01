@@ -1,14 +1,30 @@
 package com.kojo.engineprototype
 
-/** Stable host-owned API visible to optional DEX engine packages. */
+import android.content.Context
+import java.io.File
+
+/**
+ * Stable host-owned contract implemented by an optional engine DEX package.
+ * Implementations must keep Sherpa/phonemizer implementation types private.
+ */
 interface KojoEnginePlugin {
     val engineId: String
     val engineVersion: String
     val hostApiVersion: Int
+
+    fun initialize(context: Context)
     fun healthCheck(): Boolean
+    fun open(modelDirectory: File, modelFile: String, numThreads: Int): KojoEngineSession
     fun close()
 }
 
+interface KojoEngineSession {
+    fun synthesize(text: String, speed: Float): KojoEngineAudio
+    fun close()
+}
+
+data class KojoEngineAudio(val samples: FloatArray, val sampleRate: Int)
+
 object KojoEngineApi {
-    const val VERSION = 1
+    const val VERSION = 2
 }
