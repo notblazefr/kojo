@@ -121,10 +121,10 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     val current = remember(version) {
                         IslandAnimation.fromStored(prefs.getString(IslandAnimation.KEY, null))
                     }
-                    Text("Compare the current 80dp Island with 60dp and 50dp. This preview does not change the live Island height.",
+                    Text("Compare the live 60dp Island with 80dp and 50dp. The live Island is now 60dp.",
                         fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     key(current) {
-                        listOf(80, 60, 50).forEach { height ->
+                        listOf(60, 80, 50).forEach { height ->
                             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text("${height} dp", style = MaterialTheme.typography.labelLarge)
                                 AndroidView(
@@ -133,7 +133,7 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                                             setStatus("Listening…", true, "listening")
                                         }
                                     },
-                                    modifier = Modifier.width(250.dp).height(height.dp),
+                                    modifier = Modifier.width(265.dp).height(height.dp),
                                 )
                             }
                         }
