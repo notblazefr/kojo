@@ -1,0 +1,3 @@
+<resources>
+    <string name="kojo_accessibility_service_description">Optional KOJO control bridge. KOJO does not monitor or upload screen content in this setup stage. Future screen actions will require explicit user confirmation.</string>
+</resources>
