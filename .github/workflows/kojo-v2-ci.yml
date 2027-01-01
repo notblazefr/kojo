@@ -83,7 +83,9 @@ jobs:
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          ACTUAL="$(apksigner verify --print-certs "$APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr -d ':')"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$APKSIGNER" || { echo "::error::Android apksigner was not found in the installed build-tools"; exit 1; }
+          ACTUAL="$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr -d ':')"
           EXPECTED="358BA875AE3C73A23C92CE96CB8AB85D618130A0C2F93C14166F3940D726629"
           echo "Release certificate SHA-256: $ACTUAL"
           test "$ACTUAL" = "$EXPECTED" || { echo "::error::APK is not signed with the approved KOJO release key"; exit 1; }
