@@ -35,7 +35,7 @@ class KojoIslandView(
         prefs.getString(com.kojo.assistant.ui.theme.KojoAppearance.KEY_MOTION, null)
             ?: com.kojo.assistant.ui.theme.KojoAppearance.DEFAULT_MOTION,
     )
-    private val moving get() = animationsOn && kind != IslandAnimation.STATIC &&
+    private val moving get() = drawChrome && animationsOn && kind != IslandAnimation.STATIC &&
         ValueAnimator.areAnimatorsEnabled()
     private val density = resources.displayMetrics.density
     private val theme = com.kojo.assistant.ui.theme.KojoThemes.current(context)
