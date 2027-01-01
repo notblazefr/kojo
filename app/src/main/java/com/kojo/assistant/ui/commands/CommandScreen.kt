@@ -118,6 +118,7 @@ fun CommandScreen(
     var modelReady by remember { mutableStateOf(false) }
     var requestPermission: ((String) -> Unit)? = null
     val followUpStop = remember { arrayOfNulls<Runnable>(1) }
+    val launchAckTimeout = remember { arrayOfNulls<Runnable>(1) }
 
     fun refreshModelState() {
         VoskModelDownloadManager.refresh(context)
@@ -232,6 +233,8 @@ fun CommandScreen(
     fun stopSpeech() {
         speechAdvance[0]?.let(handler::removeCallbacks)
         speechAdvance[0] = null
+        launchAckTimeout[0]?.let(handler::removeCallbacks)
+        launchAckTimeout[0] = null
         pendingSpeechResponses.clear()
         afterSpeechCompletion = null
         speechSequenceActive = false
@@ -254,9 +257,22 @@ fun CommandScreen(
             val voiceSettings = VoicePreferences.read(voicePreferences)
             if (voiceSettings.enabled && voiceSettings.autoSpeak) {
                 stopSpeech()
-                playResponse(acknowledgement) {
+                val launchAfterAck = {
+                    launchAckTimeout[0]?.let(handler::removeCallbacks)
+                    launchAckTimeout[0] = null
+                    afterSpeechCompletion = null
                     executeCommand(command, closeOnSuccess, openingApp)
                 }
+                playResponse(acknowledgement, launchAfterAck)
+                // Never leave an app launch stuck if a device's TTS service hangs
+                // during initialization or never reports completion.
+                launchAckTimeout[0] = Runnable {
+                    launchAckTimeout[0] = null
+                    if (afterSpeechCompletion != null) {
+                        afterSpeechCompletion = null
+                        executeCommand(command, closeOnSuccess, openingApp)
+                    }
+                }.also { handler.postDelayed(it, 2_500L) }
                 return
             }
         }
