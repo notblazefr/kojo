@@ -9,6 +9,8 @@ import com.kojo.voice.PiperVoiceModelManager
 import com.kojo.voice.PiperVoiceQuality
 import com.kojo.voice.PiperInstaller
 import com.kojo.voice.InstallStage
+import com.kojo.voice.PiperImportStatus
+import com.kojo.voice.ModelImportState
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -158,7 +160,7 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     ThemedRow("Floating assistant", if (kojoEnabled) "Active" else "Disabled") {
                         Switch(kojoEnabled, onToggleKojo)
                     }
-                    Link("Voice engine", "Neutral voice · Natural speaking · Hybrid output") { section = Section.VOICE }
+                    Link("Voice engine", "Piper neural voice · Offline speech") { section = Section.VOICE }
                     Link("Speech engine evaluation", "Compare Android and Vosk; runs no commands") {
                         context.startActivity(Intent(context, SpeechEngineTestActivity::class.java))
                     }
@@ -184,9 +186,18 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                     }
                     val piperModels = remember(context) { PiperVoiceModelManager(context) }
                     var modelRevision by remember { mutableIntStateOf(0) }
-                    var backupBusy by remember { mutableStateOf(false) }
-                    var backupStatus by remember { mutableStateOf("") }
+                    var backupBusy by remember { mutableStateOf(PiperImportStatus.state.busy) }
+                    var backupStatus by remember { mutableStateOf(PiperImportStatus.state.message) }
                     val mainHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
+                    DisposableEffect(Unit) {
+                        val stop = PiperImportStatus.observe { state ->
+                            mainHandler.post {
+                                backupBusy = state.busy
+                                backupStatus = state.message
+                            }
+                        }
+                        onDispose { stop() }
+                    }
                     var install by remember { mutableStateOf(PiperInstaller.state) }
                     DisposableEffect(Unit) {
                         val stop = PiperInstaller.observe { state ->
@@ -223,13 +234,11 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                         androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
                     ) { uri ->
                         if (uri != null) {
-                            backupBusy = true
-                            backupStatus = "Importing model backup…"
+                            PiperImportStatus.update(ModelImportState(true, "Importing model backup…"))
                             Thread {
                                 val result = runCatching { KojoModelBackupManager.importAll(context, uri) }
                                 mainHandler.post {
-                                    backupBusy = false
-                                    backupStatus = result.fold(
+                                    val message = result.fold(
                                         { count ->
                                             modelRevision++
                                             piperModels.selectedQuality()?.let {
@@ -240,6 +249,9 @@ fun KojoSettings(onOpenPermissions: () -> Unit, kojoEnabled: Boolean, onToggleKo
                                             "Import complete: $count model files restored."
                                         },
                                         { "Import failed: ${it.message ?: "Unknown error"}" },
+                                    )
+                                    PiperImportStatus.update(
+                                        ModelImportState(false, message, message.contains("failed", ignoreCase = true)),
                                     )
                                 }
                             }.start()
