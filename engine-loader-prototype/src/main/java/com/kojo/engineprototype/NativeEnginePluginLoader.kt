@@ -26,8 +26,15 @@ class NativeEnginePluginLoader(context: Context) {
         require(manifest.hostApiVersion == KojoEngineApi.VERSION) {
             "Engine package requires an incompatible KOJO engine API."
         }
+        require(manifest.supportedAbis.isNotEmpty()) { "Engine package declares no supported ABIs." }
         require(Build.SUPPORTED_ABIS.any(manifest.supportedAbis::contains)) {
             "Engine package does not support this device ABI."
+        }
+        require(EnginePackageFiles.isClassName(manifest.entryPoint)) {
+            "Engine entry point name is invalid."
+        }
+        require(EnginePackageFiles.isSha256(manifest.dexSha256)) {
+            "Engine DEX checksum is invalid."
         }
 
         val dex = EnginePackageFiles.resolveChild(root, manifest.dexFile)
@@ -41,6 +48,21 @@ class NativeEnginePluginLoader(context: Context) {
         }
         require(manifest.nativeLibraries.isNotEmpty()) {
             "Engine package declares no native libraries."
+        }
+        require(manifest.nativeLibraries.keys.size == manifest.nativeLibraries.size) {
+            "Engine package declares duplicate native libraries."
+        }
+        require(manifest.nativeLibraries.values.all(EnginePackageFiles::isSha256)) {
+            "A native library checksum is invalid."
+        }
+        val declaredLibraries = manifest.nativeLibraries.keys
+        val actualLibraries = nativeDirectory.listFiles()
+            ?.filter { it.isFile }
+            ?.map { it.name }
+            ?.toSet()
+            ?: error("Cannot list engine native libraries.")
+        require(actualLibraries == declaredLibraries) {
+            "Engine native directory contains missing or undeclared files."
         }
         manifest.nativeLibraries.forEach { (name, expectedHash) ->
             require(EnginePackageFiles.isNativeLibraryName(name)) {
@@ -69,7 +91,11 @@ class NativeEnginePluginLoader(context: Context) {
         require(plugin.hostApiVersion == KojoEngineApi.VERSION) {
             "Loaded engine reports an incompatible host API."
         }
-        check(plugin.healthCheck()) { "Engine plugin health check failed." }
+        val healthy = runCatching { plugin.healthCheck() }.getOrDefault(false)
+        if (!healthy) {
+            runCatching { plugin.close() }
+            throw IllegalStateException("Engine plugin health check failed.")
+        }
         synchronized(activeLoaders) { activeLoaders += loader }
         return plugin
     }
@@ -106,4 +132,10 @@ internal object EnginePackageFiles {
 
     fun isNativeLibraryName(name: String): Boolean =
         name.matches(Regex("lib[A-Za-z0-9_.-]+\\.so"))
+
+    fun isSha256(value: String): Boolean =
+        value.matches(Regex("[A-Fa-f0-9]{64}"))
+
+    fun isClassName(value: String): Boolean =
+        value.matches(Regex("[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)+"))
 }
