@@ -2,3 +2,4 @@ Temporary CI trigger for KOJO activation and appearance validation.
 Piper-only speech validation after removing Android TTS fallback.
 Final Piper-only validation trigger.
 Validate compact 80dp Island layout.
+Island inline expansion validation: d09dce2731364e79ff2acdd082c640a31df14c95
