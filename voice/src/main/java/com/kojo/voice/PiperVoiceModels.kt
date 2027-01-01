@@ -80,7 +80,8 @@ internal object PiperModelFiles {
     }
 }
 
-class PiperVoiceModelManager(context: Context) {
+class PiperVoiceModelManager(context: Context, engineBackend: PiperEngineBackend? = null) {
+    private val engineBackend = engineBackend ?: BundledSherpaPiperEngineBackend(context)
     private val appContext = context.applicationContext
     private val root = File(appContext.filesDir, "piper-voices")
     private val preferences = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -166,16 +167,16 @@ class PiperVoiceModelManager(context: Context) {
 
     fun createEngine(quality: PiperVoiceQuality, numThreads: Int = 1): PiperEngineSession {
         check(installed(quality)) { "Piper ${quality.label.lowercase()} voice is not installed." }
-        return BundledSherpaPiperEngineBackend(appContext).open(modelDirectory(quality), quality.modelFile, numThreads)
+        return engineBackend.open(modelDirectory(quality), quality.modelFile, numThreads)
     }
 
     fun createEngine(speaker: PiperSpeaker, numThreads: Int = 1): PiperEngineSession {
         check(installed(speaker)) { "Piper ${speaker.label} voice is not installed." }
-        return BundledSherpaPiperEngineBackend(appContext).open(speakerDirectory(speaker), speaker.modelFile, numThreads)
+        return engineBackend.open(speakerDirectory(speaker), speaker.modelFile, numThreads)
     }
 
     internal fun createEngineFrom(dir: File, modelFile: String, numThreads: Int = 1): PiperEngineSession =
-        BundledSherpaPiperEngineBackend(appContext).open(dir, modelFile, numThreads)
+        engineBackend.open(dir, modelFile, numThreads)
 
     internal fun locateModelDirectory(root: File, quality: PiperVoiceQuality): File? {
         if (File(root, quality.directoryName).isDirectory) return File(root, quality.directoryName)
