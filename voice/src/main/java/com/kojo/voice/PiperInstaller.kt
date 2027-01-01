@@ -28,7 +28,7 @@ internal object PiperDownloadPolicy {
 }
 
 internal class PiperInstallGate {
-    private val gate = PiperInstallGate()
+    @Volatile private var busy = false
 
     @Synchronized
     fun tryStart(): Boolean {
@@ -41,18 +41,18 @@ internal class PiperInstallGate {
     fun finish() {
         busy = false
     }
-}
+
     @Synchronized
     fun isBusy(): Boolean = busy
-
+}
 
 object PiperInstaller {
     private val executor = Executors.newSingleThreadExecutor()
     private val listeners = java.util.concurrent.CopyOnWriteArraySet<(InstallState) -> Unit>()
+    private val gate = PiperInstallGate()
 
     @Volatile var state: InstallState = InstallState()
         private set
-    @Volatile private var busy = false
     @Volatile var cancelRequested: Boolean = false
         private set
 
@@ -67,7 +67,7 @@ object PiperInstaller {
         listeners.forEach { listener -> runCatching { listener(next) } }
     }
 
-    fun isRunning(): Boolean = busy && state.stage !in setOf(
+    fun isRunning(): Boolean = gate.isBusy() && state.stage !in setOf(
         InstallStage.COMPLETED, InstallStage.FAILED, InstallStage.CANCELLED,
     )
 
@@ -127,7 +127,13 @@ object PiperInstaller {
                 error("Archive is missing required files: ${quality.modelFile}, tokens.txt and espeak-ng-data/.")
             }
             manager.installVerified(model, quality) { stage ->
-                emit(InstallState(stage, quality, message = stage.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() } + "…"))
+                emit(
+                    InstallState(
+                        stage,
+                        quality,
+                        message = stage.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() } + "…",
+                    )
+                )
             }
             archive.delete()
         } finally {
@@ -194,7 +200,6 @@ object PiperInstaller {
         }
     }
 }
-
 
 data class ModelImportState(
     val busy: Boolean = false,
