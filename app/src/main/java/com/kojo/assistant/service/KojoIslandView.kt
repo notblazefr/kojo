@@ -78,7 +78,7 @@ class KojoIslandView(context: Context, private val previewKind: IslandAnimation?
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val desiredWidth = (250f * density).toInt()
-        val desiredHeight = (80f * density).toInt()
+        val desiredHeight = (104f * density).toInt()
         setMeasuredDimension(
             resolveSize(desiredWidth, widthMeasureSpec),
             resolveSize(desiredHeight, heightMeasureSpec),
