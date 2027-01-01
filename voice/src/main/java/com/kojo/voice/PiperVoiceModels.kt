@@ -114,21 +114,22 @@ class PiperVoiceModelManager(context: Context) {
     }
 
     internal fun createTtsFrom(dir: File, quality: PiperVoiceQuality, numThreads: Int = 1): OfflineTts {
-        val vits = OfflineTtsVitsModelConfig.builder()
-            .setModel(File(dir, quality.modelFile).absolutePath)
-            .setTokens(File(dir, "tokens.txt").absolutePath)
-            .setDataDir(File(dir, "espeak-ng-data").absolutePath)
-            .build()
-        val modelConfig = OfflineTtsModelConfig.builder()
-            .setVits(vits)
-            .setNumThreads(numThreads.coerceIn(1, 2))
-            .setDebug(false)
-            .build()
-        val config = OfflineTtsConfig.builder()
-            .setModel(modelConfig)
-            .setMaxNumSentences(1)
-            .build()
-        return OfflineTts(config)
+        val vits = OfflineTtsVitsModelConfig(
+            model = File(dir, quality.modelFile).absolutePath,
+            tokens = File(dir, "tokens.txt").absolutePath,
+            dataDir = File(dir, "espeak-ng-data").absolutePath,
+        )
+        val modelConfig = OfflineTtsModelConfig(
+            vits = vits,
+            numThreads = numThreads.coerceIn(1, 2),
+            debug = false,
+            provider = "cpu",
+        )
+        val config = OfflineTtsConfig(
+            model = modelConfig,
+            maxNumSentences = 1,
+        )
+        return OfflineTts(config = config)
     }
 
     internal fun locateModelDirectory(root: File, quality: PiperVoiceQuality): File? {
@@ -181,10 +182,9 @@ class PiperVoiceModelManager(context: Context) {
 
         val engine = createTtsFrom(staged, quality, 1)
         try {
-            val audio = engine.generateWithConfigAndCallback(
+            val audio = engine.generateWithConfig(
                 "Ready.",
                 GenerationConfig().apply { sid = 0; speed = 1f },
-                java.util.function.Consumer<FloatArray> { },
             )
             check(audio.samples.isNotEmpty()) { "Piper loaded the model but produced no audio." }
         } finally {
