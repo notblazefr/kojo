@@ -88,10 +88,18 @@ object PiperInstaller {
         check(staging.mkdirs() || staging.isDirectory) { "Couldn't create model staging directory." }
         try {
             emit(InstallState(InstallStage.EXTRACTING, quality, message = "Extracting Piper model…"))
-            manager.extractSafely(archive, staging) { cancelRequested }
+            try {
+                manager.extractSafely(archive, staging) { cancelRequested }
+            } catch (error: java.io.IOException) {
+                // Keep the archive if storage is low; otherwise allow a clean retry of a corrupt archive.
+                if (root.usableSpace > 300_000_000L) archive.delete()
+                throw error
+            }
             check(!cancelRequested) { "Installation cancelled." }
-            val model = manager.locateModelDirectory(staging, quality)
-                ?: error("Archive is missing required files: ${quality.modelFile}, tokens.txt and espeak-ng-data/.")
+            val model = manager.locateModelDirectory(staging, quality) ?: run {
+                archive.delete()
+                error("Archive is missing required files: ${quality.modelFile}, tokens.txt and espeak-ng-data/.")
+            }
             manager.installVerified(model, quality) { stage ->
                 emit(InstallState(stage, quality, message = stage.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() } + "…"))
             }
