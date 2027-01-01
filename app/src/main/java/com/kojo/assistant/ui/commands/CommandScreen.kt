@@ -248,37 +248,6 @@ fun CommandScreen(
         else if (speechState == VoicePlaybackState.SPEAKING) voiceEngine.pause()
     }
 
-    fun execute(command: KojoCommand, closeOnSuccess: Boolean = false) {
-        val openingApp = command as? KojoCommand.OpenApp
-        if (openingApp != null) {
-            val acknowledgement = "Opening ${openingApp.appName}"
-            status = acknowledgement
-            displayedStatus = acknowledgement
-            val voiceSettings = VoicePreferences.read(voicePreferences)
-            if (voiceSettings.enabled && voiceSettings.autoSpeak) {
-                stopSpeech()
-                val launchAfterAck = {
-                    launchAckTimeout[0]?.let(handler::removeCallbacks)
-                    launchAckTimeout[0] = null
-                    afterSpeechCompletion = null
-                    executeCommand(command, closeOnSuccess, openingApp)
-                }
-                playResponse(acknowledgement, launchAfterAck)
-                // Never leave an app launch stuck if a device's TTS service hangs
-                // during initialization or never reports completion.
-                launchAckTimeout[0] = Runnable {
-                    launchAckTimeout[0] = null
-                    if (afterSpeechCompletion != null) {
-                        stopSpeech()
-                        executeCommand(command, closeOnSuccess, openingApp)
-                    }
-                }.also { handler.postDelayed(it, 2_500L) }
-                return
-            }
-        }
-        executeCommand(command, closeOnSuccess, openingApp)
-    }
-
     fun executeCommand(
         command: KojoCommand,
         closeOnSuccess: Boolean,
@@ -311,6 +280,38 @@ fun CommandScreen(
                 requestPermission?.invoke(result.permission)
             }
         }
+    }
+
+
+    fun execute(command: KojoCommand, closeOnSuccess: Boolean = false) {
+        val openingApp = command as? KojoCommand.OpenApp
+        if (openingApp != null) {
+            val acknowledgement = "Opening ${openingApp.appName}"
+            status = acknowledgement
+            displayedStatus = acknowledgement
+            val voiceSettings = VoicePreferences.read(voicePreferences)
+            if (voiceSettings.enabled && voiceSettings.autoSpeak) {
+                stopSpeech()
+                val launchAfterAck = {
+                    launchAckTimeout[0]?.let(handler::removeCallbacks)
+                    launchAckTimeout[0] = null
+                    afterSpeechCompletion = null
+                    executeCommand(command, closeOnSuccess, openingApp)
+                }
+                playResponse(acknowledgement, launchAfterAck)
+                // Never leave an app launch stuck if a device's TTS service hangs
+                // during initialization or never reports completion.
+                launchAckTimeout[0] = Runnable {
+                    launchAckTimeout[0] = null
+                    if (afterSpeechCompletion != null) {
+                        stopSpeech()
+                        executeCommand(command, closeOnSuccess, openingApp)
+                    }
+                }.also { handler.postDelayed(it, 2_500L) }
+                return
+            }
+        }
+        executeCommand(command, closeOnSuccess, openingApp)
     }
 
     LaunchedEffect(status) {
