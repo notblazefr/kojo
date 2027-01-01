@@ -11,6 +11,8 @@ class NativeEnginePluginLoader(context: Context) {
     private val appContext = context.applicationContext
 
     data class Manifest(
+        val engineId: String,
+        val engineVersion: String,
         val entryPoint: String,
         val hostApiVersion: Int,
         val supportedAbis: Set<String>,
@@ -40,6 +42,9 @@ class NativeEnginePluginLoader(context: Context) {
     internal fun loadAuthenticatedPackage(packageDirectory: File, manifest: Manifest): KojoEnginePlugin {
         val root = packageDirectory.canonicalFile
         require(root.isDirectory) { "Engine package directory is missing." }
+        require(manifest.engineId.isNotBlank() && manifest.engineVersion.isNotBlank()) {
+            "Engine package identity is missing."
+        }
         require(manifest.hostApiVersion == KojoEngineApi.VERSION) {
             "Engine package requires an incompatible KOJO engine API."
         }
@@ -101,6 +106,9 @@ class NativeEnginePluginLoader(context: Context) {
         try {
             require(plugin.hostApiVersion == KojoEngineApi.VERSION) {
                 "Loaded engine reports an incompatible host API."
+            }
+            require(plugin.engineId == manifest.engineId && plugin.engineVersion == manifest.engineVersion) {
+                "Loaded engine identity does not match the signed package manifest."
             }
             plugin.initialize(appContext)
             check(runCatching { plugin.healthCheck() }.getOrDefault(false)) {
