@@ -3,7 +3,6 @@ package com.kojo.assistant.service
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.SystemClock
@@ -48,7 +47,7 @@ class KojoIslandView(context: Context, private val previewKind: IslandAnimation?
     private var label = "Listening…"
     private var active = true
     private val animator = ValueAnimator.ofFloat(0f, 1f).apply {
-        duration = (2400L / motionSpeed).coerceAtLeast(500L)
+        duration = (2400f / motionSpeed).toLong().coerceAtLeast(500L)
         repeatCount = ValueAnimator.INFINITE
         interpolator = LinearInterpolator()
         addUpdateListener { invalidate() }
@@ -94,19 +93,15 @@ class KojoIslandView(context: Context, private val previewKind: IslandAnimation?
         pill.set(10f * d, 10f * d, w - 10f * d, h - 10f * d)
         val corner = (pill.height() * theme.islandCorner).coerceAtLeast(4f * d)
 
-        // The island surface is static; only the selected renderer effect animates.
         pillPaint.color = theme.surface.toInt()
         pillPaint.style = Paint.Style.FILL
         canvas.drawRoundRect(pill, corner, corner, pillPaint)
 
-        if (animationsOn) {
-            renderer.draw(
-                canvas, pill, SystemClock.uptimeMillis(), d, palette,
-                if (moving) kind else IslandAnimation.STATIC,
-            )
-        } else {
-            renderer.draw(canvas, pill, 0L, d, palette, IslandAnimation.STATIC)
-        }
+        // One renderer branch only: no legacy ElectricBorder or secondary equalizer motion.
+        renderer.draw(
+            canvas, pill, if (moving) SystemClock.uptimeMillis() else 0L,
+            d, palette, if (moving) kind else IslandAnimation.STATIC,
+        )
 
         dotPaint.color = theme.accent.toInt()
         canvas.drawCircle(pill.left + 12f * d, pill.centerY(), 3.5f * d, dotPaint)
