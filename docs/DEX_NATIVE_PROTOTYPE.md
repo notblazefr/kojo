@@ -1,6 +1,6 @@
 # DEX + native-library loader prototype
 
-Status: experimental implementation; not yet proven on a device.
+Status: experimental implementation with an Android runtime fixture. Real Sherpa/Piper payload loading is still unproven.
 
 ## What exists
 
@@ -14,23 +14,27 @@ The loader currently:
 - Uses the host API class loader as parent so plugin implementations can implement the host-owned interface.
 - Instantiates the declared entry point and calls its health check before returning it.
 
-The prototype intentionally does not yet include a package downloader, ZIP extractor, manifest parser, publisher-signature verifier, active-version manager, or UI.
+## Android DEX/JNI fixture
+
+The separate `:engine-loader-fixture` module compiles two small plugin classes and a tiny JNI shared library. A Gradle task extracts the fixture classes and native libraries from its AAR, runs D8 to produce a standalone DEX, and exposes those files as instrumentation-test assets.
+
+The instrumentation tests install the DEX and one ABI-matched `.so` into the app's private test directory, calculate their hashes, then:
+1. Load the separate DEX through `NativeEnginePluginLoader`.
+2. Instantiate the plugin through the host-owned interface.
+3. Call a native method that returns 42, proving that the JNI library is resolved through the DexClassLoader search path.
+4. Load a deliberately unhealthy plugin and verify activation is rejected and `close()` is attempted.
+
+CI runs this instrumentation test on x86_64 Android emulators at API 29 and API 35. This is runtime evidence for the loader mechanism and fixture, not yet evidence for ARM64 hardware or Sherpa/Piper.
 
 ## Critical trust boundary
 
 A SHA-256 value stored in the same untrusted archive does not authenticate that archive. Downloaded executable packages must be authenticated against a trusted publisher signature or pinned release metadata before the loader is called. Imported packages must be labelled untrusted and must not be silently activated.
 
-## Required next experiment
+## Remaining validation
 
-Build a minimal plugin DEX that implements `KojoEnginePlugin` and declares a JNI method backed by a tiny ARM64 shared library. Package the DEX and extracted `.so` into the expected private directory layout, then run an Android instrumentation test that:
+The fixture is intentionally small and does not include a package downloader, ZIP extractor, manifest parser, publisher-signature verifier, active-version manager, or UI.
 
-1. Loads the DEX through `NativeEnginePluginLoader`.
-2. Instantiates the plugin through the parent-visible host interface.
-3. Calls a JNI method to prove the native library is found through the class loader's library search path.
-4. Exercises a failing health check and verifies the loader refuses activation.
-5. Repeats on the minimum supported Android version and a current Android version, on ARM64 hardware.
-
-A JVM unit test or successful Gradle build is not proof that Android's runtime can load the real Sherpa + phonemizer dependencies this way.
+A successful fixture test does not prove that the actual Sherpa ONNX and Piper phonemizer dependencies can be packaged and loaded this way. The next real-engine experiment must build an ARM64 payload containing the actual dependency classes and native libraries, then run on ARM64 hardware.
 
 ## Release gate
 

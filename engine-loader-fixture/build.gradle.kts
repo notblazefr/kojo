@@ -7,6 +7,7 @@ plugins {
 android {
     namespace = "com.kojo.enginefixture"
     compileSdk { version = release(37) { minorApiLevel = 1 } }
+    ndkVersion = "27.2.12479018"
     defaultConfig {
         minSdk = 29
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
@@ -53,10 +54,16 @@ tasks.register("exportEngineFixture") {
         val dexOutput = File(output, "dex").apply { mkdirs() }
         val d8Jar = File(android.sdkDirectory, "build-tools/36.0.0/lib/d8.jar")
         check(d8Jar.isFile) { "D8 not found at $d8Jar" }
+        val androidJar = File(android.sdkDirectory, "platforms/android-37.1/android.jar")
+        val d8Arguments = mutableListOf("--min-api", "29", "--lib", androidJar.absolutePath)
+        configurations.getByName("compileClasspath").files.forEach { dependency ->
+            d8Arguments += listOf("--classpath", dependency.absolutePath)
+        }
+        d8Arguments += listOf("--output", dexOutput.absolutePath, classesJar.absolutePath)
         project.javaexec {
             classpath = files(d8Jar)
             mainClass.set("com.android.tools.r8.D8")
-            args("--min-api", "29", "--output", dexOutput.absolutePath, classesJar.absolutePath)
+            args(d8Arguments)
         }
         val assets = File(output, "assets/engine-fixture").apply { mkdirs() }
         File(dexOutput, "classes.dex").copyTo(File(assets, "plugin.dex"), overwrite = true)
