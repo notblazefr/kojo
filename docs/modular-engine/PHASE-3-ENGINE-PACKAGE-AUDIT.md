@@ -63,7 +63,15 @@ Do not assume the Sherpa AAR's JNI files are the complete native dependency set.
 - Register it before constructing `PiperVoiceModelManager`, `PiperTtsProvider`, `KojoVoiceEngine`, or starting `PiperInstaller`, because these objects capture their backend at construction.
 - Keep bundled fallback available during migration.
 
-### 3.4 Acceptance gates
+### 3.4 Existing host-side API bridge
+
+The Phase 3 branch already contains `app/src/main/java/com/kojo/assistant/voice/DexPiperEngineBackend.kt`. It adapts the loader-owned `KojoEnginePlugin` / `KojoEngineSession` / `KojoEngineAudio` contract to the existing voice-owned `PiperEngineBackend` / `PiperEngineSession` / `PiperEngineAudio` contract.
+
+This is the correct dependency direction: the optional engine DEX implements only the stable loader API; the host app owns the adapter into the voice subsystem. The adapter validates that synthesis returns a positive sample rate and non-empty audio.
+
+The adapter is currently only a bridge class. It is not evidence that a real Sherpa/Piper plugin exists, that a package can be installed, or that the bridge is registered before voice managers are constructed. Those remain separate implementation and acceptance tasks. The production activation path must verify the signed package, load the plugin, wrap it with this adapter, and install it in `PiperEngineBackendRegistry` before any voice object captures the backend. Failure must leave the bundled backend as the safe fallback.
+
+### 3.5 Acceptance gates
 
 A package is not considered complete until all of these pass:
 
