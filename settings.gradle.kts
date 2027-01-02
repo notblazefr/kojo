@@ -16,4 +16,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "KOJO"
-include(":app", ":core", ":platform", ":voice", ":engine-api", ":engine-loader-prototype", ":engine-loader-fixture")
+include(":app", ":core", ":platform", ":voice", ":engine-api", ":engine-loader-prototype", ":engine-loader-fixture", ":engine-runtime-android")

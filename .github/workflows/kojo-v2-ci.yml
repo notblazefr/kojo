@@ -34,7 +34,7 @@ jobs:
       - name: Verify Android SDK platform
         run: test -f "$ANDROID_HOME/platforms/android-37.1/android.jar"
       - name: Build engine loader prototype and ARM64 debug APK
-        run: ./gradlew :engine-loader-prototype:assembleDebug :engine-loader-fixture:assembleDebug :app:assembleDebug
+        run: ./gradlew :engine-loader-prototype:assembleDebug :engine-loader-fixture:assembleDebug :engine-runtime-android:verifyRuntimeApiIsolation :app:assembleDebug
       - name: Verify ARM64 engine native dependency closure in debug APK
         shell: bash
         run: |
@@ -61,7 +61,7 @@ jobs:
       - name: Run unit tests
         run: ./gradlew :core:test :voice:testDebugUnitTest :app:testDebugUnitTest :engine-loader-prototype:testDebugUnitTest
       - name: Run Android lint
-        run: ./gradlew :app:lintDebug :voice:lintDebug :engine-loader-prototype:lintDebug :engine-loader-fixture:lintDebug
+        run: ./gradlew :app:lintDebug :voice:lintDebug :engine-loader-prototype:lintDebug :engine-loader-fixture:lintDebug :engine-runtime-android:lintDebug
 
       - name: Restore permanent KOJO signing key
         shell: bash
