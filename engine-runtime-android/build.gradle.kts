@@ -173,6 +173,10 @@ tasks.register("packageEngineBundle") {
         if (d8Output.isNotBlank()) logger.lifecycle(d8Output)
         val dexFile = File(dexDirectory, "classes.dex")
         check(dexFile.isFile && dexFile.length() > 0L) { "D8 did not produce the engine plugin DEX." }
+        val generatedDexFiles = dexDirectory.listFiles()?.filter { it.isFile && it.extension.equals("dex", ignoreCase = true) }.orEmpty()
+        check(generatedDexFiles.size == 1 && generatedDexFiles.single().name == "classes.dex") {
+            "Engine loader currently supports one DEX only; D8 produced: ${generatedDexFiles.map { it.name }}"
+        }
         val nativeNames = linkedSetOf<String>()
         listOf(sherpaFile, piperFile).forEach { aarFile ->
             ZipFile(aarFile).use { aar ->
