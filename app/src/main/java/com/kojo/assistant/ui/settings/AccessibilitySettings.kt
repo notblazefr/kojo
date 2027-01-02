@@ -70,7 +70,7 @@ fun AccessibilitySettings() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            "Android Accessibility access can read on-screen interface content and perform gestures. Only enable it if you want KOJO's optional phone-control features. In this setup stage, KOJO does not inspect, store, or upload screen content and does not perform UI actions.",
+            "Android Accessibility can read interface content and perform gestures. KOJO currently uses it only for supported actions you request, such as typing into the focused field, scrolling, Home, and Back. It does not capture screenshots or upload screen content.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
