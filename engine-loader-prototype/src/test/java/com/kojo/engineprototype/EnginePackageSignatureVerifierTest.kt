@@ -76,6 +76,20 @@ class EnginePackageSignatureVerifierTest {
     }
 
     @Test
+    fun rejectsAssetInventoryChangedAfterSigning() {
+        val publisher = keyPair()
+        val original = manifest().copy(
+            assetsDirectory = "assets",
+            assetFiles = mapOf("espeak-ng-data/phontab" to "e".repeat(64)),
+        )
+        val signature = sign(original, publisher)
+        val modified = original.copy(
+            assetFiles = mapOf("espeak-ng-data/phontab" to "f".repeat(64)),
+        )
+        assertFalse(EnginePackageSignatureVerifier.verify(modified, signature, publisher.public))
+    }
+
+    @Test
     fun canonicalEncodingDoesNotDependOnSetOrMapInsertionOrder() {
         val first = manifest(
             abis = linkedSetOf("arm64-v8a", "x86_64"),
