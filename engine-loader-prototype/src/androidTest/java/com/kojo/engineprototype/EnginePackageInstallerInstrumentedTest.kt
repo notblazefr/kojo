@@ -34,9 +34,7 @@ class EnginePackageInstallerInstrumentedTest {
 
     @Test
     fun rejectsTamperedManifestSignatureBeforePublishing() {
-        val fixture = fixture()
-        val bytes = fixture.archive.readBytes()
-        fixture.archive.writeBytes(bytes.copyOf().also { it[it.lastIndex] = (it.last().toInt() xor 0x01).toByte() })
+        val fixture = fixture(tamperSignature = true)
         expectRejected(fixture)
     }
 
@@ -56,7 +54,7 @@ class EnginePackageInstallerInstrumentedTest {
         val asset: ByteArray,
     )
 
-    private fun fixture(extraEntry: Boolean = false): Fixture {
+    private fun fixture(extraEntry: Boolean = false, tamperSignature: Boolean = false): Fixture {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = File(context.cacheDir, "installer-test-${System.nanoTime()}").apply { mkdirs() }
         val dex = byteArrayOf(1, 2, 3, 4)
@@ -85,7 +83,9 @@ class EnginePackageInstallerInstrumentedTest {
             initSign(keyPair.private)
             update(EnginePackageSignatureVerifier.canonicalBytes(manifest))
         }
-        val signature = signer.sign()
+        val signature = signer.sign().also {
+            if (tamperSignature) it[it.lastIndex] = (it.last().toInt() xor 0x01).toByte()
+        }
         val archiveBytes = ByteArrayOutputStream()
         ZipOutputStream(archiveBytes).use { zip ->
             fun add(name: String, bytes: ByteArray) {
