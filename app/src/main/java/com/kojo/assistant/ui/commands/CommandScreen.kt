@@ -401,9 +401,9 @@ fun CommandScreen(
                                         outcomes.add(outcome)
                                         if (!outcome) break
                                     }
-                                    status = if (outcomes.size == reply.steps.size && outcomes.all { it }) "Phone action completed." else
+                                    status = if (outcomes.size == reply.steps.size && outcomes.all { it }) "Android accepted the requested action sequence." else
                                         "KOJO couldn't complete every action. Make sure the right text field is focused and Accessibility is enabled."
-                                    CommandHistory.record(context, "AI phone action", if (outcomes.all { it }) "Completed" else "Partially completed")
+                                    CommandHistory.record(context, "AI phone action", if (outcomes.size == reply.steps.size && outcomes.all { it }) "Accepted by Android" else "Partially accepted")
                                 }
                             }
                             null -> status = "The AI returned an unsupported action format. Try rephrasing your request."
