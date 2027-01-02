@@ -344,7 +344,7 @@ fun CommandScreen(
         val transient = response.isBlank() || listOf(
             "Type a command", "Listening", "Android microphone", "Processing", "Starting", "Loading",
             "Speaking", "Speech paused", "Ready for your next", "Allow microphone",
-            "Download the Vosk", "I didn't hear a command", "Opening",
+            "Download the Vosk", "I didn't hear a command", "Didn't catch", "Next command queued", "Opening",
         ).any { response.startsWith(it, ignoreCase = true) }
         val settings = VoicePreferences.read(voicePreferences)
         autoSpeakEnabled = settings.autoSpeak
