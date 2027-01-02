@@ -103,6 +103,7 @@ fun CommandScreen(
     val aiProviderStore = remember(context) { AiProviderConfigStore(context) }
     val aiConversation = remember { mutableStateListOf<AiProviderMessage>() }
     var aiRequestInFlight by remember { mutableStateOf(false) }
+    val pendingAiCommands = remember { java.util.ArrayDeque<String>() }
     val voicePreferences = remember(context) {
         context.getSharedPreferences(com.kojo.assistant.ui.theme.KojoAppearance.PREFS, android.content.Context.MODE_PRIVATE)
     }
@@ -374,7 +375,12 @@ fun CommandScreen(
             return
         }
         if (aiRequestInFlight) {
-            status = "KOJO is still waiting for the previous AI reply."
+            if (pendingAiCommands.size < 5) {
+                pendingAiCommands.addLast(text)
+                status = "Next command queued…"
+            } else {
+                status = "KOJO's command queue is full. Please wait for the current task."
+            }
             return
         }
         aiRequestInFlight = true
@@ -422,6 +428,10 @@ fun CommandScreen(
                     }
                     is AiConversationResult.Failure -> status = result.message
                 }
+                if (pendingAiCommands.isNotEmpty()) {
+                    val nextCommand = pendingAiCommands.removeFirst()
+                    handler.post { askAi(nextCommand) }
+                }
             }
         }.start()
     }
@@ -431,8 +441,8 @@ fun CommandScreen(
         when (val parsed = CommandParser.parse(text)) {
             is CommandParseResult.Parsed -> execute(parsed.command, closeOnSuccess)
             is CommandParseResult.Unclear -> {
-                CommandHistory.record(context, text, "Not understood")
-                status = parsed.message
+                CommandHistory.record(context, text, "Not understood locally")
+                if (AiAssistantPreferences.isEnabled(context)) askAi(text) else status = parsed.message
             }
             CommandParseResult.Unsupported -> askAi(text)
         }
@@ -453,6 +463,7 @@ fun CommandScreen(
 
     fun startAndroidVoice(preserveTranscript: Boolean = false) {
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+            continuousListening = false
             status = "Android speech recognition isn't available on this device."
             return
         }
@@ -510,8 +521,9 @@ fun CommandScreen(
                     val receivedCommand = value.isNotBlank()
                     androidRecognizer?.destroy()
                     androidRecognizer = null
-                    if (receivedCommand && continuousListening) {
-                        status = "$status Listening for a follow-up…"
+                    if (continuousListening) {
+                        if (receivedCommand) status = "$status Listening for a follow-up…"
+                        else status = "Didn't catch that. Listening again…"
                         scheduleFollowUp { startAndroidVoice(preserveTranscript = true) }
                     }
                 }
@@ -603,8 +615,8 @@ fun CommandScreen(
                             val receivedCommand = value.isNotBlank()
                             voskService = null
                             service.shutdown()
-                            if (receivedCommand && continuousListening) {
-                                status = "$status Listening for a follow-up…"
+                            if (continuousListening) {
+                                status = if (receivedCommand) "$status Listening for a follow-up…" else "Didn't catch that. Listening again…"
                                 scheduleFollowUp { startVoice(preserveTranscript = true) }
                             }
                         }
@@ -612,9 +624,14 @@ fun CommandScreen(
                     override fun onError(exception: Exception?) {
                         handler.post {
                             listening = false
-                            status = "Voice recognition failed: ${exception?.message ?: "unknown error"}"
                             voskService = null
                             service.shutdown()
+                            if (continuousListening) {
+                                status = "Voice recognition interrupted. Restarting…"
+                                scheduleFollowUp { startVoice(preserveTranscript = true) }
+                            } else {
+                                status = "Voice recognition failed: ${exception?.message ?: "unknown error"}"
+                            }
                         }
                     }
                     override fun onTimeout() {
