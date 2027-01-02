@@ -3,7 +3,6 @@ package com.kojo.engineprototype
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONObject
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,9 +39,17 @@ class EnginePackageInstallerInstrumentedTest {
 
     @Test
     fun rejectsUndeclaredPayloadAndCleansStagingDirectory() {
-        val fixture = fixture(extraEntry = true)
-        expectRejected(fixture)
-        assertTrue(fixture.root.listFiles().orEmpty().none { it.name.startsWith(".engine-staging-") })
+        expectRejected(fixture(extraEntry = true))
+    }
+
+    @Test
+    fun rejectsMissingDeclaredPayloadWithoutPublishing() {
+        expectRejected(fixture(missingAsset = true))
+    }
+
+    @Test
+    fun rejectsPayloadHashMismatchWithoutPublishing() {
+        expectRejected(fixture(corruptAsset = true))
     }
 
     private data class Fixture(
@@ -54,7 +61,12 @@ class EnginePackageInstallerInstrumentedTest {
         val asset: ByteArray,
     )
 
-    private fun fixture(extraEntry: Boolean = false, tamperSignature: Boolean = false): Fixture {
+    private fun fixture(
+        extraEntry: Boolean = false,
+        tamperSignature: Boolean = false,
+        missingAsset: Boolean = false,
+        corruptAsset: Boolean = false,
+    ): Fixture {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = File(context.cacheDir, "installer-test-${System.nanoTime()}").apply { mkdirs() }
         val dex = byteArrayOf(1, 2, 3, 4)
@@ -97,7 +109,10 @@ class EnginePackageInstallerInstrumentedTest {
             add("manifest.sig", signature)
             add("plugin.dex", dex)
             add("lib/arm64-v8a/libfixture.so", library)
-            add("assets/espeak-ng-data/phontab", asset)
+            if (!missingAsset) {
+                val packagedAsset = if (corruptAsset) asset + byteArrayOf(99) else asset
+                add("assets/espeak-ng-data/phontab", packagedAsset)
+            }
             if (extraEntry) add("payload-not-in-manifest.bin", byteArrayOf(42))
         }
         val archive = File(root, "package.zip").apply { writeBytes(archiveBytes.toByteArray()) }
@@ -109,7 +124,14 @@ class EnginePackageInstallerInstrumentedTest {
             EnginePackageInstaller().install(fixture.archive, fixture.root, fixture.keyPair.public)
             throw AssertionError("Invalid engine package must be rejected.")
         } catch (expected: IllegalArgumentException) {
-            assertFalse(File(fixture.root, "engine-unexpected").exists())
+            assertTrue(
+                "Rejected install must not publish any engine package.",
+                fixture.root.listFiles().orEmpty().none { it.name.startsWith("engine-") }
+            )
+            assertTrue(
+                "Rejected install must clean its staging directory.",
+                fixture.root.listFiles().orEmpty().none { it.name.startsWith(".engine-staging-") }
+            )
         }
     }
 }
