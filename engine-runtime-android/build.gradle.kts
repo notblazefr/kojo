@@ -152,18 +152,25 @@ tasks.register("packageEngineBundle") {
         val androidJar = File(androidSdk, "platforms/android-37.1/android.jar")
         check(d8Jar.isFile) { "D8 not found at $d8Jar" }
         check(androidJar.isFile) { "Android API jar not found at $androidJar" }
-        project.exec {
-            commandLine(
-                "java", "-cp", d8Jar.absolutePath, "com.android.tools.r8.D8",
-                "--min-api", "29",
-                "--lib", androidJar.absolutePath,
-                "--classpath", apiJar.absolutePath,
-                "--output", dexDirectory.absolutePath,
-                runtimeClasses.absolutePath,
-                sherpaClasses.absolutePath,
-                piperClasses.absolutePath
-            )
+        val d8Command = listOf(
+            "java", "-cp", d8Jar.absolutePath, "com.android.tools.r8.D8",
+            "--min-api", "29",
+            "--lib", androidJar.absolutePath,
+            "--classpath", apiJar.absolutePath,
+            "--output", dexDirectory.absolutePath,
+            runtimeClasses.absolutePath,
+            sherpaClasses.absolutePath,
+            piperClasses.absolutePath
+        )
+        val d8Process = ProcessBuilder(d8Command)
+            .redirectErrorStream(true)
+            .start()
+        val d8Output = d8Process.inputStream.bufferedReader().use { it.readText() }
+        val d8ExitCode = d8Process.waitFor()
+        check(d8ExitCode == 0) {
+            "D8 failed with exit code $d8ExitCode:\n$d8Output"
         }
+        if (d8Output.isNotBlank()) logger.lifecycle(d8Output)
         val dexFile = File(dexDirectory, "classes.dex")
         check(dexFile.isFile && dexFile.length() > 0L) { "D8 did not produce the engine plugin DEX." }
         val nativeNames = linkedSetOf<String>()
