@@ -129,4 +129,22 @@ CI run #380 passed the API 29 and API 35 DEX/JNI loader instrumentation jobs and
 
 The release APK is therefore currently below the 100 MB threshold as a raw APK file, but this is not evidence of modular size reduction: Sherpa and Piper are still bundled in the host APK. The debug APK remains above 100 MB. The final acceptance criterion remains a measured release/base APK below 100 MB after the modular engine has been moved out and existing TTS functionality has passed regression tests.
 
-A new CI check, `.github/scripts/verify-engine-native-closure.sh`, now checks that the APK contains the expected Sherpa and Piper ARM64 libraries, rejects duplicate ELF SONAMEs, and resolves every packaged ARM64 library's `DT_NEEDED` entries against either another packaged SONAME or the Android NDK API 29 system-library set. The check is wired into both debug and signed-release verification. This new check is committed but has not yet produced a CI result; do not treat native closure as validated until that workflow run passes.
+A new CI check, `.github/scripts/verify-engine-native-closure.sh`, checks that the APK contains the expected Sherpa and Piper ARM64 libraries, rejects duplicate ELF SONAMEs, and resolves every packaged ARM64 library's `DT_NEEDED` entries against either another packaged SONAME or the Android NDK API 29 system-library set. The check is wired into both debug and signed-release verification. CI run #384 passed this check for both the debug and signed-release APKs.
+
+
+### 3.9 CI run #384 — loader, native closure and release checkpoint
+
+CI run #384 completed successfully on branch `prototype/kojo-real-engine-package-jan1` at commit `5626acb3faf5283b1f01c08e3f78a6cac748eade`.
+
+- API 29 DEX/JNI instrumentation: passed.
+- API 35 DEX/JNI instrumentation: passed.
+- ARM64 debug build: passed.
+- ARM64 native dependency-closure verification in the debug APK: passed.
+- Unit tests and Android lint: passed.
+- Signed ARM64 release build: passed.
+- Release signature and native-library verification: passed.
+- Native dependency-closure verification in the signed release APK: passed.
+
+The API 29 and API 35 checks ran on CI emulators, not on the user's physical Redmi 8. This checkpoint validates the loader fixture and native packaging checks; it does not validate a real Sherpa/Piper plugin or actual voice synthesis.
+
+The next implementation step is the real runtime module and deterministic package builder. The runtime must compile against `:engine-api` as `compileOnly`, use the pinned Sherpa ONNX 2.0.4 and Piper phonemizer 1.6.1 artifacts, and expose a concrete `KojoEnginePlugin` implementation. The package builder must assemble only the runtime's own DEX classes plus the required Sherpa/Piper runtime classes/resources and ARM64 native libraries, without embedding host API classes or unrelated host voice code. It must generate the manifest from staged bytes, hash every payload, and leave publisher signing to a controlled release step. Keep the bundled backend and all current `:voice` dependencies until the package is installed and real Lessac plus another voice have passed synthesis and recovery tests.
