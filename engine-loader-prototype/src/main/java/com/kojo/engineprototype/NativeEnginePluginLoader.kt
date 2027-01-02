@@ -20,6 +20,8 @@ class NativeEnginePluginLoader(context: Context) {
         val dexSha256: String,
         val nativeDirectory: String,
         val nativeLibraries: Map<String, String>,
+        val assetsDirectory: String? = null,
+        val assetFiles: Map<String, String> = emptyMap(),
     )
 
     /**
@@ -84,6 +86,30 @@ class NativeEnginePluginLoader(context: Context) {
             val library = EnginePackageFiles.resolveChild(nativeDirectory, name)
             require(library.isFile && sha256(library) == expectedHash.lowercase()) {
                 "Native library missing or checksum mismatch: $name"
+            }
+        }
+
+        if (manifest.assetFiles.isNotEmpty()) {
+            val relativeAssetsDirectory = requireNotNull(manifest.assetsDirectory) {
+                "Engine package asset directory is missing."
+            }
+            val assetsDirectory = EnginePackageFiles.resolveChild(root, relativeAssetsDirectory)
+            require(assetsDirectory.isDirectory) { "Engine asset directory is missing." }
+            require(manifest.assetFiles.values.all(EnginePackageFiles::isSha256)) {
+                "An engine asset checksum is invalid."
+            }
+            require(EnginePackageFiles.assetDirectoryMatchesManifest(
+                root, assetsDirectory, manifest.assetFiles.keys
+            )) { "Engine asset directory contains missing, unsafe or undeclared files." }
+            manifest.assetFiles.forEach { (relativePath, expectedHash) ->
+                val asset = EnginePackageFiles.resolveChild(assetsDirectory, relativePath)
+                require(asset.isFile && sha256(asset) == expectedHash.lowercase()) {
+                    "Engine asset missing or checksum mismatch: $relativePath"
+                }
+            }
+        } else {
+            require(manifest.assetsDirectory == null) {
+                "An engine asset directory was declared without an authenticated asset inventory."
             }
         }
 
@@ -186,5 +212,29 @@ internal object EnginePackageFiles {
     fun nativeDirectoryMatchesManifest(directory: File, declared: Set<String>): Boolean {
         val entries = directory.listFiles() ?: return false
         return entries.all(File::isFile) && entries.map(File::getName).toSet() == declared
+    }
+
+    fun assetDirectoryMatchesManifest(root: File, directory: File, declared: Set<String>): Boolean {
+        if (declared.isEmpty()) return false
+        val canonicalRoot = root.canonicalFile.toPath()
+        val canonicalDirectory = directory.canonicalFile.toPath()
+        val actual = linkedSetOf<String>()
+        fun visit(parent: File): Boolean {
+            val entries = parent.listFiles() ?: return false
+            for (entry in entries) {
+                if (java.nio.file.Files.isSymbolicLink(entry.toPath())) return false
+                val canonical = entry.canonicalFile.toPath()
+                if (!canonical.startsWith(canonicalRoot) || !canonical.startsWith(canonicalDirectory)) return false
+                if (entry.isDirectory) {
+                    if (!visit(entry)) return false
+                } else if (entry.isFile) {
+                    actual += entry.relativeTo(directory).invariantSeparatorsPath
+                } else {
+                    return false
+                }
+            }
+            return true
+        }
+        return visit(directory) && actual == declared
     }
 }
