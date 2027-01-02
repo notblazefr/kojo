@@ -35,24 +35,24 @@ object EnginePackageManifestParser {
                 "nativeDirectory", "nativeLibraries", "assetsDirectory", "assetFiles",
             ),
         )
-        val schemaVersion = json.getInt("schemaVersion")
+        val schemaVersion = json.requireInt("schemaVersion")
         require(schemaVersion == SUPPORTED_SCHEMA_VERSION) {
             "Unsupported engine manifest schema version."
         }
-        val engineId = json.getString("engineId").also { require(it.isNotBlank() && it.length <= 128) }
-        val engineVersion = json.getString("engineVersion").also { require(it.isNotBlank() && it.length <= 128) }
-        val entryPoint = json.getString("entryPoint").also { require(EnginePackageFiles.isClassName(it)) }
-        val hostApiVersion = json.getInt("hostApiVersion")
+        val engineId = json.requireString("engineId").also { require(it.isNotBlank() && it.length <= 128) }
+        val engineVersion = json.requireString("engineVersion").also { require(it.isNotBlank() && it.length <= 128) }
+        val entryPoint = json.requireString("entryPoint").also { require(EnginePackageFiles.isClassName(it)) }
+        val hostApiVersion = json.requireInt("hostApiVersion")
         require(hostApiVersion > 0)
-        val abis = parseStrings(json.getJSONArray("supportedAbis"), MAX_ABIS)
+        val abis = parseStrings(json.requireArray("supportedAbis"), MAX_ABIS)
         require(abis.isNotEmpty() && abis.all { it.matches(Regex("[A-Za-z0-9_-]{1,32}")) })
-        val dexFile = json.getString("dexFile").also { require(safePath(it)) }
-        val dexHash = json.getString("dexSha256").also { require(EnginePackageFiles.isSha256(it)) }
-        val nativeDirectory = json.getString("nativeDirectory").also { require(safePath(it)) }
-        val nativeLibraries = parseHashMap(json.getJSONObject("nativeLibraries"), MAX_NATIVE_LIBRARIES)
+        val dexFile = json.requireString("dexFile").also { require(safePath(it)) }
+        val dexHash = json.requireString("dexSha256").also { require(EnginePackageFiles.isSha256(it)) }
+        val nativeDirectory = json.requireString("nativeDirectory").also { require(safePath(it)) }
+        val nativeLibraries = parseHashMap(json.requireObject("nativeLibraries"), MAX_NATIVE_LIBRARIES)
         require(nativeLibraries.isNotEmpty() && nativeLibraries.keys.all(EnginePackageFiles::isNativeLibraryName))
-        val assetsDirectory = json.getString("assetsDirectory").also { require(safePath(it)) }
-        val assetFiles = parseHashMap(json.getJSONObject("assetFiles"), MAX_ASSETS)
+        val assetsDirectory = json.requireString("assetsDirectory").also { require(safePath(it)) }
+        val assetFiles = parseHashMap(json.requireObject("assetFiles"), MAX_ASSETS)
         require(assetFiles.isNotEmpty() && assetFiles.keys.all(::safePath))
 
         return NativeEnginePluginLoader.Manifest(
@@ -75,7 +75,8 @@ object EnginePackageManifestParser {
         require(array.length() in 1..maximum) { "Manifest list is empty or too large." }
         val values = linkedSetOf<String>()
         for (index in 0 until array.length()) {
-            val value = array.getString(index)
+            val value = array.opt(index) as? String
+                ?: throw IllegalArgumentException("Manifest list contains a non-string value.")
             require(value.isNotBlank() && values.add(value)) { "Manifest list contains an invalid or duplicate value." }
         }
         return values
@@ -86,7 +87,8 @@ object EnginePackageManifestParser {
         val keys = json.keys().asSequence().toList()
         require(keys.size in 1..maximum) { "Manifest inventory is empty or too large." }
         keys.sorted().forEach { key ->
-            val hash = json.getString(key)
+            val hash = json.opt(key) as? String
+                ?: throw IllegalArgumentException("Manifest inventory contains a non-string checksum.")
             require(safePath(key) && EnginePackageFiles.isSha256(hash)) {
                 "Manifest inventory contains an invalid path or checksum."
             }
@@ -94,6 +96,30 @@ object EnginePackageManifestParser {
         }
         return result
     }
+
+
+    private fun JSONObject.requireString(key: String): String =
+        opt(key) as? String ?: throw IllegalArgumentException("Manifest field '" + key + "' must be a string.")
+
+    private fun JSONObject.requireInt(key: String): Int {
+        val value = opt(key) as? Number
+            ?: throw IllegalArgumentException("Manifest field '" + key + "' must be an integer.")
+        val numeric = value.toDouble()
+        val longValue = value.toLong()
+        require(numeric.isFinite() && numeric == longValue.toDouble() &&
+            longValue in Int.MIN_VALUE..Int.MAX_VALUE) {
+            "Manifest field '" + key + "' must be an integer."
+        }
+        return longValue.toInt()
+    }
+
+    private fun JSONObject.requireArray(key: String): JSONArray =
+        opt(key) as? JSONArray
+            ?: throw IllegalArgumentException("Manifest field '" + key + "' must be an array.")
+
+    private fun JSONObject.requireObject(key: String): JSONObject =
+        opt(key) as? JSONObject
+            ?: throw IllegalArgumentException("Manifest field '" + key + "' must be an object.")
 
     private fun requireKeys(json: JSONObject, expected: Set<String>) {
         val actual = json.keys().asSequence().toSet()
