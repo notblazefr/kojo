@@ -10,14 +10,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import com.kojo.assistant.accessibility.KojoAccessibilityService
 
@@ -35,8 +38,17 @@ private fun isKojoAccessibilityEnabled(context: Context): Boolean {
 @Composable
 fun AccessibilitySettings() {
     val context = LocalContext.current
-    var enabled by remember {
-        mutableStateOf(isKojoAccessibilityEnabled(context))
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var enabled by remember { mutableStateOf(isKojoAccessibilityEnabled(context)) }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                enabled = isKojoAccessibilityEnabled(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     Column(
@@ -52,7 +64,7 @@ fun AccessibilitySettings() {
             style = MaterialTheme.typography.bodyMedium,
         )
         Text(
-            if (enabled) "Accessibility is enabled. You can turn it off any time in Android Settings."
+            if (enabled) "Accessibility is enabled. Use the button below to open Android Settings and switch it off."
             else "Accessibility is currently off. KOJO's normal voice commands and API chat do not require it.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -68,13 +80,10 @@ fun AccessibilitySettings() {
             },
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(if (enabled) "Manage in Android Settings" else "Enable optional Accessibility")
-        }
-        TextButton(onClick = { enabled = isKojoAccessibilityEnabled(context) }) {
-            Text("Refresh permission status")
+            Text(if (enabled) "Disable" else "Enable")
         }
         Text(
-            "After enabling the service, return to KOJO. You can disable it from the same Android Settings page whenever you want.",
+            "Android requires this permission to be changed in system settings. Return to KOJO after switching it; the button will update automatically.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
