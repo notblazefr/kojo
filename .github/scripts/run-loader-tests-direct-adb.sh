@@ -36,8 +36,11 @@ fi
 
 test_package="$("$apkanalyzer" manifest application-id "$test_apk")"
 manifest_xml="$("$apkanalyzer" manifest print "$test_apk")"
-instrumentation_line="$(printf '%s\n' "$manifest_xml" | grep -m1 '<instrumentation ' || true)"
-runner_class="$(printf '%s\n' "$instrumentation_line" | sed -n 's/.*android:name="\([^"]*\)".*/\1/p')"
+runner_class="$(printf '%s\n' "$manifest_xml" | sed -n '/<instrumentation[[:space:]]*$/,/\/>/s/.*android:name="\([^"]*\)".*/\1/p' | head -n1)"
+if [[ -z "$runner_class" ]]; then
+  # aapt/apkanalyzer may emit the opening tag and attributes on one line
+  runner_class="$(printf '%s\n' "$manifest_xml" | sed -n 's/.*<instrumentation[^>]*android:name="\([^"]*\)".*/\1/p' | head -n1)"
+fi
 if [[ -z "$test_package" || -z "$runner_class" ]]; then
   echo "::error::Could not read instrumentation package/runner from $test_apk"
   printf '%s\n' "$manifest_xml"
