@@ -35,6 +35,25 @@ class EnginePackagePathTest {
     }
 
     @Test
+    fun assetDirectoryMustExactlyMatchDeclaredInventory() {
+        val root = Files.createTempDirectory("kojo-assets-root").toFile()
+        val assets = File(root, "assets").apply { mkdirs() }
+        try {
+            File(assets, "espeak-ng-data/phontab").apply {
+                parentFile.mkdirs()
+                writeText("trusted phonemizer data")
+            }
+            val declared = setOf("espeak-ng-data/phontab")
+            assertTrue(EnginePackageFiles.assetDirectoryMatchesManifest(root, assets, declared))
+            assertFalse(EnginePackageFiles.assetDirectoryMatchesManifest(root, assets, setOf("espeak-ng-data/missing")))
+            File(assets, "unexpected.bin").writeText("not declared")
+            assertFalse(EnginePackageFiles.assetDirectoryMatchesManifest(root, assets, declared))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun nativeLibraryNamesMustBeSharedObjects() {
         assertTrue(EnginePackageFiles.isNativeLibraryName("libsherpa-onnx-jni.so"))
         assertFalse(EnginePackageFiles.isNativeLibraryName("../libbad.so"))
