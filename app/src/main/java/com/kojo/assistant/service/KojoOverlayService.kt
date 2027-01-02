@@ -652,24 +652,28 @@ class KojoOverlayService : Service() {
             }
         }
         val kind = OverlayStatus.from(message)
-        currentTaskStatus = when (kind) {
-            OverlayStatus.LISTENING -> "Listening"
-            OverlayStatus.PROCESSING -> "Processing"
-            OverlayStatus.SPEAKING -> "Speaking"
-            OverlayStatus.PAUSED -> "Paused"
-            OverlayStatus.AWAITING_PERMISSION -> "Waiting for permission"
-            OverlayStatus.PLACEHOLDER -> "Ready"
-            OverlayStatus.FINISHED -> message.lineSequence().first().take(42)
+        val detail = message.lineSequence().first().trim().take(72)
+        currentTaskStatus = when {
+            message.startsWith("Listening for a follow-up", ignoreCase = true) -> "Listening for next command"
+            message.startsWith("Processing AI", ignoreCase = true) -> "Thinking with your AI provider"
+            message.startsWith("Processing Android", ignoreCase = true) -> "Recognising your command"
+            message.startsWith("Opening ", ignoreCase = true) -> detail
+            message.startsWith("Command completed", ignoreCase = true) -> "Command completed"
+            message.startsWith("Speaking", ignoreCase = true) -> "Speaking response"
+            message.startsWith("Speech paused", ignoreCase = true) -> "Speech paused"
+            else -> detail.ifBlank { "Working…" }
         }
         speechPaused = kind == OverlayStatus.PAUSED
         val activeState = kind.isActive
         val label = when {
-            kind == OverlayStatus.LISTENING -> "Listening…"
-            kind == OverlayStatus.PROCESSING -> "Processing…"
-            kind == OverlayStatus.SPEAKING -> "Speaking…"
-            kind == OverlayStatus.PAUSED -> "Paused"
+            message.startsWith("Listening for a follow-up", ignoreCase = true) -> "Listening again…"
+            message.startsWith("Processing AI", ignoreCase = true) -> "Thinking…"
+            message.startsWith("Processing Android", ignoreCase = true) -> "Recognising…"
+            message.startsWith("Opening ", ignoreCase = true) -> detail.take(26)
             message.startsWith("Command completed", ignoreCase = true) -> "Done"
-            else -> message.lineSequence().first().take(22)
+            message.startsWith("Speaking", ignoreCase = true) -> "Speaking…"
+            message.startsWith("Speech paused", ignoreCase = true) -> "Paused"
+            else -> detail.take(26).ifBlank { "Working…" }
         }
         val state = when {
             label.startsWith("Listening") -> "listening"
