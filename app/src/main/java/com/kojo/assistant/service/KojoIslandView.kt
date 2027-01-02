@@ -50,6 +50,8 @@ class KojoIslandView(
     }
     private val pill = RectF()
     private var label = "Listening…"
+    private var visibleCharacters = label.length
+    private var textAnimator: ValueAnimator? = null
     private var active = true
     private val animator = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = (2400f / motionSpeed).toLong().coerceAtLeast(500L)
@@ -63,7 +65,20 @@ class KojoIslandView(
     }
 
     fun setStatus(status: String, isActive: Boolean, state: String) {
-        label = status
+        if (label != status) {
+            label = status
+            textAnimator?.cancel()
+            visibleCharacters = 0
+            textAnimator = ValueAnimator.ofInt(0, status.length).apply {
+                duration = (status.length * 13L).coerceIn(120L, 420L)
+                interpolator = LinearInterpolator()
+                addUpdateListener {
+                    visibleCharacters = it.animatedValue as Int
+                    invalidate()
+                }
+                start()
+            }
+        }
         active = isActive
         contentDescription = "KOJO $status"
         invalidate()
@@ -78,6 +93,8 @@ class KojoIslandView(
 
     override fun onDetachedFromWindow() {
         animator.cancel()
+        textAnimator?.cancel()
+        textAnimator = null
         super.onDetachedFromWindow()
     }
 
@@ -95,7 +112,7 @@ class KojoIslandView(
         val d = density
         val w = width.toFloat()
         val h = height.toFloat()
-        pill.set(10f * d, 7f * d, w - 10f * d, h - 7f * d)
+        pill.set(7f * d, 7f * d, w - 7f * d, h - 7f * d)
         val corner = (pill.height() * theme.islandCorner).coerceAtLeast(4f * d)
 
         if (drawChrome) {
@@ -114,11 +131,11 @@ class KojoIslandView(
         canvas.drawCircle(pill.left + 12f * d, pill.centerY(), 3.5f * d, dotPaint)
         textPaint.color = theme.ink.toInt()
         val fitted = android.text.TextUtils.ellipsize(
-            label, android.text.TextPaint(textPaint), pill.width() - 54f * d,
+            label.take(visibleCharacters), android.text.TextPaint(textPaint), pill.width() - 62f * d,
             android.text.TextUtils.TruncateAt.END,
         ).toString()
         canvas.drawText(
-            fitted, pill.left + 27f * d,
+            fitted, pill.left + 31f * d,
             pill.centerY() - (textPaint.ascent() + textPaint.descent()) / 2f,
             textPaint,
         )
