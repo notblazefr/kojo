@@ -15,7 +15,9 @@ enum class OverlayStatus {
                 message.startsWith("Allow microphone") -> AWAITING_PERMISSION
                 has("listening stopped") -> FINISHED
                 has("listening") -> LISTENING
-                has("processing") || has("starting") || has("loading") -> PROCESSING
+                has("processing") || has("starting") || has("loading") ||
+                    has("queued") || has("restarting") || has("thinking") ||
+                    has("recognizing") || has("opening") || has("working") -> PROCESSING
                 has("speech paused") || has("paused") -> PAUSED
                 has("speaking") -> SPEAKING
                 else -> FINISHED
