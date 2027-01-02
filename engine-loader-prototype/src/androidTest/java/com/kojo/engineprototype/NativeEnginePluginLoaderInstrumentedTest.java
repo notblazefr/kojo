@@ -44,7 +44,7 @@ public final class NativeEnginePluginLoaderInstrumentedTest {
                 dex.getName(),
                 sha256(dex),
                 "lib",
-                Collections.singletonMap("libfixture.so", sha256(nativeLibrary)), null, Collections.emptyMap());
+                Collections.singletonMap("libfixture.so", sha256(nativeLibrary)), null, Collections.emptyMap(), EnginePackageManifestParser.SUPPORTED_SCHEMA_VERSION);
 
         KojoEnginePlugin plugin = loadSigned(context, packageDirectory, manifest);
         assertSame("Plugin must implement the exact host API class, not a duplicate copy",
@@ -86,7 +86,7 @@ public final class NativeEnginePluginLoaderInstrumentedTest {
                     dex.getName(),
                     sha256(dex),
                     "lib",
-                    Collections.singletonMap("libfixture.so", sha256(nativeLibrary)), null, Collections.emptyMap());
+                    Collections.singletonMap("libfixture.so", sha256(nativeLibrary)), null, Collections.emptyMap(), EnginePackageManifestParser.SUPPORTED_SCHEMA_VERSION);
             try {
                 loadSigned(context, packageDirectory, manifest);
                 fail("An unhealthy plugin must not be activated.");
@@ -116,7 +116,7 @@ public final class NativeEnginePluginLoaderInstrumentedTest {
                 "dex-jni-fixture", "2", "com.kojo.fixture.NativePlugin",
                 KojoEngineApi.VERSION, Collections.singleton(abi), dex.getName(),
                 sha256(dex), "lib",
-                Collections.singletonMap("libfixture.so", sha256(nativeLibrary)), null, Collections.emptyMap());
+                Collections.singletonMap("libfixture.so", sha256(nativeLibrary)), null, Collections.emptyMap(), EnginePackageManifestParser.SUPPORTED_SCHEMA_VERSION);
         try (java.io.FileOutputStream output = new java.io.FileOutputStream(dex, true)) {
             output.write(0x42);
         }
@@ -139,7 +139,7 @@ public final class NativeEnginePluginLoaderInstrumentedTest {
                 "dex-jni-fixture", "2", "com.kojo.fixture.NativePlugin",
                 KojoEngineApi.VERSION, Collections.singleton(abi), dex.getName(),
                 sha256(dex), "lib",
-                Collections.singletonMap("libfixture.so", sha256(nativeLibrary)), null, Collections.emptyMap());
+                Collections.singletonMap("libfixture.so", sha256(nativeLibrary)), null, Collections.emptyMap(), EnginePackageManifestParser.SUPPORTED_SCHEMA_VERSION);
         try (java.io.FileOutputStream output = new java.io.FileOutputStream(nativeLibrary, true)) {
             output.write(0x42);
         }
@@ -169,7 +169,8 @@ public final class NativeEnginePluginLoaderInstrumentedTest {
                 sha256(dex), "lib",
                 Collections.singletonMap("libfixture.so", sha256(nativeLibrary)),
                 "assets",
-                Collections.singletonMap("espeak-ng-data/phontab", sha256(asset)));
+                Collections.singletonMap("espeak-ng-data/phontab", sha256(asset)),
+                EnginePackageManifestParser.SUPPORTED_SCHEMA_VERSION);
         try (java.io.FileOutputStream output = new java.io.FileOutputStream(asset, true)) {
             output.write(0x42);
         }
