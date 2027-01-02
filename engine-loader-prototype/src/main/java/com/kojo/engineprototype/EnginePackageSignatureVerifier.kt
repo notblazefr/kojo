@@ -56,6 +56,13 @@ object EnginePackageSignatureVerifier {
                 out.writeUTF(name)
                 out.writeUTF(hash.lowercase())
             }
+            out.writeBoolean(manifest.assetsDirectory != null)
+            manifest.assetsDirectory?.let(out::writeUTF)
+            out.writeInt(manifest.assetFiles.size)
+            manifest.assetFiles.toSortedMap().forEach { (path, hash) ->
+                out.writeUTF(path)
+                out.writeUTF(hash.lowercase())
+            }
         }
         return bytes.toByteArray()
     }
