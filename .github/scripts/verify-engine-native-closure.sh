@@ -7,7 +7,7 @@ MIN_API="${3:-29}"
 test -s "$APK" || { echo "::error::APK not found: $APK" >&2; exit 1; }
 
 NDK_ROOT="${ANDROID_HOME:-$HOME/Android/Sdk}/ndk"
-READELF="$(find "$NDK_ROOT" -name llvm-readelf -type f -print 2>/dev/null | sort | tail -n 1)"
+READELF="$(find "$NDK_ROOT" -name llvm-readelf -print 2>/dev/null | sort | tail -n 1)"
 test -n "$READELF" && test -x "$READELF" || {
   echo "::error::Android NDK llvm-readelf not found under $NDK_ROOT" >&2
   exit 1
@@ -57,7 +57,7 @@ for LIB in "${LIBS[@]}"; do
     if [ -n "${PACKAGED_SONAMES[$NEEDED]:-}" ]; then
       continue
     fi
-    if find "$SYSROOT" -type f -o -type l | grep -Fq "/$NEEDED"; then
+    if [ -e "$SYSROOT/$NEEDED" ]; then
       continue
     fi
     echo "::error::Unresolved DT_NEEDED '$NEEDED' from $(basename "$LIB") for $ABI (not packaged and not in Android API $MIN_API NDK sysroot)" >&2
