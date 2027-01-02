@@ -65,6 +65,15 @@ tasks.register<JavaExec>("convertFixtureClassesToDex") {
                 output.outputStream().use { destination -> input.copyTo(destination) }
             }
         }
+        ZipFile(output).use { classes ->
+            val duplicateApiClasses = classes.entries().asSequence()
+                .map { it.name }
+                .filter { it.startsWith("com/kojo/engineprototype/") }
+                .toList()
+            check(duplicateApiClasses.isEmpty()) {
+                "Fixture DEX input must not bundle host API classes: $duplicateApiClasses"
+            }
+        }
         fixtureDexOutput.get().asFile.mkdirs()
     }
 }
