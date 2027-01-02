@@ -28,15 +28,37 @@ class SherpaPiperEnginePlugin : KojoEnginePlugin {
     @Volatile
     private var appContext: Context? = null
 
+    @Volatile
+    private var phonemizerDataPath: String? = null
+
     private val sessions = ConcurrentHashMap.newKeySet<RuntimeSession>()
 
+    // Compatibility path for callers using the host APK's bundled eSpeak assets.
     override fun initialize(context: Context) {
         val applicationContext = context.applicationContext
         synchronized(this) {
             if (appContext == null) {
-                piperPhonemizeInitialize(applicationContext)
+                val status = piperPhonemizeInitialize(applicationContext)
+                check(status >= 0) { "Piper phonemizer could not initialize bundled eSpeak resources." }
                 appContext = applicationContext
             }
+        }
+    }
+
+    // The verified engine package carries its own eSpeak data outside the host APK.
+    override fun initialize(context: Context, runtimeDirectory: File) {
+        val applicationContext = context.applicationContext
+        val dataDirectory = File(runtimeDirectory, "assets/espeak-ng-data").canonicalFile
+        check(dataDirectory.isDirectory && dataDirectory.listFiles()?.isNotEmpty() == true) {
+            "Engine package eSpeak NG resources are missing."
+        }
+        synchronized(this) {
+            if (phonemizerDataPath != dataDirectory.absolutePath) {
+                val status = piperPhonemizeInitialize(dataDirectory.absolutePath)
+                check(status >= 0) { "Piper phonemizer could not initialize packaged eSpeak resources." }
+                phonemizerDataPath = dataDirectory.absolutePath
+            }
+            appContext = applicationContext
         }
     }
 
