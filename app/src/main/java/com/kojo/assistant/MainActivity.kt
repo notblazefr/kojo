@@ -2,6 +2,7 @@ package com.kojo.assistant
 
 import androidx.compose.runtime.CompositionLocalProvider
 import com.kojo.assistant.ui.activity.KojoHistory
+import com.kojo.assistant.ui.chat.AiChatScreen
 import com.kojo.assistant.ui.navigation.KojoTab
 import com.kojo.assistant.ui.navigation.LocalKojoNav
 import android.content.Intent
@@ -43,6 +44,7 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalKojoNav provides { tab ->
                     currentScreen = when (tab) {
                         KojoTab.HOME -> AppScreen.HOME
+                        KojoTab.CHAT -> AppScreen.CHAT
                         KojoTab.HISTORY -> AppScreen.HISTORY
                         KojoTab.SETTINGS -> AppScreen.SETTINGS
                     }
@@ -70,6 +72,7 @@ class MainActivity : ComponentActivity() {
                         onToggleKojo = ::handleKojoToggle,
                     )
                     AppScreen.HISTORY -> KojoHistory(historyRefreshToken)
+                    AppScreen.CHAT -> AiChatScreen(onOpenSettings = { currentScreen = AppScreen.SETTINGS })
                 }
                 }
                 if (showSplash) {
@@ -122,4 +125,5 @@ private enum class AppScreen {
     PERMISSIONS,
     SETTINGS,
     HISTORY,
+    CHAT,
 }
