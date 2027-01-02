@@ -15,15 +15,42 @@ android {
 }
 
 val sherpaAar = project(":voice").layout.buildDirectory.file("downloads/sherpa-onnx-2.0.4.aar")
+val sherpaCompileJar = layout.buildDirectory.file("generated/sherpaCompile/classes.jar")
 
 tasks.named("preBuild").configure {
     dependsOn(":voice:downloadSherpaOnnxAar")
 }
 
+// AGP does not expose classes from a local AAR on a compileOnly configuration
+// consistently. Extract only its classes.jar for compilation; the full AAR
+// remains an external runtime payload and is not embedded in this plugin AAR.
+val extractSherpaCompileJar by tasks.registering {
+    dependsOn(":voice:downloadSherpaOnnxAar")
+    inputs.file(sherpaAar)
+    outputs.file(sherpaCompileJar)
+    doLast {
+        val source = sherpaAar.get().asFile
+        check(source.isFile) { "Sherpa AAR is missing: $source" }
+        val output = sherpaCompileJar.get().asFile
+        output.parentFile.mkdirs()
+        ZipFile(source).use { aar ->
+            val classes = aar.getEntry("classes.jar")
+                ?: error("Sherpa AAR does not contain classes.jar")
+            aar.getInputStream(classes).use { input ->
+                output.outputStream().use { target -> input.copyTo(target) }
+            }
+        }
+        check(output.isFile && output.length() > 0L) {
+            "Sherpa compile classpath JAR was not extracted."
+        }
+    }
+}
+
 dependencies {
     // The host owns the API classes. Never package a second copy in the plugin DEX.
     compileOnly(project(":engine-api"))
-    // Sherpa is a separate runtime payload; compile against its AAR without embedding a local AAR in this AAR.\n    compileOnly(files(sherpaAar))
+    // Compile against Sherpa's Java/Kotlin API without nesting the local AAR.
+    compileOnly(files(sherpaCompileJar).builtBy(extractSherpaCompileJar))
     implementation("com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.6.1")
 }
 
