@@ -62,9 +62,13 @@ done
 } >> "$OUT/inventory.txt"
 
 # Inspect ELF DT_NEEDED entries using the Android NDK toolchain.
-READELF="$(find "${ANDROID_HOME:-$HOME/Android/Sdk}/ndk" -type f -name llvm-readelf 2>/dev/null | sort | tail -n 1)"
-if [ -z "$READELF" ]; then
-  echo "Android NDK llvm-readelf was not found; cannot verify native dependency closure." >&2
+NDK_ROOT="${ANDROID_HOME:-$HOME/Android/Sdk}/ndk"
+# NDK toolchain utilities may be symlinks; do not restrict discovery to regular files.
+READELF="$(find "$NDK_ROOT" -name llvm-readelf -print 2>/dev/null | sort | tail -n 1)"
+if [ -z "$READELF" ] || [ ! -x "$READELF" ]; then
+  echo "Android NDK llvm-readelf was not found or is not executable under $NDK_ROOT." >&2
+  echo "Available NDK toolchain candidates:" >&2
+  find "$NDK_ROOT" \( -name 'llvm-read*' -o -name 'llvm-readelf*' \) -print 2>/dev/null | head -n 20 >&2 || true
   exit 1
 fi
 {
