@@ -1,7 +1,6 @@
 package com.kojo.assistant.ui.home
 
 import com.kojo.assistant.ui.components.KojoMicButton
-import com.kojo.assistant.ui.components.KojoSendButton
 import com.kojo.assistant.ui.components.MicState
 import android.Manifest
 import android.content.pm.PackageManager
@@ -14,21 +13,16 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,7 +50,6 @@ fun KojoHome(
     historyRefreshToken: Int,
 ) = CommandScreen(onBack = {}) { assistant ->
     var voice by rememberSaveable { mutableStateOf(false) }
-    var message by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
     val navigate = LocalKojoNav.current
     var recent by remember { mutableStateOf(CommandHistory.read(context).take(2)) }
@@ -70,13 +63,6 @@ fun KojoHome(
         voice = false
     }
     BackHandler(voice) { leaveVoice() }
-
-    fun send() {
-        if (!AssistantStatus.canSubmit(message, processing)) return
-        val text = message.trim()
-        message = ""
-        assistant.send(text)
-    }
 
     val millis = if (LocalKojoAnimationsEnabled.current) (320 / LocalKojoMotionSpeed.current).toInt() else 0
     val width = LocalConfiguration.current.screenWidthDp
@@ -143,27 +129,12 @@ fun KojoHome(
         AnimatedVisibility(!voice, enter = enter, exit = exit) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 ThemedPanel {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        BasicTextField(
-                            value = message,
-                            onValueChange = { message = it },
-                            modifier = Modifier.weight(1f).semantics { contentDescription = "Message" },
-                            textStyle = LocalTextStyle.current.copy(color = LocalContentColor.current, fontSize = 16.sp),
-                            cursorBrush = SolidColor(accent),
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                            keyboardActions = KeyboardActions(onSend = { send() }),
-                            decorationBox = { field ->
-                                if (message.isEmpty()) Text("Ask KOJO anything...", color = soft)
-                                field()
-                            },
-                        )
-                        KojoMicButton(MicState.of(assistant.listening, processing)) {
-                            voice = true
-                            assistant.startVoice()
+                    Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Voice control lives on the orb.", color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Use the floating orb to speak and ask KOJO to operate your phone. Normal AI conversations are in the AI Chat tab.", color = soft, fontSize = 13.sp)
+                        OutlinedButton(onClick = { navigate(KojoTab.CHAT) }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Open AI Chat")
                         }
-                        Spacer(Modifier.width(8.dp))
-                        KojoSendButton(AssistantStatus.canSubmit(message, processing)) { send() }
                     }
                 }
                 if (processing) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -200,12 +171,6 @@ fun KojoHome(
                         TextButton(assistant.toggleAutoSpeak) {
                             Text(if (assistant.autoSpeakEnabled) "Auto on" else "Auto off")
                         }
-                    }
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Open app" to "Open ", "Call" to "Call ", "Alarm" to "Set an alarm for ").forEach { (name, start) ->
-                        SuggestionChip({ message = start }, { Text(name, maxLines = 1) }, Modifier.weight(1f))
                     }
                 }
 
