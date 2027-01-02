@@ -106,6 +106,14 @@ class EnginePackageSignatureVerifierTest {
         )
     }
 
+    @Test
+    fun rejectsSchemaVersionChangedAfterSigning() {
+        val publisher = keyPair()
+        val original = manifest()
+        val signature = sign(original, publisher)
+        val modified = original.copy(schemaVersion = original.schemaVersion + 1)
+        assertFalse(EnginePackageSignatureVerifier.verify(modified, signature, publisher.public))
+    }
     private fun keyPair(): KeyPair =
         KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair()
 
