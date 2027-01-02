@@ -22,6 +22,7 @@ class NativeEnginePluginLoader(context: Context) {
         val nativeLibraries: Map<String, String>,
         val assetsDirectory: String? = null,
         val assetFiles: Map<String, String> = emptyMap(),
+        val schemaVersion: Int = EnginePackageManifestParser.SUPPORTED_SCHEMA_VERSION,
     )
 
     /**
@@ -42,6 +43,9 @@ class NativeEnginePluginLoader(context: Context) {
 
     /** Internal-only primitive for instrumentation fixtures and already-authenticated callers. */
     internal fun loadAuthenticatedPackage(packageDirectory: File, manifest: Manifest): KojoEnginePlugin {
+        require(manifest.schemaVersion == EnginePackageManifestParser.SUPPORTED_SCHEMA_VERSION) {
+            "Unsupported engine manifest schema version."
+        }
         val root = packageDirectory.canonicalFile
         require(root.isDirectory) { "Engine package directory is missing." }
         require(manifest.engineId.isNotBlank() && manifest.engineVersion.isNotBlank()) {
