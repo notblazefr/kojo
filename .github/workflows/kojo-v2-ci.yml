@@ -160,6 +160,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -wipe-data
           emulator-boot-timeout: 900
           disable-animations: true
+          # Keep ADB recovery separate from the instrumentation assertions.
           script: |
             bash .github/scripts/wait-for-emulator.sh
             bash .github/scripts/run-loader-tests-with-adb-recovery.sh
