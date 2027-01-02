@@ -348,6 +348,11 @@ fun CommandScreen(
         ).any { response.startsWith(it, ignoreCase = true) }
         val settings = VoicePreferences.read(voicePreferences)
         autoSpeakEnabled = settings.autoSpeak
+        if (continuousListening && !transient &&
+            !status.contains(" Listening for a follow-up")
+        ) {
+            status = "$response Listening for a follow-up…"
+        }
         if (response.startsWith("Processing", ignoreCase = true)) {
             lastSpokenResponse = ""
             if (!speechSequenceActive) displayedStatus = status
