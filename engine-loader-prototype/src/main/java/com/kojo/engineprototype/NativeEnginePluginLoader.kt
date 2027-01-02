@@ -132,7 +132,7 @@ class NativeEnginePluginLoader(context: Context) {
             require(plugin.engineId == manifest.engineId && plugin.engineVersion == manifest.engineVersion) {
                 "Loaded engine identity does not match the signed package manifest."
             }
-            plugin.initialize(appContext)
+            plugin.initialize(appContext, root)
             check(runCatching { plugin.healthCheck() }.getOrDefault(false)) {
                 "Engine plugin health check failed."
             }
