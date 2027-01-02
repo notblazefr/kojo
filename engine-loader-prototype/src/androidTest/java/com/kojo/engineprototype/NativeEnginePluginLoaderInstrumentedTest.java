@@ -44,7 +44,7 @@ public final class NativeEnginePluginLoaderInstrumentedTest {
                 dex.getName(),
                 sha256(dex),
                 "lib",
-                Collections.singletonMap("libfixture.so", sha256(nativeLibrary))
+                Collections.singletonMap("libfixture.so", sha256(nativeLibrary)), null, Collections.emptyMap())
         );
 
         KojoEnginePlugin plugin = loadSigned(context, packageDirectory, manifest);
@@ -87,7 +87,7 @@ public final class NativeEnginePluginLoaderInstrumentedTest {
                     dex.getName(),
                     sha256(dex),
                     "lib",
-                    Collections.singletonMap("libfixture.so", sha256(nativeLibrary))
+                    Collections.singletonMap("libfixture.so", sha256(nativeLibrary)), null, Collections.emptyMap())
             );
             try {
                 loadSigned(context, packageDirectory, manifest);
@@ -118,7 +118,7 @@ public final class NativeEnginePluginLoaderInstrumentedTest {
                 "dex-jni-fixture", "2", "com.kojo.fixture.NativePlugin",
                 KojoEngineApi.VERSION, Collections.singleton(abi), dex.getName(),
                 sha256(dex), "lib",
-                Collections.singletonMap("libfixture.so", sha256(nativeLibrary)));
+                Collections.singletonMap("libfixture.so", sha256(nativeLibrary)), null, Collections.emptyMap()));
         try (java.io.FileOutputStream output = new java.io.FileOutputStream(dex, true)) {
             output.write(0x42);
         }
@@ -141,11 +141,40 @@ public final class NativeEnginePluginLoaderInstrumentedTest {
                 "dex-jni-fixture", "2", "com.kojo.fixture.NativePlugin",
                 KojoEngineApi.VERSION, Collections.singleton(abi), dex.getName(),
                 sha256(dex), "lib",
-                Collections.singletonMap("libfixture.so", sha256(nativeLibrary)));
+                Collections.singletonMap("libfixture.so", sha256(nativeLibrary)), null, Collections.emptyMap()));
         try (java.io.FileOutputStream output = new java.io.FileOutputStream(nativeLibrary, true)) {
             output.write(0x42);
         }
 
+        assertPackageRejected(context, packageDirectory, manifest);
+    }
+
+    @Test
+    public void rejectsAssetPayloadTamperedAfterManifestSigning() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        File packageDirectory = preparePackage(context);
+        String abi = selectedAbi();
+        File nativeDirectory = new File(packageDirectory, "lib");
+        nativeDirectory.mkdirs();
+        File nativeLibrary = new File(nativeDirectory, "libfixture.so");
+        copyAsset(context, "engine-fixture/lib-" + abi + ".so", nativeLibrary);
+        File assetDirectory = new File(packageDirectory, "assets/espeak-ng-data");
+        assetDirectory.mkdirs();
+        File asset = new File(assetDirectory, "phontab");
+        try (java.io.FileOutputStream output = new java.io.FileOutputStream(asset)) {
+            output.write(new byte[] { 1, 2, 3, 4 });
+        }
+        File dex = new File(packageDirectory, "plugin.dex");
+        NativeEnginePluginLoader.Manifest manifest = new NativeEnginePluginLoader.Manifest(
+                "dex-jni-fixture", "2", "com.kojo.fixture.NativePlugin",
+                KojoEngineApi.VERSION, Collections.singleton(abi), dex.getName(),
+                sha256(dex), "lib",
+                Collections.singletonMap("libfixture.so", sha256(nativeLibrary)),
+                "assets",
+                Collections.singletonMap("espeak-ng-data/phontab", sha256(asset)));
+        try (java.io.FileOutputStream output = new java.io.FileOutputStream(asset, true)) {
+            output.write(0x42);
+        }
         assertPackageRejected(context, packageDirectory, manifest);
     }
 
