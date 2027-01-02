@@ -234,6 +234,14 @@ tasks.register("packageEngineBundle") {
         val nativeJson = nativeFiles.entries.joinToString(",\n") {
             "    \"${it.key}\": \"${it.value}\""
         }
+        val assetFiles = assetsDirectory.walkTopDown()
+            .filter { it.isFile }
+            .associate { it.relativeTo(assetsDirectory).invariantSeparatorsPath to sha256(it) }
+            .toSortedMap()
+        check(assetFiles.isNotEmpty()) { "Engine bundle contains no authenticated asset files." }
+        val assetJson = assetFiles.entries.joinToString(",\n") {
+            "    \"${it.key}\": \"${it.value}\""
+        }
         val manifest = """{
   "schemaVersion": 1,
   "engineId": "sherpa-onnx-piper",
@@ -247,7 +255,10 @@ tasks.register("packageEngineBundle") {
   "nativeLibraries": {
 $nativeJson
   },
-  "assetsDirectory": "assets"
+  "assetsDirectory": "assets",
+  "assetFiles": {
+$assetJson
+  }
 }
 """
         File(root, "manifest.json").writeText(manifest)
