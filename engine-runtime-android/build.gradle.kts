@@ -23,7 +23,7 @@ tasks.named("preBuild").configure {
 dependencies {
     // The host owns the API classes. Never package a second copy in the plugin DEX.
     compileOnly(project(":engine-api"))
-    implementation(files(sherpaAar))
+    // Sherpa is a separate runtime payload; compile against its AAR without embedding a local AAR in this AAR.\n    compileOnly(files(sherpaAar))
     implementation("com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.6.1")
 }
 
