@@ -116,3 +116,17 @@ Keep the API package/class names stable during extraction to avoid changing the 
 The API-only Android library `:engine-api` has now been added. Its Android resource namespace is `com.kojo.engineapi`, while the four API declarations retain their original `com.kojo.engineprototype` source package and API version 2. `:engine-loader-prototype` exposes the API dependency, while `:engine-loader-fixture` compiles against `:engine-api` using `compileOnly` and uses the API module's classes JAR as its D8 classpath. The fixture build now rejects a classes JAR containing `com/kojo/engineprototype/` entries, and the successful-load instrumentation test asserts that the plugin implements the exact host `KojoEnginePlugin` class object.
 
 This source-level wiring has not yet been validated by CI because app builds remain paused pending explicit approval. The next validation step is a user-approved build/test run on API 29 and API 35. Only after that passes should the real runtime module be introduced. The real runtime must apply the same compileOnly/no-duplicate-API rule and add an equivalent package-level check.
+
+### 3.8 Resolved artifact inventory and CI checkpoint
+
+The pinned Piper phonemizer v1.6.1 AAR is now resolved by its exact Gradle module-coordinate cache path and verified against SHA-256 `e8cf1b31c85a199f3258144bc5c4c23b1ce942c3e5ed7fea7dd0d4227980e285`. The inventory artifact from CI run #380 contains the resolved AAR and its full entry/class inventory.
+
+The native inventory confirms that the Piper AAR contributes `libpiper-phonemize-jni.so` for the packaged ABIs. Its recorded `DT_NEEDED` entries are Android platform libraries (`libm.so`, `libandroid.so`, `liblog.so`, `libdl.so`, and `libc.so`); it does not introduce another third-party native dependency in this artifact. Sherpa's JNI/C++/C API chain and ONNX Runtime are separate native files and must all remain in the engine package.
+
+CI run #380 passed the API 29 and API 35 DEX/JNI loader instrumentation jobs and the ARM64 build. Its measured APK sizes were:
+- ARM64 debug APK: 101,205,128 bytes.
+- Signed ARM64 release APK: 91,320,079 bytes; the configured release signing certificate was verified.
+
+The release APK is therefore currently below the 100 MB threshold as a raw APK file, but this is not evidence of modular size reduction: Sherpa and Piper are still bundled in the host APK. The debug APK remains above 100 MB. The final acceptance criterion remains a measured release/base APK below 100 MB after the modular engine has been moved out and existing TTS functionality has passed regression tests.
+
+A new CI check, `.github/scripts/verify-engine-native-closure.sh`, now checks that the APK contains the expected Sherpa and Piper ARM64 libraries, rejects duplicate ELF SONAMEs, and resolves every packaged ARM64 library's `DT_NEEDED` entries against either another packaged SONAME or the Android NDK API 29 system-library set. The check is wired into both debug and signed-release verification. This new check is committed but has not yet produced a CI result; do not treat native closure as validated until that workflow run passes.
