@@ -139,7 +139,7 @@ public final class NativeEnginePluginLoaderInstrumentedTest {
                 "dex-jni-fixture", "2", "com.kojo.fixture.NativePlugin",
                 KojoEngineApi.VERSION, Collections.singleton(abi), dex.getName(),
                 sha256(dex), "lib",
-                Collections.singletonMap("libfixture.so", sha256(nativeLibrary)), null, Collections.emptyMap()));
+                Collections.singletonMap("libfixture.so", sha256(nativeLibrary)), null, Collections.emptyMap());
         try (java.io.FileOutputStream output = new java.io.FileOutputStream(nativeLibrary, true)) {
             output.write(0x42);
         }
