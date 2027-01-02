@@ -666,7 +666,7 @@ class KojoOverlayService : Service() {
         speechPaused = kind == OverlayStatus.PAUSED
         val activeState = kind.isActive
         val label = when {
-            message.startsWith("Listening for a follow-up", ignoreCase = true) -> "Listening again…"
+            message.contains("Listening for a follow-up", ignoreCase = true) -> "Listening again…"
             message.startsWith("Processing AI", ignoreCase = true) -> "Thinking…"
             message.startsWith("Processing Android", ignoreCase = true) -> "Recognising…"
             message.startsWith("Opening ", ignoreCase = true) -> detail.take(26)
