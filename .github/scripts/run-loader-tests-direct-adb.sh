@@ -35,11 +35,12 @@ if [[ -z "$apkanalyzer" || ! -x "$apkanalyzer" ]]; then
 fi
 
 test_package="$("$apkanalyzer" manifest application-id "$test_apk")"
-instrumentation="$("$apkanalyzer" manifest instrumentation "$test_apk")"
-runner_class="$(printf '%s\n' "$instrumentation" | sed -n "s/.*name='\\([^']*\\)'.*/\\1/p" | head -n1)"
+manifest_xml="$("$apkanalyzer" manifest print "$test_apk")"
+instrumentation_line="$(printf '%s\n' "$manifest_xml" | grep -m1 '<instrumentation ' || true)"
+runner_class="$(printf '%s\n' "$instrumentation_line" | sed -n 's/.*android:name="\([^"]*\)".*/\1/p')"
 if [[ -z "$test_package" || -z "$runner_class" ]]; then
   echo "::error::Could not read instrumentation package/runner from $test_apk"
-  echo "$instrumentation"
+  printf '%s\n' "$manifest_xml"
   exit 1
 fi
 
@@ -47,11 +48,22 @@ echo "Installing instrumentation APK: $test_apk"
 adb install -r "$test_apk"
 echo "Launching instrumentation directly through ADB: $test_package/$runner_class"
 set +e
-adb shell am instrument -w -r "$test_package/$runner_class"
+instrumentation_output="$(adb shell am instrument -w -r "$test_package/$runner_class" 2>&1)"
 status=$?
 set -e
+printf '%s\n' "$instrumentation_output"
 if [[ "$status" -ne 0 ]]; then
   echo "::error::Instrumentation runner failed with exit code $status"
   adb logcat -d -t 500 || true
   exit "$status"
+fi
+if printf '%s\n' "$instrumentation_output" | grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED'; then
+  echo "::error::Android instrumentation reported a test failure"
+  adb logcat -d -t 500 || true
+  exit 1
+fi
+if ! printf '%s\n' "$instrumentation_output" | grep -Eq '^OK \([0-9]+ tests?\)$'; then
+  echo "::error::Instrumentation did not report a successful test count"
+  adb logcat -d -t 500 || true
+  exit 1
 fi
