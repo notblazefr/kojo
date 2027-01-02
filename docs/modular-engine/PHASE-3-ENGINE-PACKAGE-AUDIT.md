@@ -109,3 +109,10 @@ Before adding the real runtime module, extract these four API declarations into 
 - Add a package validation check that rejects plugin DEX files containing the host API class paths, plus an instrumentation assertion that the loaded plugin's API interface class is the exact same Class object used by the host.
 
 Keep the API package/class names stable during extraction to avoid changing the existing loader contract. This extraction is a boundary-hardening step, not a reason to change API version 2. Do not start the real plugin until the class-loader boundary and fixture proof are updated.
+
+
+### 3.7 API module extraction status
+
+The API-only Android library `:engine-api` has now been added. The four API declarations retain their original `com.kojo.engineprototype` package and API version 2. `:engine-loader-prototype` exposes the API dependency, while `:engine-loader-fixture` compiles against `:engine-api` using `compileOnly` and uses the API module's classes JAR as its D8 classpath. The fixture build now rejects a classes JAR containing `com/kojo/engineprototype/` entries, and the successful-load instrumentation test asserts that the plugin implements the exact host `KojoEnginePlugin` class object.
+
+This source-level wiring has not yet been validated by CI because app builds remain paused pending explicit approval. The next validation step is a user-approved build/test run on API 29 and API 35. Only after that passes should the real runtime module be introduced. The real runtime must apply the same compileOnly/no-duplicate-API rule and add an equivalent package-level check.
