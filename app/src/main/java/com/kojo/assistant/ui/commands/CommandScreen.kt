@@ -121,6 +121,7 @@ fun CommandScreen(
     var homeSubmissionPending by remember { mutableStateOf(false) }
     var afterSpeechCompletion by remember { mutableStateOf<(() -> Unit)?>(null) }
     var listening by remember { mutableStateOf(false) }
+    var continuousListening by remember { mutableStateOf(false) }
     var pendingCommand by remember { mutableStateOf<KojoCommand?>(null) }
     var pendingListen by remember { mutableStateOf(false) }
     var pendingCloseAfterPermission by remember { mutableStateOf(false) }
@@ -132,6 +133,16 @@ fun CommandScreen(
     var requestPermission: ((String) -> Unit)? = null
     val followUpStop = remember { arrayOfNulls<Runnable>(1) }
     val launchAckTimeout = remember { arrayOfNulls<Runnable>(1) }
+
+    fun scheduleFollowUp(restart: () -> Unit) {
+        followUpStop[0]?.let(handler::removeCallbacks)
+        val next = Runnable {
+            followUpStop[0] = null
+            if (continuousListening) restart()
+        }
+        followUpStop[0] = next
+        handler.postDelayed(next, 450L)
+    }
 
     fun refreshModelState() {
         VoskModelDownloadManager.refresh(context)
@@ -427,7 +438,10 @@ fun CommandScreen(
         }
     }
 
-    fun stopVoice() {
+    fun stopVoice(clearSession: Boolean = true) {
+        if (clearSession) continuousListening = false
+        followUpStop[0]?.let(handler::removeCallbacks)
+        followUpStop[0] = null
         voskService?.stop()
         voskService?.shutdown()
         voskService = null
@@ -449,7 +463,8 @@ fun CommandScreen(
             status = "Allow microphone access to use Android voice recognition."
             return
         }
-        stopVoice()
+        if (!preserveTranscript) continuousListening = true
+        stopVoice(clearSession = false)
         if (!preserveTranscript) transcript = ""
         try {
             val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
@@ -468,15 +483,21 @@ fun CommandScreen(
                 override fun onEndOfSpeech() { status = "Processing Android speech…" }
                 override fun onError(error: Int) {
                     listening = false
-                    status = when (error) {
-                        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
-                            "Android speech service needs a working internet connection. Try Vosk for offline commands."
-                        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
-                            "I couldn't understand that. Please try again."
-                        else -> "Android speech recognition failed (error $error). You can try Vosk offline."
-                    }
                     androidRecognizer?.destroy()
                     androidRecognizer = null
+                    if (error == SpeechRecognizer.ERROR_NO_MATCH ||
+                        error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+                    ) {
+                        status = "Didn't catch that. Listening again…"
+                        if (continuousListening) scheduleFollowUp { startAndroidVoice(preserveTranscript = true) }
+                    } else {
+                        continuousListening = false
+                        status = when (error) {
+                            SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
+                                "Android speech service needs a working internet connection. Try Vosk for offline commands."
+                            else -> "Android speech recognition failed (error $error). You can try Vosk offline."
+                        }
+                    }
                 }
                 override fun onResults(results: android.os.Bundle?) {
                     val value = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
@@ -489,13 +510,9 @@ fun CommandScreen(
                     val receivedCommand = value.isNotBlank()
                     androidRecognizer?.destroy()
                     androidRecognizer = null
-                    if (receivedCommand) {
+                    if (receivedCommand && continuousListening) {
                         status = "$status Listening for a follow-up…"
-                        handler.postDelayed({
-                            startAndroidVoice(preserveTranscript = true)
-                            followUpStop[0] = Runnable { stopVoice(); status = "Ready for your next command." }
-                            handler.postDelayed(followUpStop[0]!!, 4000L)
-                        }, 900L)
+                        scheduleFollowUp { startAndroidVoice(preserveTranscript = true) }
                     }
                 }
                 override fun onPartialResults(partialResults: android.os.Bundle?) {
@@ -526,12 +543,11 @@ fun CommandScreen(
             status.contains("processing", ignoreCase = true) ||
             status.contains("loading", ignoreCase = true) ||
             status.contains("follow-up", ignoreCase = true)
-        if (sessionActive) {
-            followUpStop[0]?.let(handler::removeCallbacks)
-            followUpStop[0] = null
+        if (sessionActive || continuousListening) {
             stopVoice()
             status = "Listening stopped."
         } else {
+            continuousListening = true
             startAndroidVoice()
         }
     }
@@ -550,7 +566,8 @@ fun CommandScreen(
             status = "Allow microphone access to use offline voice commands."
             return
         }
-        stopVoice()
+        if (!preserveTranscript) continuousListening = true
+        stopVoice(clearSession = false)
         if (!preserveTranscript) transcript = ""
         status = "Loading offline speech recognition…"
         Thread {
@@ -586,13 +603,9 @@ fun CommandScreen(
                             val receivedCommand = value.isNotBlank()
                             voskService = null
                             service.shutdown()
-                            if (receivedCommand) {
+                            if (receivedCommand && continuousListening) {
                                 status = "$status Listening for a follow-up…"
-                                handler.postDelayed({
-                                    startVoice(preserveTranscript = true)
-                                    followUpStop[0] = Runnable { stopVoice(); status = "Ready for your next command." }
-                                    handler.postDelayed(followUpStop[0]!!, 4000L)
-                                }, 900L)
+                                scheduleFollowUp { startVoice(preserveTranscript = true) }
                             }
                         }
                     }
@@ -607,9 +620,14 @@ fun CommandScreen(
                     override fun onTimeout() {
                         handler.post {
                             listening = false
-                            status = "I didn't hear a command. Tap Listen and try again."
                             voskService = null
                             service.shutdown()
+                            if (continuousListening) {
+                                status = "Didn't hear that. Listening again…"
+                                scheduleFollowUp { startVoice(preserveTranscript = true) }
+                            } else {
+                                status = "I didn't hear a command. Tap Listen and try again."
+                            }
                         }
                     }
                 })
@@ -644,7 +662,10 @@ fun CommandScreen(
     requestPermission = { permission -> permissionLauncher.launch(permission) }
 
     LaunchedEffect(autoStartVoice) {
-        if (autoStartVoice) startAndroidVoice()
+        if (autoStartVoice) {
+            continuousListening = true
+            startAndroidVoice()
+        }
     }
 
     // snapshotFlow keeps reporting while this host is stopped and recomposition is paused.
