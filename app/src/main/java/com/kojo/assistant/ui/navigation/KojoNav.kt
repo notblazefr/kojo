@@ -8,7 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-enum class KojoTab(val title: String) { HOME("Home"), HISTORY("History"), SETTINGS("Settings") }
+enum class KojoTab(val title: String) { HOME("Orb"), CHAT("AI Chat"), HISTORY("History"), SETTINGS("Settings") }
 
 val LocalKojoNav = staticCompositionLocalOf<(KojoTab) -> Unit> { {} }
 
