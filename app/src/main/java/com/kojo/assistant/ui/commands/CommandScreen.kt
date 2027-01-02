@@ -330,7 +330,7 @@ fun CommandScreen(
     LaunchedEffect(status) {
         val response = status.substringBefore(" Listening for a follow-up").trim()
         val transient = response.isBlank() || listOf(
-            "Type a command", "Listening", "Processing", "Starting", "Loading",
+            "Type a command", "Listening", "Android microphone", "Processing", "Starting", "Loading",
             "Speaking", "Speech paused", "Ready for your next", "Allow microphone",
             "Download the Vosk", "I didn't hear a command", "Opening",
         ).any { response.startsWith(it, ignoreCase = true) }
@@ -389,16 +389,19 @@ fun CommandScreen(
                                 if (!KojoAccessibilityService.isEnabledInProcess()) {
                                     status = "Enable KOJO phone control in Android Accessibility settings, then try again."
                                 } else {
-                                    val outcomes = reply.steps.map { action ->
-                                        when (action) {
+                                    val outcomes = mutableListOf<Boolean>()
+                                    for (action in reply.steps) {
+                                        val outcome = when (action) {
                                             KojoAiAction.Back -> KojoAccessibilityService.performKojoAction("back")
                                             KojoAiAction.Home -> KojoAccessibilityService.performKojoAction("home")
                                             KojoAiAction.ScrollUp -> KojoAccessibilityService.performKojoAction("scroll_up")
                                             KojoAiAction.ScrollDown -> KojoAccessibilityService.performKojoAction("scroll_down")
                                             is KojoAiAction.TypeText -> KojoAccessibilityService.performKojoAction("type_text", action.text)
                                         }
+                                        outcomes.add(outcome)
+                                        if (!outcome) break
                                     }
-                                    status = if (outcomes.all { it }) "Phone actions sent." else
+                                    status = if (outcomes.size == reply.steps.size && outcomes.all { it }) "Phone action completed." else
                                         "KOJO couldn't complete every action. Make sure the right text field is focused and Accessibility is enabled."
                                     CommandHistory.record(context, "AI phone action", if (outcomes.all { it }) "Completed" else "Partially completed")
                                 }
@@ -454,7 +457,7 @@ fun CommandScreen(
             recognizer.setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: android.os.Bundle?) {
                     listening = true
-                    status = "Android microphone is listening. Internet may be required by your phone's speech service."
+                    status = "Listening..."
                 }
                 override fun onBeginningOfSpeech() {
                     followUpStop[0]?.let(handler::removeCallbacks)
