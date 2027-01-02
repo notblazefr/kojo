@@ -7,49 +7,59 @@ if [ -z "$expected_api" ]; then
   exit 2
 fi
 
+max_attempts="${ANDROID_WAIT_MAX_ATTEMPTS:-180}"
+stable_required=3
+stable=0
+
 diagnostics() {
   echo "::group::Emulator diagnostics"
   adb devices -l || true
-  timeout 8s adb shell getprop ro.build.version.sdk || true
-  timeout 8s adb shell getprop sys.boot_completed || true
-  timeout 12s adb logcat -d -t 300 || true
+  timeout 8s adb -s emulator-5554 get-state || true
+  timeout 8s adb -s emulator-5554 shell getprop ro.build.version.sdk || true
+  timeout 8s adb -s emulator-5554 shell getprop sys.boot_completed || true
+  timeout 12s adb -s emulator-5554 logcat -d -t 300 || true
   echo "::endgroup::"
 }
 
-# The emulator runner can report emulator-5554 as "offline" while Android is
-# still booting. A single wait-for-device is not sufficient in that state:
-# explicitly ask ADB to reconnect offline transports throughout the boot wait.
-if ! timeout 180s adb wait-for-device; then
-  echo "::warning::ADB transport did not become available immediately; entering recovery loop."
-fi
-
+adb start-server >/dev/null 2>&1 || true
 attempt=1
-max_attempts=180
 while [ "$attempt" -le "$max_attempts" ]; do
+  state="$(timeout 8s adb -s emulator-5554 get-state 2>/dev/null | tr -d '\r' || true)"
+
+  if [ "$state" = "device" ]; then
+    booted="$(timeout 8s adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+    api="$(timeout 8s adb -s emulator-5554 shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r' || true)"
+    if [ "$booted" = "1" ] && [ "$api" = "$expected_api" ]; then
+      stable=$((stable + 1))
+      if [ "$stable" -ge "$stable_required" ]; then
+        echo "Emulator stable and ready: API $api ($stable_required consecutive probes)"
+        exit 0
+      fi
+    else
+      stable=0
+    fi
+  else
+    stable=0
+  fi
+
   if [ $((attempt % 5)) -eq 0 ]; then
     adb reconnect offline >/dev/null 2>&1 || true
   fi
 
-  booted="$(timeout 12s adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
-  api="$(timeout 12s adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r' || true)"
-
-  if [ "$booted" = "1" ] && [ "$api" = "$expected_api" ]; then
-    echo "Emulator ready: API $api (attempt $attempt)"
-    timeout 10s adb shell settings put global window_animation_scale 0 || true
-    timeout 10s adb shell settings put global transition_animation_scale 0 || true
-    timeout 10s adb shell settings put global animator_duration_scale 0 || true
-    exit 0
+  # Recover the host ADB server if an emulator transport remains offline.
+  if [ $((attempt % 30)) -eq 0 ]; then
+    echo "ADB recovery checkpoint $attempt/$max_attempts (state=${state:-unknown}, stable=$stable)"
+    adb devices -l || true
+    adb kill-server >/dev/null 2>&1 || true
+    sleep 2
+    adb start-server >/dev/null 2>&1 || true
+    adb reconnect offline >/dev/null 2>&1 || true
   fi
 
   if [ "$attempt" -eq "$max_attempts" ]; then
-    echo "::error::Emulator did not finish booting with expected API level $expected_api (last observed API: ${api:-unknown}, boot: ${booted:-unknown})"
+    echo "::error::Emulator did not remain stable at expected API $expected_api"
     diagnostics
     exit 1
-  fi
-
-  if [ $((attempt % 30)) -eq 0 ]; then
-    echo "Still waiting for API $expected_api emulator (attempt $attempt/$max_attempts; API=${api:-unknown}; boot=${booted:-unknown})"
-    adb devices -l || true
   fi
 
   attempt=$((attempt + 1))
