@@ -654,7 +654,7 @@ class KojoOverlayService : Service() {
         val kind = OverlayStatus.from(message)
         val detail = message.lineSequence().first().trim().take(72)
         currentTaskStatus = when {
-            message.startsWith("Listening for a follow-up", ignoreCase = true) -> "Listening for next command"
+            message.contains("Listening for a follow-up", ignoreCase = true) -> "Listening for next command"
             message.startsWith("Processing AI", ignoreCase = true) -> "Thinking with your AI provider"
             message.startsWith("Processing Android", ignoreCase = true) -> "Recognising your command"
             message.startsWith("Opening ", ignoreCase = true) -> detail
