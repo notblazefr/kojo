@@ -99,8 +99,6 @@ fun CommandScreen(
     var autoSpeakEnabled by remember {
         mutableStateOf(voicePreferences.getBoolean(VoicePreferences.KEY_AUTO_SPEAK, true))
     }
-    DisposableEffect(voiceEngine) { onDispose { voiceEngine.close() } }
-
     var typedCommand by remember { mutableStateOf("") }
     var transcript by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Type a command or use offline voice input.") }
