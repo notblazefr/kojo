@@ -166,9 +166,6 @@ tasks.register("packageEngineBundle") {
         }
         val dexFile = File(dexDirectory, "classes.dex")
         check(dexFile.isFile && dexFile.length() > 0L) { "D8 did not produce the engine plugin DEX." }
-        val apiPackages = listOf("com/kojo/engineprototype/")
-        ZipFile(dexFile).use { error("DEX output is not a ZIP/JAR and must not be opened as one.") }
-
         val nativeNames = linkedSetOf<String>()
         listOf(sherpaFile, piperFile).forEach { aarFile ->
             ZipFile(aarFile).use { aar ->
