@@ -62,6 +62,8 @@ class EnginePackageInstaller {
                     "Engine package publisher signature is invalid."
                 }
 
+                File(staging, MANIFEST_ENTRY).writeBytes(manifestBytes)
+                File(staging, SIGNATURE_ENTRY).writeBytes(signature)
                 val expected = expectedPayloadPaths(manifest) + setOf(MANIFEST_ENTRY, SIGNATURE_ENTRY)
                 val seen = linkedSetOf(MANIFEST_ENTRY, SIGNATURE_ENTRY)
                 var entryCount = 2
