@@ -40,6 +40,26 @@ public final class EnginePackageManifestParserInstrumentedTest {
     }
 
     @Test
+    public void rejectsStringSchemaVersionInsteadOfCoercingIt() {
+        assertRejected(VALID.replace("\\"schemaVersion\\":1", "\\"schemaVersion\\":\\"1\\""));
+    }
+
+    @Test
+    public void rejectsStringHostApiVersionInsteadOfCoercingIt() {
+        assertRejected(VALID.replace("\\"hostApiVersion\\":2", "\\"hostApiVersion\\":\\"2\\""));
+    }
+
+    @Test
+    public void rejectsFractionalIntegerFields() {
+        assertRejected(VALID.replace("\\"hostApiVersion\\":2", "\\"hostApiVersion\\":2.5"));
+    }
+
+    @Test
+    public void rejectsNonStringAbiEntries() {
+        assertRejected(VALID.replace("\\"supportedAbis\\":[\\"arm64-v8a\\"]", "\\"supportedAbis\\":[1]"));
+    }
+
+    @Test
     public void rejectsUnknownManifestFields() {
         assertRejected(VALID.substring(0, VALID.length() - 1) + ",\"unexpected\":true}");
     }
