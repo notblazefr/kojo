@@ -157,7 +157,7 @@ class EnginePackageInstaller {
     private fun safeArchivePath(path: String): Boolean =
         path.isNotBlank() && path.length <= 512 &&
             !path.startsWith("/") && !path.startsWith("\\\\") &&
-            '\\\\' !in path && ':' !in path &&
+            '\\' !in path && ':' !in path &&
             path.split('/').all { it.isNotBlank() && it != "." && it != ".." }
 
     private fun readBounded(input: java.io.InputStream, maximum: Int): ByteArray {
