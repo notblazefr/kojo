@@ -22,14 +22,14 @@ android {
 }
 
 dependencies {
-    compileOnly(project(":engine-loader-prototype"))
+    compileOnly(project(":engine-api"))
 }
 
 val fixtureOutput = layout.buildDirectory.dir("generated/engine-fixture")
 val fixtureAar = layout.buildDirectory.file("outputs/aar/engine-loader-fixture-debug.aar")
 val fixtureClassesJar = layout.buildDirectory.file("generated/engine-fixture/classes.jar")
 val fixtureDexOutput = layout.buildDirectory.dir("generated/engine-fixture/dex")
-val hostApiJar = project(":engine-loader-prototype").layout.buildDirectory.file(
+val hostApiJar = project(":engine-api").layout.buildDirectory.file(
     "intermediates/compile_library_classes_jar/debug/bundleLibCompileToJarDebug/classes.jar"
 )
 val androidSdk = File(
@@ -38,7 +38,7 @@ val androidSdk = File(
 )
 
 tasks.register<JavaExec>("convertFixtureClassesToDex") {
-    dependsOn("assembleDebug", ":engine-loader-prototype:bundleLibCompileToJarDebug")
+    dependsOn("assembleDebug", ":engine-api:bundleLibCompileToJarDebug")
     val d8Jar = File(androidSdk, "build-tools/36.0.0/lib/d8.jar")
     val androidJar = File(androidSdk, "platforms/android-37.1/android.jar")
     classpath = files(d8Jar)
