@@ -148,3 +148,30 @@ CI run #384 completed successfully on branch `prototype/kojo-real-engine-package
 The API 29 and API 35 checks ran on CI emulators, not on the user's physical Redmi 8. This checkpoint validates the loader fixture and native packaging checks; it does not validate a real Sherpa/Piper plugin or actual voice synthesis.
 
 The next implementation step is the real runtime module and deterministic package builder. The runtime must compile against `:engine-api` as `compileOnly`, use the pinned Sherpa ONNX 2.0.4 and Piper phonemizer 1.6.1 artifacts, and expose a concrete `KojoEnginePlugin` implementation. The package builder must assemble only the runtime's own DEX classes plus the required Sherpa/Piper runtime classes/resources and ARM64 native libraries, without embedding host API classes or unrelated host voice code. It must generate the manifest from staged bytes, hash every payload, and leave publisher signing to a controlled release step. Keep the bundled backend and all current `:voice` dependencies until the package is installed and real Lessac plus another voice have passed synthesis and recovery tests.
+
+
+### 3.10 Actual host voice construction path
+
+A source-tree trace found the production construction site that the earlier limited audit missed: `app/src/main/java/com/kojo/assistant/ui/commands/CommandScreen.kt` creates `KojoVoiceEngine(context)` with Compose `remember(context)`. This screen is used by `CommandActivity`, including the hidden/headless overlay voice-host path. The engine is therefore constructed at the command-screen composition boundary, not by `MainActivity` or `KojoOverlayService`.
+
+The construction chain is:
+`CommandScreen` → `KojoVoiceEngine` → `PiperTtsProvider` → `PiperVoiceModelManager` → `PiperEngineBackendRegistry.current(context)`.
+The registry selection is captured during construction. A modular backend must be verified and registered before the `remember(context)` factory creates `KojoVoiceEngine`; registering after composition will not retrofit the existing provider/manager.
+
+This gives us a concrete integration boundary. Do not put engine loading in the overlay service. A future bootstrap should be owned by an app-level runtime coordinator and complete before the voice engine is constructed, or use an explicit backend injected into the `KojoVoiceEngine` constructor. Preserve bundled fallback if verification, loading, plugin initialization or health checks fail.
+
+### 3.11 CI run #400 and #401 status
+
+CI #400 at `0bb610eee4826c7c996af2279b07068459007044` completed with failure. The ARM64 build job had succeeded, but the emulator matrix did not provide a green result. The first script revision parsed the instrumentation manifest assuming the `<instrumentation` tag and `android:name` attribute were on the same line.
+
+Commit `70826759d77aac3d9c171f7b11c7239a717c3b32` updates the runner extraction to handle multiline manifest output and starts CI #401. At the latest check, the API 29 and API 35 jobs were both inside the instrumentation step, and the build job was still running. Their logs were not yet available from the Actions logs endpoint while active. Do not mark the matrix green until the run completes and both jobs show successful instrumentation output with an explicit test count.
+
+### 3.12 Next implementation gates
+
+1. Finish CI #401 and inspect the complete emulator output. Fix the runner/target-app setup if instrumentation still fails.
+2. Add an app-owned modular-engine bootstrap at the confirmed `CommandScreen` construction boundary. It must authenticate the package against a publisher key pinned in the host, verify payload hashes/ABI/API compatibility, load and health-check the plugin, then register `DexPiperEngineBackend` before creating `KojoVoiceEngine`.
+3. Define durable package install/import, update, removal and rollback storage semantics before wiring a production bootstrap. The current branch has the loader and bundle builder, but no complete user-facing install lifecycle or production publisher-key provisioning.
+4. Add integration tests proving the selected backend is modular when valid and bundled when absent/invalid, then exercise real Lessac synthesis and a second voice through the adapter.
+5. Only after those tests pass may Sherpa/Piper be removed from the host dependency graph and the base APK size be re-measured.
+
+Current scope remains prototype-only. The bundled runtime stays intact; no modular activation, physical-device validation, APK size reduction or merge to `main` is claimed.
