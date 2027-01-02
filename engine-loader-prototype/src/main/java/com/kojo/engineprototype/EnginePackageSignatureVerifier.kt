@@ -42,6 +42,7 @@ object EnginePackageSignatureVerifier {
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { out ->
             out.writeUTF(DOMAIN)
+            out.writeInt(manifest.schemaVersion)
             out.writeUTF(manifest.engineId)
             out.writeUTF(manifest.engineVersion)
             out.writeInt(manifest.hostApiVersion)
