@@ -35,24 +35,14 @@ jobs:
         run: test -f "$ANDROID_HOME/platforms/android-37.1/android.jar"
       - name: Build engine loader prototype and ARM64 debug APK
         run: ./gradlew :engine-loader-prototype:assembleDebug :engine-loader-fixture:assembleDebug :app:assembleDebug
-      - name: Verify Sherpa ONNX native libraries in ARM64 APK
+      - name: Verify ARM64 engine native dependency closure in debug APK
         shell: bash
         run: |
           set -euo pipefail
-          APK_DIR="app/build/outputs/apk/debug"
-          for ABI in arm64-v8a; do
-            APK="$APK_DIR/app-$ABI-debug.apk"
-            test -s "$APK" || { echo "::error::Missing debug APK for $ABI"; exit 1; }
-            for LIB in libsherpa-onnx-jni.so libonnxruntime.so; do
-              ENTRY="lib/$ABI/$LIB"
-              if ! unzip -Z1 "$APK" | grep -Fxq "$ENTRY"; then
-                echo "::error::Missing required Sherpa ONNX library in $APK: $ENTRY"
-                exit 1
-              fi
-            done
-            SIZE="$(stat -c '%s' "$APK")"
-            echo "$ABI APK: $SIZE bytes"
-          done
+          APK="app/build/outputs/apk/debug/app-arm64-v8a-debug.apk"
+          bash .github/scripts/verify-engine-native-closure.sh "$APK" arm64-v8a 29
+          SIZE="$(stat -c '%s' "$APK")"
+          echo "arm64-v8a debug APK: $SIZE bytes"
       - name: Inventory modular engine dependency artifacts
         run: bash .github/scripts/inventory-engine-artifacts.sh
       - name: Upload modular engine dependency inventory
@@ -104,12 +94,7 @@ jobs:
             test -s "$APK" || { echo "::error::Missing signed release APK for $ABI"; exit 1; }
             ACTUAL="$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr -cd '[:xdigit:]' | tr '[:lower:]' '[:upper:]')"
             test "$ACTUAL" = "$EXPECTED" || { echo "::error::$ABI APK is not signed with the approved KOJO release key"; exit 1; }
-            for LIB in libsherpa-onnx-jni.so libonnxruntime.so; do
-              unzip -Z1 "$APK" | grep -Fxq "lib/$ABI/$LIB" || {
-                echo "::error::Missing $LIB for $ABI in $APK"
-                exit 1
-              }
-            done
+            bash .github/scripts/verify-engine-native-closure.sh "$APK" "$ABI" 29
             SIZE="$(stat -c '%s' "$APK")"
             echo "$ABI signed APK: $SIZE bytes; signing certificate verified."
           done
