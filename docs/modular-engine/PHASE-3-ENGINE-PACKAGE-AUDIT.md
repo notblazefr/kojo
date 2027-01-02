@@ -95,3 +95,17 @@ A package is not considered complete until all of these pass:
 ## Immediate next task
 
 Complete the dependency/ABI inventory and build a package-layout proof from the pinned artifacts. Only then implement the package builder. This avoids designing around assumed AAR contents or missing native dependencies.
+
+### 3.6 Host API class-loader boundary
+
+The current API types (KojoEnginePlugin, KojoEngineSession, KojoEngineAudio, and KojoEngineApi) are declared in :engine-loader-prototype, alongside the loader implementation. The fixture currently compiles with compileOnly(project(":engine-loader-prototype")); its D8 task uses the loader's classes JAR as a classpath, while converting only the fixture's own classes JAR into the plugin DEX. This is a useful proof that the plugin DEX can reference host-owned API types without embedding another copy.
+
+Before adding the real runtime module, extract these four API declarations into a small API-only Android library (for example, :engine-api) while preserving the existing package and binary names. Then:
+
+- :engine-loader-prototype depends on :engine-api and owns package verification/loading only.
+- The host app receives the API through the loader dependency (or an explicit direct dependency).
+- The runtime plugin compiles against :engine-api as compileOnly; its published DEX must contain its implementation and runtime dependencies, but not com.kojo.engineprototype API classes.
+- The fixture is updated to compile against :engine-api, and its D8 classpath points at the API classes JAR.
+- Add a package validation check that rejects plugin DEX files containing the host API class paths, plus an instrumentation assertion that the loaded plugin's API interface class is the exact same Class object used by the host.
+
+Keep the API package/class names stable during extraction to avoid changing the existing loader contract. This extraction is a boundary-hardening step, not a reason to change API version 2. Do not start the real plugin until the class-loader boundary and fixture proof are updated.
