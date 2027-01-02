@@ -18,6 +18,7 @@ import java.security.Signature;
 import java.util.Collections;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -47,6 +48,8 @@ public final class NativeEnginePluginLoaderInstrumentedTest {
         );
 
         KojoEnginePlugin plugin = loadSigned(context, packageDirectory, manifest);
+        assertSame("Plugin must implement the exact host API class, not a duplicate copy",
+                KojoEnginePlugin.class, plugin.getClass().getInterfaces()[0]);
         assertEquals("dex-jni-fixture", plugin.getEngineId());
         assertTrue("JNI health check must return true through DexClassLoader", plugin.healthCheck());
         KojoEngineSession session = plugin.open(context.getFilesDir(), "fixture.onnx", 1);
