@@ -13,6 +13,10 @@ interface KojoEnginePlugin {
     val hostApiVersion: Int
 
     fun initialize(context: Context)
+
+    /** Optional runtime-payload-aware initialization; older plugins keep the default behavior. */
+    fun initialize(context: Context, runtimeDirectory: File) = initialize(context)
+
     fun healthCheck(): Boolean
     fun open(modelDirectory: File, modelFile: String, numThreads: Int): KojoEngineSession
     fun close()
