@@ -102,7 +102,7 @@ object EnginePackageManifestParser {
 
     private fun safePath(path: String): Boolean {
         if (path.isBlank() || path.length > 512 || path.startsWith("/") || path.startsWith("\\\\")) return false
-        if ('\\\\' in path || ':' in path || path.any { it.code < 0x20 }) return false
+        if ('\\' in path || ':' in path || path.any { it.code < 0x20 }) return false
         val segments = path.split('/')
         return segments.all { it.isNotBlank() && it != "." && it != ".." }
     }
